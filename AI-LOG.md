@@ -410,3 +410,31 @@ Not checked yet: no deployment has run with it.
 By hand: Bình chose this way and allowed only `main` to deploy to `production`. The assistant set
 `LLM_PROVIDER`, `LLM_MODEL` and `LLM_API_KEY` there on 2026-11-28; the key went from a private input
 to `gh secret set` without being shown.
+
+## 2026-11-28: the first deployment from GitHub, and a smoke test
+
+Tool: Claude Code.
+Asked for: why Deploy run 46160344267 failed, then an end-to-end check of the server, then the docs
+that the run showed to be out of date.
+Kept: the workflow, `deploy.sh` and `setup.sh`; nothing in them was wrong.
+Changed:
+
+- The run failed at `sudo: /opt/leetkob/deploy/deploy.sh: command not found`. The assistant first
+  blamed the permissions of `/opt/leetkob`; on the server, `ls -ld` and
+  `sudo -u deploy test -x` showed them right, and every file of the checkout dated 15:49, after the
+  run at 15:32. The checkout had been moved to `main` in between; the rerun at 15:59 deployed. The
+  README now says that the forced command runs the script of the server's checkout.
+- The production database had no account. The README now has the `create-admin` step for a new
+  server and for a local database; a seed migration was rejected (below).
+- A smoke run over HTTPS, as admin, a new TA and a new student (class 6, lab 79, submission 122):
+  Accepted on both tests, then two `pass` verdicts with `source: "model"`, and a review queue of 1.
+- The verify skill and its feature map still said the PA#3 routes were not built.
+
+Rejected: an "init" migration that inserts the admin: its password or hash would be in the
+repository, and every database made from it would have the same admin.
+
+Not checked yet: the provider's request ids of the smoke review (they are in the worker's log on the
+server); `memoryKb` was `null` on both tests of submission 122.
+
+By hand: Ngọc made Bình an SSH account with sudo on the server; Bình read the checks there, made
+the admin with `create-admin` and gave its password to the assistant through a private input.
