@@ -3,7 +3,7 @@
 Team: 23120024 — Nguyễn Thanh Bình · 23120046 — Hồ Thùy Hương · 23120061 — Nguyễn Thị Ánh Ngọc
 
 Submitted commit: tag [`pa2`](https://github.com/xyberr81/CSC13114-AWAD-FinalProject/tree/pa2).
-Self-assessment: [`SELF_ASSESSMENT_REPORT.md`](SELF_ASSESSMENT_REPORT.md).
+Self-assessment: [`docs/self-assessment/PA2.md`](docs/self-assessment/PA2.md).
 
 ## Links
 

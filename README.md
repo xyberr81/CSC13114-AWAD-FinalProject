@@ -122,7 +122,7 @@ contract. A contract is changed only by its own pull request, never together wit
 ├── PERMISSIONS.md           # what the assistant may do, must ask for, may never do
 ├── AI-LOG.md                # how AI was used, per task
 ├── PA2.md, PA3.md           # checkpoints: what to run, links to the evidence
-└── SELF_ASSESSMENT_REPORT.md # PA#2 self-assessment
+└── SELF_ASSESSMENT_REPORT.md # self-assessment of the current PA; earlier ones in docs/self-assessment/
 ```
 
 ## Getting started
