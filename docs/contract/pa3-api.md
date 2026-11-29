@@ -138,8 +138,9 @@ A TA or a student of the lab's class; another class → `404`; admin → `403`. 
 ```
 
 `reviewNotice` says that the code is reviewed by hard rules and a model; that the model gets only the
-statement, the constraints and the code without comments, names or student IDs; and that a TA decides
-every deduction before marks are published (FAQ-06). Constraints are in the order they were sent.
+statement, the constraints and the code, with its comments and the words of its string literals
+removed; that the names in the code (identifiers) are sent as written, so the student should not put
+their name or ID in them; and that a TA decides every deduction before marks are published (FAQ-06). Constraints are in the order they were sent.
 Tests are never part of this response (FAQ-02).
 
 ### 4.3 `GET /v1/classes/{classId}/labs`
