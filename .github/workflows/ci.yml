@@ -74,5 +74,14 @@ jobs:
       - run: npm ci
       - name: fetch the sandbox image
         run: npm run sandbox:pull
+      # The runner has no swap. The swap control (controls.test.ts) needs some to show that,
+      # without --memory-swap, a container can swap past its memory limit.
+      - name: swap for the swap control
+        run: |
+          sudo fallocate -l 1G /swapfile-sandbox
+          sudo chmod 600 /swapfile-sandbox
+          sudo mkswap /swapfile-sandbox
+          sudo swapon /swapfile-sandbox
+          swapon --show
       - name: sandbox tests
         run: npm run test:sandbox

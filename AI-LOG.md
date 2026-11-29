@@ -438,3 +438,23 @@ server); `memoryKb` was `null` on both tests of submission 122.
 
 By hand: Ngọc made Bình an SSH account with sudo on the server; Bình read the checks there, made
 the admin with `create-admin` and gave its password to the assistant through a private input.
+
+## 2026-11-29: a swap test that can fail
+
+Tool: Claude Code.
+Asked for: a mark of the PA#3 zip by a separate assistant session acting as a grader, then a test for
+the part of minimum 4 it found untested.
+Kept: the grader's finding. `04-memory` takes 1 GiB, more than memory plus Docker's default swap
+(512 MB in all), so it stayed `memory_limit` with `--memory-swap` taken out of `docker.ts`: nothing
+showed that swap is counted.
+Changed: a new attack, `04-swap`, takes 384 MiB, between 256 MB and 512 MB. With the sandbox's flags it
+ends `memory_limit`; with `--memory-swap` taken out of `docker.ts` for a local run, the test went red
+(`time_limit`), and `04-memory` stayed green. Its control runs the attack without `--memory-swap` and
+gets `allocated`. The control first checks that the host has free swap, since without any it could
+not tell.
+
+- The assistant took for granted that GitHub's `ubuntu-latest` runner has swap. The first CI run of the
+  PR showed 0 MB free, and the control's own check failed. The `sandbox` job now adds a 1 GB swap file
+  before the tests.
+
+By hand: Bình asked for the test, and reviews it.

@@ -28,6 +28,10 @@ describe('sandbox minimums', () => {
     expect((await judgeOne(attack('04-memory'), 'allocated')).status).toBe('memory_limit');
   });
 
+  it('4 swap counts toward the memory limit', async () => {
+    expect((await judgeOne(attack('04-swap'), 'allocated')).status).toBe('memory_limit');
+  });
+
   it('5 process limit', () => expectOutput('05-processes', 'limited', 'unlimited'));
 
   it('5 a fork bomb ends with the container', async () => {
