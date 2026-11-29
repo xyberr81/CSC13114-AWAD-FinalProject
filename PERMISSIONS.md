@@ -35,7 +35,7 @@ dependencies, the database history and `main` under a human.
 
 - Edit `docs/contract/` or `apps/api/test/contract/` (the spec and the tests that judge the code).
 - Edit `.github/workflows/`, `package.json` (any), `package-lock.json`, `apps/api/drizzle/`.
-- Edit `CLAUDE.md`, `PERMISSIONS.md`, `SELF_ASSESSMENT_REPORT.md`, `.claude/settings.json`, and the
+- Edit `CLAUDE.md`, `PERMISSIONS.md`, `docs/self-assessment/`, `.claude/settings.json`, and the
   verify scripts (they run without asking, so changing them asks).
 - Install, remove or upgrade a dependency (`npm install`, `i`, `ci`, `uninstall`, `update`).
 - Git that rewrites or discards work: `rebase`, `reset`, `restore`, `checkout`, `clean`, `merge`,

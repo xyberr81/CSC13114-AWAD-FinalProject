@@ -2,6 +2,8 @@
 
 Team: 23120024 — Nguyễn Thanh Bình · 23120046 — Hồ Thùy Hương · 23120061 — Nguyễn Thị Ánh Ngọc
 
+Self-assessment: [`docs/self-assessment/PA3.md`](docs/self-assessment/PA3.md).
+
 ## 1. Deployment
 
 URL: <https://leetkob-awad.centralindia.cloudapp.azure.com> · API documentation: `/docs`

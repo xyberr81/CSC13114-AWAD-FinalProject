@@ -84,7 +84,8 @@ contract. A contract is changed only by its own pull request, never together wit
 ├── docs/
 │   ├── contract/            # frozen API contracts — the spec the code and the tests follow
 │   ├── diagrams/            # data model and PA#3 flow (PlantUML and PNG)
-│   └── evidence/            # screenshots the checkpoints point to
+│   ├── evidence/            # screenshots the checkpoints point to
+│   └── self-assessment/     # one self-assessment per checkpoint (PA2.md, PA3.md)
 ├── apps/
 │   ├── api/                 # the backend (npm workspace @leetkob/api)
 │   │   ├── drizzle/         # generated SQL migrations (do not edit by hand)
@@ -121,9 +122,11 @@ contract. A contract is changed only by its own pull request, never together wit
 ├── CLAUDE.md                # rules for the coding assistant: stack, commands, conventions, never
 ├── PERMISSIONS.md           # what the assistant may do, must ask for, may never do
 ├── AI-LOG.md                # how AI was used, per task
-├── PA2.md, PA3.md           # checkpoints: what to run, links to the evidence
-└── SELF_ASSESSMENT_REPORT.md # self-assessment of the current PA; earlier ones in docs/self-assessment/
+└── PA2.md, PA3.md           # checkpoints: what to run, links to the evidence
 ```
+
+The self-assessment of each checkpoint is `docs/self-assessment/PA<n>.md`. The rubric wants it as
+`SELF_ASSESSMENT_REPORT.md` in the zip, so it is copied to the root of the zip when we submit.
 
 ## Getting started
 

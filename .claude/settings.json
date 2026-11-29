@@ -98,7 +98,7 @@
       "Edit(./.claude/skills/verify/scripts/**)",
       "Edit(./CLAUDE.md)",
       "Edit(./PERMISSIONS.md)",
-      "Edit(./SELF_ASSESSMENT_REPORT.md)",
+      "Edit(./docs/self-assessment/**)",
       "Edit(./.claude/settings.json)",
       "Bash(npm install:*)",
       "Bash(npm i:*)",
