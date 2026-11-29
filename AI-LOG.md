@@ -381,6 +381,8 @@ Changed:
 
 Not changed: the prompt, the hard rules and the schema.
 Not done yet: the spending cap on the Anthropic key, and its screenshot.
+Done on 2026-11-29: the workspace's $50 monthly spend limit, in
+[`docs/evidence/anthropic-spend-limit.png`](docs/evidence/anthropic-spend-limit.png).
 
 By hand: Hương chose Claude Haiku at Anthropic, approved the new dependency, and set the key in
 `.env` herself.
