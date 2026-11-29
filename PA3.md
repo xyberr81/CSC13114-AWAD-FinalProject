@@ -2,21 +2,20 @@
 
 Team: 23120024 — Nguyễn Thanh Bình · 23120046 — Hồ Thùy Hương · 23120061 — Nguyễn Thị Ánh Ngọc
 
-Rows marked **TODO** are filled in before the `pa3` tag, from the real run.
-
 ## 1. Deployment
 
 URL: <https://leetkob-awad.centralindia.cloudapp.azure.com> · API documentation: `/docs`
 
 Test accounts. They hold no real data.
 
-| Role    | Email    | Password | Class   |
-| ------- | -------- | -------- | ------- |
-| admin   | **TODO** | **TODO** | —       |
-| TA 1    | **TODO** | **TODO** | class 1 |
-| TA 2    | **TODO** | **TODO** | class 2 |
-| student | **TODO** | **TODO** | class 1 |
-| student | **TODO** | **TODO** | class 1 |
+| Role    | Email                  | Password       | Class                  |
+| ------- | ---------------------- | -------------- | ---------------------- |
+| admin   | `admin@leetkob.com`    | `@dmiN1234`    | —                      |
+| TA 1    | `ta1@leetkob.com`      | `iC7EOKDqa8g1` | `PA3-CLASS-1` (id `7`) |
+| TA 2    | `ta2@leetkob.com`      | `aheCFgZLCDQC` | `PA3-CLASS-2` (id `8`) |
+| student | `student1@leetkob.com` | `jgULT2XsPDjS` | `PA3-CLASS-1`          |
+| student | `student2@leetkob.com` | `rooDewqaJDAk` | `PA3-CLASS-1`          |
+| student | `student3@leetkob.com` | `8C7U0hRLXMYw` | `PA3-CLASS-1`          |
 
 Walk-through of criterion 1, in Swagger UI:
 
@@ -32,7 +31,10 @@ Walk-through of criterion 1, in Swagger UI:
 
 ## 2. CI run of the `pa3` tag, with the sandbox tests
 
-**TODO**
+[CI runs for `pa3`](https://github.com/xyberr81/CSC13114-AWAD-FinalProject/actions/workflows/ci.yml?query=branch%3Apa3).
+[`ci.yml`](.github/workflows/ci.yml) runs on `pa*` tags with two jobs: `checks` (lint, format,
+types, unit, contract and queue tests, build) and `sandbox` (`npm run test:sandbox`: the attack
+submissions against real containers).
 
 ## 3. Checker
 
@@ -74,4 +76,6 @@ before and after the schema fix (README §Checker). Cost of a lab of 80, from th
 
 ## 5. Recording
 
-**TODO**
+<https://youtu.be/jRsjxFHD4Ag> (6 min 44 s, unlisted): the walk-through of §1 on the live server, in Swagger
+UI, with the accounts above. It is lab 87 in `PA3-CLASS-1`, submissions 141 (compliant), 142 (violating)
+and 143 (injection).
