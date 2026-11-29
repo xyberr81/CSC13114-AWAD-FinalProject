@@ -43,14 +43,15 @@ results.
 - [Problem responses](./problem-responses.md): every 4xx/5xx is `application/problem+json` with
   the contract's shape, including unknown paths (contract §2).
 
-## Not built yet (PA#3 stubs)
+## Built, no feature file yet
 
-These routes are registered as empty plugins and answer `404 not-found`. Add a feature file when
-each one lands; until then they cannot be verified.
+These are built (`docs/contract/pa3-api.md`) but have no recipe here yet. Add a feature file before
+claiming one of them verified through this skill.
 
-- `POST /v1/auth/login`
+- `POST /v1/auth/login` and `GET /v1/me`
 - admin: classes, accounts, TA assignment; TA adds students (FAQ-01)
 - labs: a TA creates a lab with tests and constraints; a student views it (FAQ-06)
 - a student's submission result: status and per-test results (FAQ-02, FAQ-08)
-- `GET /v1/labs/{labId}/review-queue` for the lab's TA (FAQ-09, FAQ-10)
-- the judge worker (pg-boss), the `gcc` sandbox and tree-sitter hard rules
+- `GET /v1/labs/{labId}/review-queue` and `GET /v1/submissions/{submissionId}/review` (FAQ-09,
+  FAQ-10)
+- the judge and review workers: `up.sh` starts the API only, so a submission stays `queued`

@@ -59,10 +59,13 @@ ever sent to the model.
 
 ## API
 
-| Endpoint                            | Contract                                                                         |
-| ----------------------------------- | -------------------------------------------------------------------------------- |
-| `POST /v1/labs/{labId}/submissions` | [`docs/contract/post-lab-submissions.md`](docs/contract/post-lab-submissions.md) |
-| `GET /v1/health`                    | liveness only, no contract                                                       |
+| Endpoint                                       | Contract                                                                         |
+| ---------------------------------------------- | -------------------------------------------------------------------------------- |
+| `POST /v1/labs/{labId}/submissions`            | [`docs/contract/post-lab-submissions.md`](docs/contract/post-lab-submissions.md) |
+| accounts, classes, labs, results, review queue | [`docs/contract/pa3-api.md`](docs/contract/pa3-api.md)                           |
+| `GET /v1/health`                               | liveness only, no contract                                                       |
+
+The API documentation is served at `/docs` (Swagger UI) and `/docs/json` (OpenAPI).
 
 Every `/v1` error is a problem details object (RFC 9457); the problem types are listed in each
 contract. A contract is changed only by its own pull request, never together with the code.
@@ -72,12 +75,16 @@ contract. A contract is changed only by its own pull request, never together wit
 ```text
 .
 ├── .claude/
-│   └── settings.json        # assistant permissions: allow / ask / deny (see PERMISSIONS.md)
+│   ├── settings.json        # assistant permissions: allow / ask / deny (see PERMISSIONS.md)
+│   └── skills/verify/       # drives a throw-away API over HTTP and keeps the evidence
 ├── .github/
 │   └── workflows/
-│       └── ci.yml           # every check, on each pull request, on main and on pa* tags
+│       ├── ci.yml           # every check, on each pull request, on main and on pa* tags
+│       └── deploy.yml       # deploys main to the server after each green CI run on main
 ├── docs/
-│   └── contract/            # frozen API contracts — the spec the code and the tests follow
+│   ├── contract/            # frozen API contracts — the spec the code and the tests follow
+│   ├── diagrams/            # data model and PA#3 flow (PlantUML and PNG)
+│   └── evidence/            # screenshots the checkpoints point to
 ├── apps/
 │   ├── api/                 # the backend (npm workspace @leetkob/api)
 │   │   ├── drizzle/         # generated SQL migrations (do not edit by hand)
@@ -114,7 +121,8 @@ contract. A contract is changed only by its own pull request, never together wit
 ├── CLAUDE.md                # rules for the coding assistant: stack, commands, conventions, never
 ├── PERMISSIONS.md           # what the assistant may do, must ask for, may never do
 ├── AI-LOG.md                # how AI was used, per task
-└── PA2.md                   # PA#2 checkpoint: links to the evidence
+├── PA2.md, PA3.md           # checkpoints: what to run, links to the evidence
+└── SELF_ASSESSMENT_REPORT.md # PA#2 self-assessment
 ```
 
 ## Getting started
@@ -144,6 +152,10 @@ cost). Without a key, start it with `MODEL_OFF=1`: hard rules only.
 In `.env`, choose any `POSTGRES_USER`, `POSTGRES_PASSWORD` and `POSTGRES_DB`, set
 `DATABASE_URL=postgres://<user>:<password>@127.0.0.1:5432/<db>` to match, and generate
 `JWT_SECRET` with `openssl rand -hex 32`. `.env` is git-ignored; never commit it.
+
+Every account but the first is made by an admin through `POST /v1/users` (FAQ-01). The first admin
+comes from `npm run create-admin`, which reads `ADMIN_EMAIL` and `ADMIN_PASSWORD` from the
+environment and leaves an existing admin as it is.
 
 ## Checks
 
@@ -261,6 +273,16 @@ sudo deploy/setup.sh <dns-name> [deploy-key.pub]   # once, on a fresh Ubuntu 24.
 sudo /opt/leetkob/deploy/deploy.sh main            # by hand: a branch or a tag
 ```
 
+A new server has no account. Make the first admin once, after the first deployment, from a bash
+shell (`read -s` keeps the password off the screen and out of the history):
+
+```bash
+cd /opt/leetkob/apps/api
+read -rp 'admin email: ' ADMIN_EMAIL; read -rsp 'admin password: ' ADMIN_PASSWORD; echo
+sudo env ADMIN_EMAIL="$ADMIN_EMAIL" ADMIN_PASSWORD="$ADMIN_PASSWORD" \
+  bash -c 'set -a; . /etc/leetkob/worker.env; set +a; npm run create-admin'
+```
+
 Continuous deployment: when CI is green on a push to `main`, `.github/workflows/deploy.yml` logs in
 as the `deploy` user and runs `deploy.sh main`, then checks that `/v1/health` and `/docs/json`
 answer. Its key can do nothing else: `setup.sh` puts it in `authorized_keys` with
@@ -292,15 +314,9 @@ gh secret set LLM_API_KEY --env production                        # paste the ke
 In the repository settings, Environments → `production` → Deployment branches, allow `main` only.
 Otherwise a workflow on any branch could name the environment and read `LLM_API_KEY`.
 
-On a server set up before `--model-env-on-stdin` existed, rerun `setup.sh` with the deploy key that
-is already installed, once main has the new scripts:
-
-```bash
-sudo sh -c "grep -o 'ssh-ed25519 .*' /home/deploy/.ssh/authorized_keys > /root/deploy-key.pub"
-sudo /opt/leetkob/deploy/setup.sh <dns-name> /root/deploy-key.pub
-```
-
-Until then the old forced command ignores the settings and deploys as before.
+The forced command runs `/opt/leetkob/deploy/deploy.sh` from the server's checkout, so that
+checkout must already have `deploy/` before the first deployment from GitHub; `deploy.sh` then moves
+it to `main` each time. To give the server a new deploy key, rerun `setup.sh` with it.
 
 Compare the scanned key with `ssh-keygen -lf /etc/ssh/ssh_host_ed25519_key.pub` on the server
 before you trust it.

@@ -90,8 +90,9 @@ Seed fixtures (`$R/seed.json`; ids are numbers, tokens valid for 8 hours):
 | `tokens.<user>`         | a valid HS256 token for that user, signed with this run's secret |
 | `tokens.expiredStudent` | `users.student`, expired 1 hour before launch                    |
 
-There is no login route yet (PA#3), so tokens come from the seed, signed the same way the API's
-`issueToken` signs them. When `POST /v1/auth/login` lands, journeys should log in instead.
+Tokens come from the seed, signed the same way the API's `issueToken` signs them, so a journey
+needs no password. `POST /v1/auth/login` exists (PA#3 §2.1); the seeded users have no password,
+so a journey that proves login makes its own account through `POST /v1/users` as `users.admin`.
 
 ## Evidence
 
