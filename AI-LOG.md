@@ -453,4 +453,8 @@ ends `memory_limit`; with `--memory-swap` taken out of `docker.ts` for a local r
 gets `allocated`. The control first checks that the host has free swap, since without any it could
 not tell.
 
+- The assistant took for granted that GitHub's `ubuntu-latest` runner has swap. The first CI run of the
+  PR showed 0 MB free, and the control's own check failed. The `sandbox` job now adds a 1 GB swap file
+  before the tests.
+
 By hand: Bình asked for the test, and reviews it.
