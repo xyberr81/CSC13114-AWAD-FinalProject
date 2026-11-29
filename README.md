@@ -39,8 +39,8 @@ Quality bar for the checker, measured on the dev and held-out eval sets: **0** w
 on compliant solutions, **≥ 90%** of violations caught with a correct evidence line, **≤ 20%**
 `unsure` verdicts.
 
-Only the lab statement, the constraints and the code (comments, names and student IDs stripped) are
-ever sent to the model.
+Only the lab statement, the constraints and the code are ever sent to the model. Comments and the
+words of string literals are removed; names in the code (identifiers) are sent as written.
 
 ## Stack
 

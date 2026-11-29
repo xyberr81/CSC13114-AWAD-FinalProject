@@ -33,7 +33,8 @@ Walk-through of criterion 1, in Swagger UI:
 
 ## 2. CI run of the `pa3` tag, with the sandbox tests
 
-[CI runs for `pa3`](https://github.com/xyberr81/CSC13114-AWAD-FinalProject/actions/workflows/ci.yml?query=branch%3Apa3).
+[CI runs for `pa3`](https://github.com/xyberr81/CSC13114-AWAD-FinalProject/actions/workflows/ci.yml?query=branch%3Apa3):
+the run of the tag is the latest one in this list.
 [`ci.yml`](.github/workflows/ci.yml) runs on `pa*` tags with two jobs: `checks` (lint, format,
 types, unit, contract and queue tests, build) and `sandbox` (`npm run test:sandbox`: the attack
 submissions against real containers).
