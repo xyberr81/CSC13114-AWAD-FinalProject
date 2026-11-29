@@ -1,6 +1,7 @@
 // Every attack must be able to succeed: the same program, with only the limit that stops it taken
 // away, gets through. Otherwise attacks.test.ts could be green for the wrong reason.
 import { execFile, spawn } from 'node:child_process';
+import { readFileSync } from 'node:fs';
 import { promisify } from 'node:util';
 import { afterEach, describe, expect, it } from 'vitest';
 import {
@@ -25,6 +26,12 @@ async function runWithout(name: string, removed: string[], added: string[] = [])
   return outcome.stdout.toString('utf8').trim();
 }
 
+/** The host's free swap, from /proc/meminfo. */
+function swapFreeMb(): number {
+  const line = /^SwapFree:\s+(\d+) kB$/m.exec(readFileSync('/proc/meminfo', 'utf8'));
+  return line ? Number(line[1]) / 1024 : 0;
+}
+
 describe('without its limit, the attack succeeds', () => {
   it('1 network', async () => {
     expect(await runWithout('01-network', ['--network'])).toBe('connected');
@@ -32,6 +39,12 @@ describe('without its limit, the attack succeeds', () => {
 
   it('4 memory', async () => {
     expect(await runWithout('04-memory', ['--memory'])).toBe('allocated');
+  });
+
+  it('4 swap: without --memory-swap, Docker adds as much swap as memory', async () => {
+    // The control needs swap on the host to swap into; with none, it could not tell.
+    expect(swapFreeMb(), 'the host needs free swap for this control').toBeGreaterThan(256);
+    expect(await runWithout('04-swap', ['--memory-swap'])).toBe('allocated');
   });
 
   it('5 processes', async () => {
