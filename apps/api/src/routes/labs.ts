@@ -12,8 +12,9 @@ const CREATE_BODY_LIMIT = 8 * 1024 * 1024;
 // FAQ-06: what a student is told about the review before they submit.
 const REVIEW_NOTICE =
   'Your code will be reviewed by hard rules and by a model. The model gets only the statement, ' +
-  'the constraints and your code without comments, names or student IDs. A TA decides every ' +
-  'deduction before marks are published.';
+  'the constraints and your code, with its comments and the words of its strings removed. ' +
+  'The names in your code are sent as you wrote them, so do not put your name or student ID ' +
+  'in them. A TA decides every deduction before marks are published.';
 
 interface Constraint {
   code: string;
