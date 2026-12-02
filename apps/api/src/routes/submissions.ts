@@ -1,5 +1,5 @@
 // Contract: docs/contract/post-lab-submissions.md
-import { and, eq } from 'drizzle-orm';
+import { and, eq, sql } from 'drizzle-orm';
 import type { FastifyPluginCallback, FastifyReply, FastifyRequest } from 'fastify';
 import { bearerToken, parseId, verifyToken } from '../auth.js';
 import type { Db } from '../db/client.js';
@@ -151,7 +151,13 @@ export const submissionRoutes: FastifyPluginCallback<SubmissionRouteDeps> = (
           return { replayed: true, submission: previous! };
         }
 
-        if (Date.now() > lab.deadline.getTime()) {
+        // Under a share lock on the lab, so a Publish (`for update`) is either still waiting for
+        // this submission, and will count it, or committed, and this lab is closed. The clock is
+        // read after the lock, and `published_at` covers an instance whose clock runs late.
+        const { rows: locked } = await tx.execute<{ published_at: unknown }>(
+          sql`select published_at from ${labs} where id = ${lab.id} for share`,
+        );
+        if (locked[0]?.published_at != null || Date.now() > lab.deadline.getTime()) {
           throw new ProblemError('lab-closed', 'The deadline for this lab has passed.');
         }
 

@@ -152,9 +152,6 @@ describe('PA4 §1 the sample of passes', () => {
       .slice(0, 3) // 10% of 25, rounded up
       .map((p) => `${p.submissionId}/${p.code}`)
       .sort();
-    // The seed was picked so that the sample is not simply the first passes.
-    expect(expected).not.toEqual(pairs.slice(0, 3).map((p) => `${p.submissionId}/${p.code}`));
-
     const body = await queue(w.a.labId, w.a.ta);
     expect(body.items.map((i) => `${i.submissionId}/${i.constraint.code}`).sort()).toEqual(
       expected,
@@ -476,7 +473,7 @@ describe('PA4 role × ownership', () => {
   it.each([
     ['PUT', '/v1/submissions/1/verdicts/C1/decision'],
     ['POST', '/v1/labs/1/publish'],
-  ])('%s %s: no token gets 401', async (method, path) => {
+  ])('§2.1 §3.1 %s %s: no token gets 401 (pa3-api.md §1)', async (method, path) => {
     await expectProblem(
       await call(method, path, undefined, method === 'PUT' ? {} : undefined),
       'unauthenticated',
@@ -491,7 +488,7 @@ describe('PA4 role × ownership', () => {
     expect(a).toEqual(b);
   });
 
-  it('the documentation describes both endpoints', async () => {
+  it('§2.1 §3.1 the documentation describes both endpoints (pa3-api.md §7)', async () => {
     const spec = (await (await fetch(`${env.baseUrl}/docs/json`)).json()) as {
       paths: Record<string, Json>;
     };

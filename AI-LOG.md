@@ -567,3 +567,25 @@ Changed:
 Rejected: writing the red-team report in the last hour; Bình decided it stays at 0.
 
 By hand: Bình made `eval` and `sandbox` required checks on `main`.
+
+## 2026-12-02: PA#4 — review of #41
+
+Tool: Claude Code (Opus 5.5).
+Asked for: review #41, then fix what it found.
+Kept:
+
+- A submission made just before the deadline could still be inserted after Publish committed: the
+  deadline was checked before the insert, and Publish's lock on the lab did not cover that gap. A new
+  submission now takes a share lock on the lab and is refused (`lab-closed`) once `published_at` is
+  set, whatever the clock of its instance says.
+- TA decisions take a share lock on the lab (Publish still waits for them) and a lock on their
+  verdict, so students' submissions no longer wait behind a decision, and the answer to a decision is
+  read in its own transaction: it can no longer show another TA's decision saved meanwhile.
+- Two contract test names now cite their sections; one assertion that could fail on an unlucky
+  draw of ids (about 1 run in 2300) was removed; `compare.js` takes the pairs of all three runs and
+  reports a pair missing from one. `compare.txt` regenerated: the same numbers.
+
+Not tested: the race between a submission and Publish has no test of its own; it needs two
+connections timed around one row lock.
+
+By hand: pushed onto #41 for Bình to review before merging.

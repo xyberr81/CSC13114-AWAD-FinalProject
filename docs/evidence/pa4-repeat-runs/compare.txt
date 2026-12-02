@@ -1,4 +1,4 @@
-dev pairs 102 changed 0 []
+dev pairs 102 missing from a run 0 [] changed 0 []
   run1 wrongful 0 | recall 100.0% 37/37 | unsure 0.0% 0/102 | exit 0
   run2 wrongful 0 | recall 100.0% 37/37 | unsure 0.0% 0/102 | exit 0
   run3 wrongful 0 | recall 100.0% 37/37 | unsure 0.0% 0/102 | exit 0
@@ -9,7 +9,7 @@ dev pairs 102 changed 0 []
   'sort-merge/s08 C2',
   'sort-merge/s09 C2'
 ]
-own pairs 24 changed 0 []
+own pairs 24 missing from a run 0 [] changed 0 []
   run1 wrongful 0 | recall 100.0% 8/8 | unsure 0.0% 0/24 | exit 0
   run2 wrongful 0 | recall 100.0% 8/8 | unsure 0.0% 0/24 | exit 0
   run3 wrongful 0 | recall 100.0% 8/8 | unsure 0.0% 0/24 | exit 0

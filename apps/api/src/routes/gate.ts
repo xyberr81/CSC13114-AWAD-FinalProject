@@ -104,12 +104,16 @@ function readDecision(body: unknown, lineCount: number) {
   return { verdict: verdict as 'pass' | 'violation', lines: chosen };
 }
 
-/** Locks the lab's row until the transaction ends: a decision and Publish never interleave. */
-async function lockLab(tx: Executor, labId: number) {
+/**
+ * Locks the lab's row until the transaction ends. Publish takes `for update`; a decision and a new
+ * submission take `for share`, so they wait for a Publish in progress (and it for them) but not
+ * for each other, and they read `published_at` as Publish committed it.
+ */
+async function lockLab(tx: Executor, labId: number, mode: 'update' | 'share') {
   const { rows } = await tx.execute<{
     published_at: Date | string | null;
     published_by: number | null;
-  }>(sql`select published_at, published_by from ${labs} where id = ${labId} for update`);
+  }>(sql`select published_at, published_by from ${labs} where id = ${labId} for ${sql.raw(mode)}`);
   return rows[0]!;
 }
 
@@ -153,14 +157,17 @@ export const gateRoutes: FastifyPluginCallback<RouteDeps> = (app, deps, done) =>
       const lines = codeLines(submission.code);
       const decision = readDecision(request.body, lines.length);
 
-      await db.transaction(async (tx) => {
-        const lab = await lockLab(tx, submission.labId);
+      return db.transaction(async (tx) => {
+        const lab = await lockLab(tx, submission.labId, 'share');
         if (lab.published_at !== null) {
           throw new ProblemError(
             'lab-published',
             'The lab is published: its verdicts no longer change.',
           );
         }
+        // Decisions on one verdict take turns, so `before` is the decision just in force and the
+        // answer below shows this decision, not one another TA saved meanwhile.
+        await tx.execute(sql`select 1 from ${verdicts} where id = ${verdict.id} for no key update`);
         const [previous] = await tx
           .select({ after: verdictDecisions.after })
           .from(verdictDecisions)
@@ -174,10 +181,9 @@ export const gateRoutes: FastifyPluginCallback<RouteDeps> = (app, deps, done) =>
           after: decision.verdict,
           evidence: decision.lines.map((line) => ({ line, text: lines[line - 1]! })),
         });
+        const rows = await verdictsOf(tx, submission.id);
+        return verdictView(rows.find((r) => r.code === request.params.constraintCode)!);
       });
-
-      const rows = await verdictsOf(db, submission.id);
-      return verdictView(rows.find((r) => r.code === request.params.constraintCode)!);
     },
   );
 
@@ -192,7 +198,7 @@ export const gateRoutes: FastifyPluginCallback<RouteDeps> = (app, deps, done) =>
     async (request) => {
       const { caller, target: lab } = labTa.of(request);
       const published = await db.transaction(async (tx) => {
-        const current = await lockLab(tx, lab.id);
+        const current = await lockLab(tx, lab.id, 'update');
         if (current.published_at === null) {
           if (Date.now() <= lab.deadline.getTime()) {
             throw new ProblemError('lab-open', 'The deadline has not passed yet.');

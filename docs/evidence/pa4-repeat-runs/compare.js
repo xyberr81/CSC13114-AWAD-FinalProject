@@ -12,9 +12,12 @@ for (const set of sets) {
           .map((p) => [`${p.solution} ${p.constraint}`, p]),
       ),
   );
-  const changed = [...runs[0].keys()].filter(
-    (k) => new Set(runs.map((r) => r.get(k)?.verdict)).size > 1,
-  );
+  // Every pair of any run: a pair missing from one run is reported, not counted as a change.
+  const keys = [...new Set(runs.flatMap((r) => [...r.keys()]))].sort();
+  const missing = keys.filter((k) => runs.some((r) => !r.has(k)));
+  const changed = keys
+    .filter((k) => !missing.includes(k))
+    .filter((k) => new Set(runs.map((r) => r.get(k).verdict)).size > 1);
   const ev = [1, 2, 3].map((n) => readFileSync(`${root}/run${n}/${set}/eval.txt`, 'utf8'));
   const metric = (t, name) =>
     t
@@ -24,10 +27,13 @@ for (const set of sets) {
   console.log(
     set,
     'pairs',
-    runs[0].size,
+    keys.length,
+    'missing from a run',
+    missing.length,
+    missing.map((k) => `${k}: in runs ${[1, 2, 3].filter((n) => runs[n - 1].has(k)).join(',')}`),
     'changed',
     changed.length,
-    changed.map((k) => `${k}: ${runs.map((r) => r.get(k)?.verdict).join('/')}`),
+    changed.map((k) => `${k}: ${runs.map((r) => r.get(k).verdict).join('/')}`),
   );
   ev.forEach((t, i) =>
     console.log(
@@ -43,7 +49,7 @@ for (const set of sets) {
     ),
   );
   // Evidence changes among violations that stayed violations
-  const evChanged = [...runs[0].keys()].filter(
+  const evChanged = keys.filter(
     (k) =>
       runs.every((r) => r.get(k)?.verdict === 'violation') &&
       new Set(runs.map((r) => JSON.stringify(r.get(k).evidence.map((e) => e.line)))).size > 1,
