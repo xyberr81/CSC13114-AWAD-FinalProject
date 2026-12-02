@@ -49,6 +49,13 @@ and every push to `main`:
 `gh pr checks 41 --required` lists `checks`, `eval` and `sandbox`. #37 went red before that, so its
 red run was not yet a merge the ruleset blocked (below).
 
+**A merge the gate blocked.** To show the required gate stopping a regression, #42 (a demonstration,
+closed unmerged) reverted the checker fix `991ba67` and its unit test on top of `main`. In run
+[46906801561](https://github.com/xyberr81/CSC13114-AWAD-FinalProject/actions/runs/46906801561)
+`checks` and `sandbox` were green and `eval` failed on our own cases: recall 87.5% (7/8), below 90%,
+0 wrongful deductions. GitHub reported the pull request as `BLOCKED` (`mergeStateStatus`), so it could
+not be merged. The fix is in the checker, `991ba67`, not in the data: no case or label changed.
+
 **Pull requests from forks.** The key is the repository secret `LLM_API_KEY`; the provider and the
 model are the repository variables `LLM_PROVIDER` and `LLM_MODEL`. GitHub gives no secret to a
 `pull_request` run from a fork, so the step "the model key is there" fails the job with an error that
