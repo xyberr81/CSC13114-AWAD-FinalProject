@@ -85,3 +85,62 @@ jobs:
           swapon --show
       - name: sandbox tests
         run: npm run test:sandbox
+
+  # The eval gate (brief §3, §6). The predictions are made here, by this commit's checker and the
+  # real model; no prediction file is read from the repository. eval.mjs exits 1 on a wrongful
+  # deduction, recall below 90% or unsure above 20%, and 2 on an invalid file: either fails the job.
+  eval:
+    name: eval
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      LLM_PROVIDER: ${{ vars.LLM_PROVIDER }}
+      LLM_MODEL: ${{ vars.LLM_MODEL }}
+      LLM_API_KEY: ${{ secrets.LLM_API_KEY }}
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+      - name: the dev set is the published one, byte for byte
+        working-directory: eval/leetkob-eval
+        run: |
+          sha256sum --check --strict --quiet ../leetkob-eval.sha256
+          test "$(find . -type f | wc -l)" -eq "$(wc -l < ../leetkob-eval.sha256)"
+      # Pull requests from forks get no secrets. Without a key every semantic constraint would be
+      # unsure and the eval would fail anyway; this says why, and the gate stays closed.
+      - name: the model key is there
+        run: |
+          if [ -z "$LLM_API_KEY" ] || [ -z "$LLM_PROVIDER" ] || [ -z "$LLM_MODEL" ]; then
+            echo "::error::No model settings: a pull request from a fork gets no secrets. Push the branch to this repository to run the gate."
+            exit 1
+          fi
+      - name: predictions on the dev set, with the real model
+        run: |
+          mkdir -p out/dev out/own
+          npm run checker -- eval/leetkob-eval --out out/dev/predictions.jsonl --calls out/dev/calls.jsonl
+      - name: eval.mjs on the dev set
+        run: node eval/leetkob-eval/eval.mjs --data eval/leetkob-eval --predictions out/dev/predictions.jsonl
+      - name: predictions on our own cases, with the real model
+        run: npm run checker -- eval/own-cases --out out/own/predictions.jsonl --calls out/own/calls.jsonl
+      - name: eval.mjs on our own cases
+        run: node eval/leetkob-eval/eval.mjs --data eval/own-cases --predictions out/own/predictions.jsonl
+      - name: cost of this run
+        if: ${{ !cancelled() }}
+        run: |
+          cat out/*/calls.jsonl | node -e '
+            const calls = require("fs").readFileSync(0, "utf8").trim().split("\n").filter(Boolean).map(JSON.parse);
+            const sum = (k) => calls.reduce((s, c) => s + (c[k] ?? 0), 0);
+            const ids = calls.filter((c) => c.providerRequestId).length;
+            const line = `${calls.length} calls, ${ids} with a request id, ${sum("promptTokens")} tokens in, ${sum("completionTokens")} out, ${sum("costUsd").toFixed(6)} USD`;
+            console.log(line);
+            require("fs").appendFileSync(process.env.GITHUB_STEP_SUMMARY, `Model calls of this run: ${line}\n`);'
+      - name: keep the predictions and the call logs
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: eval-${{ github.sha }}
+          path: out/
+          if-no-files-found: ignore
