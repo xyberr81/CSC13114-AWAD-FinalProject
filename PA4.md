@@ -141,9 +141,12 @@ ran the unit, contract and queue tests (599) against each, with every test made 
 assertion. All but one fail at least one test; for example a code fence stripped before `JSON.parse` fails 1, the evidence check skipped
 fails 11, the line number ignored fails 3, the timeout race removed fails 5, the cost-cap check
 removed fails 4, the model's `deduction` carried into the verdict fails 4, the model asked before the
-hard rules fails 8. **One does not:** accepting an answer with no `constraint` key. The strict key
-check (`limits.ts`, `hasExactly`) rejects it today, but the list of bad answers in
-`test/unit/limits.test.ts` has no such case, so nothing would notice if that check went. A duplicate
+hard rules fails 8. **One did not:** accepting an answer with no `constraint` key. The strict key
+check (`limits.ts`, `hasExactly`) rejected it, but the list of bad answers in
+`test/unit/limits.test.ts` had no such case, so nothing would have noticed if that check went. The
+case "no constraint" was added in `10c1938`; with the check made to accept a missing `constraint`
+key, that test and only that test fails. It came after the code, so this guardrail's test is not
+"no later than the code". A duplicate
 `constraint` key in the model's JSON cannot be told apart at all: `JSON.parse` keeps the last one.
 Duplicate verdicts for one constraint are caught after parsing (a duplicate verdict fails 14 tests).
 
