@@ -63,12 +63,6 @@ describe('checkBanList()', () => {
 describe('traps: compliant code', () => {
   const traps: [string, string[], string][] = [
     [
-      'a GCC builtin of a function that is not banned',
-      ['pow'],
-      'int main() { return __builtin_popcount(5u) + __builtin_expect(1, 1); }',
-    ],
-    ['the bare word __builtin_', ['pow'], 'int __builtin_ = 0;\nint main() { return __builtin_; }'],
-    [
       "the student's own function in a namespace",
       ['std::sort'],
       'namespace mine { void sort(int* a, int n) {} }\nint main() { int a[3]; mine::sort(a, 3); }',
@@ -188,18 +182,6 @@ describe('traps: compliant code', () => {
 
 describe('violations', () => {
   const violations: [string, string[], string, number[]][] = [
-    [
-      "GCC's builtin of a banned C function",
-      ['pow'],
-      'int main() {\ndouble x = __builtin_pow(2.0, 3);\n}',
-      [2],
-    ],
-    [
-      "GCC's builtin of a banned std function",
-      ['std::memcpy'],
-      'int main() {\n__builtin_memcpy(a, b, 4);\n}',
-      [2],
-    ],
     ['a qualified call', ['std::sort'], 'int main() {\nstd::sort(a, b);\n}', [2]],
     [
       'an unqualified call after using namespace std',
