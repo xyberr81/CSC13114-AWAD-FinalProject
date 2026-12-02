@@ -105,7 +105,21 @@ function libraryUses(node: Node, scopes: Scopes, banned: string[][]): Node[] {
   if (isInQualified(node)) return [];
 
   const path = pathOf(node);
-  return scopes.resolve(path, node).flatMap((full) => matches(full, path, banned));
+  return scopes.resolve(path, node).flatMap((full) => matches(builtinAsStd(full), path, banned));
+}
+
+const BUILTIN = '__builtin_';
+
+/**
+ * GCC's `__builtin_pow` is the library's `pow` under another name, and so are `__builtin_sqrt`,
+ * `__builtin_memcpy` and the rest: `std::pow`, which a bare `pow` bans as well.
+ */
+function builtinAsStd(full: string[]): string[] {
+  const [name] = full;
+  if (full.length !== 1 || !name?.startsWith(BUILTIN) || name.length === BUILTIN.length) {
+    return full;
+  }
+  return ['std', name.slice(BUILTIN.length)];
 }
 
 function isInQualified(node: Node): boolean {
