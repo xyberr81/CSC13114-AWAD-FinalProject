@@ -555,7 +555,8 @@ after #38 had already merged that branch, so neither `main` nor the deployment h
 both sides' entries in date order. A sub-agent removed each guardrail and each check of the human gate
 in turn at `cb23d35` (about 30 mutations, 599 tests each): all fail a test except an answer with no
 `constraint` key, now written up in PA4.md §3 and the self-assessment. Criterion 1 raised from 14 to
-15 once `eval` was a required check.
+15 once `eval` was a required check. The assistant first wrote the new total as 69; the rows add up
+to 68 (the earlier table said 68 for rows that added up to 67), and the total is now the sum.
 Changed:
 
 - The assistant reported every deploy of the day as failed from the run list; the Deploy run of
