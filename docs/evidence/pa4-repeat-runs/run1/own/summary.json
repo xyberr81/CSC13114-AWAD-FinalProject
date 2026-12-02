@@ -1,0 +1,12 @@
+{
+  "model": "claude-haiku-5-5",
+  "modelOff": false,
+  "pairs": 24,
+  "hardRule": 12,
+  "modelCalls": 12,
+  "unsure": 0,
+  "failed": 0,
+  "promptTokens": 14863,
+  "completionTokens": 2057,
+  "costUsd": 0.0025148
+}

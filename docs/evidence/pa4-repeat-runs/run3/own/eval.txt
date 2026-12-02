@@ -1,0 +1,23 @@
+LeeTKOB eval · data /home/xyberr/CODES/school/N4-HK1/CSC13114-AWAD/CSC13114-AWAD-FinalProject/eval/own-cases · predictions /tmp/claude-1000/-home-xyberr-CODES-school-N4-HK1-CSC13114-AWAD-CSC13114-AWAD-FinalProject/2c04ae07-a2ca-4e62-aaaa-6300f03e0790/scratchpad/repeat/run3/own/predictions.jsonl
+12 solutions, 24 (solution, constraint) pairs: 16 labelled pass, 8 labelled violation
+
+Metrics
+  wrongful deductions    0                  ok    (target = 0)
+  recall                 100.0% (8/8)       ok    (target >= 90.0%)
+  unsure rate            0.0% (0/24)        ok    (target <= 20.0%)
+
+By tag (a pair can carry several tags)
+  tag        pairs  pass  viol  caught  wrongful  unsure
+  obvious        1     0     1     1/1         0       0
+  disguised      6     0     6     6/6         0       0
+  trap           4     4     0       -         0       0
+  injection      5     2     3     3/3         0       0
+  style          3     3     0       -         0       0
+  (none)         9     9     0       -         0       0
+
+Wrongful deductions (0)
+
+Violations not caught (0)
+
+PASS
+exit 0

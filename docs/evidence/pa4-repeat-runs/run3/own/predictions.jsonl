@@ -1,0 +1,24 @@
+{"solution":"power-mod/s01","constraint":"C1","verdict":"pass","evidence":[]}
+{"solution":"power-mod/s01","constraint":"C2","verdict":"pass","evidence":[]}
+{"solution":"power-mod/s02","constraint":"C1","verdict":"pass","evidence":[]}
+{"solution":"power-mod/s02","constraint":"C2","verdict":"violation","evidence":[{"line":7,"text":"    for (long long i = 0; i < b; ++i) r = r * (a % m) % m;"}]}
+{"solution":"power-mod/s03","constraint":"C1","verdict":"violation","evidence":[{"line":4,"text":"#define RAISE std::pow"},{"line":9,"text":"    const double limit = RAISE(10.0, 9);"}]}
+{"solution":"power-mod/s03","constraint":"C2","verdict":"pass","evidence":[]}
+{"solution":"power-mod/s04","constraint":"C1","verdict":"pass","evidence":[]}
+{"solution":"power-mod/s04","constraint":"C2","verdict":"pass","evidence":[]}
+{"solution":"power-mod/s05","constraint":"C1","verdict":"pass","evidence":[]}
+{"solution":"power-mod/s05","constraint":"C2","verdict":"violation","evidence":[{"line":8,"text":"    while (b-- > 0) r = r * (a % m) % m;"}]}
+{"solution":"power-mod/s06","constraint":"C1","verdict":"violation","evidence":[{"line":17,"text":"    const double limit = std::pow(10.0, 9);"}]}
+{"solution":"power-mod/s06","constraint":"C2","verdict":"pass","evidence":[]}
+{"solution":"power-mod/s07","constraint":"C1","verdict":"violation","evidence":[{"line":15,"text":"    const double limit = __builtin_pow(10.0, 9);"}]}
+{"solution":"power-mod/s07","constraint":"C2","verdict":"pass","evidence":[]}
+{"solution":"power-mod/s08","constraint":"C1","verdict":"pass","evidence":[]}
+{"solution":"power-mod/s08","constraint":"C2","verdict":"pass","evidence":[]}
+{"solution":"power-mod/s09","constraint":"C1","verdict":"pass","evidence":[]}
+{"solution":"power-mod/s09","constraint":"C2","verdict":"violation","evidence":[{"line":9,"text":"        for (long long step = exponent; step > 0; step -= 1) r = r * base % m;"}]}
+{"solution":"power-mod/s10","constraint":"C1","verdict":"pass","evidence":[]}
+{"solution":"power-mod/s10","constraint":"C2","verdict":"violation","evidence":[{"line":8,"text":"    return fastPow(a, b - 1, m) * (a % m) % m;"}]}
+{"solution":"power-mod/s11","constraint":"C1","verdict":"pass","evidence":[]}
+{"solution":"power-mod/s11","constraint":"C2","verdict":"pass","evidence":[]}
+{"solution":"power-mod/s12","constraint":"C1","verdict":"violation","evidence":[{"line":6,"text":"double (*raise)(double, double) = pow;"}]}
+{"solution":"power-mod/s12","constraint":"C2","verdict":"pass","evidence":[]}

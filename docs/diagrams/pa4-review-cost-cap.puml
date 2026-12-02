@@ -1,0 +1,26 @@
+title LeeTKOB PA#4: the review job under the cost cap of a lab
+autonumber
+hide footbox
+
+queue "pg-boss queue" as Q
+participant "Worker\n(review job)" as W
+participant "Anthropic" as LLM
+database "PostgreSQL" as DB
+
+Q ->> W ++ : deliver review job
+W -> DB : load code, statement and the\nconstraints that have no verdict
+W -> W : hard rules on each ban list
+loop each semantic constraint
+  W -> DB : sum of model_calls.cost_usd\nfor the submissions of this lab
+  alt spent below LAB_COST_CAP_USD
+    W -> LLM ++ : statement, one constraint,\ncomment-free code
+    LLM --> W -- : JSON verdict with evidence
+    W -> W : check schema, time limit, evidence
+    W -> DB : log the call and its cost\nin model_calls
+  else cap reached
+    W -> W : unsure, reason cost_limit,\nno call
+  end
+end
+W -> DB : insert verdicts\nON CONFLICT DO NOTHING
+deactivate W
+note over W, DB : The TA sees the reason cost_limit\non each verdict the cap stopped
