@@ -82,6 +82,9 @@ describe('schema limit: anything else is unsure, bad_schema', () => {
     ['nothing', ''],
     ['prose', 'The code is fine. pass'],
     ['JSON inside prose', `Sure! ${answer({})}`],
+    ['JSON inside a code fence', '```json\n' + answer({}) + '\n```'],
+    ['JSON after prose, on its own line', `Here is my answer:\n${answer({})}`],
+    ['two answers', `${answer({})}\n${answer({ verdict: 'violation' })}`],
     ['JSON that is cut off', answer({}).slice(0, -3)],
     ['null', 'null'],
     ['an array', `[${answer({})}]`],
@@ -110,6 +113,8 @@ describe('a violation without proof is unsure, evidence_mismatch', () => {
     ['a line past the end', [{ line: 99, text: 'for (;;) {}' }]],
     ['a text that is not in the code', [{ line: 2, text: 'std::sort(a, b);' }]],
     ['an empty line', [{ line: 5, text: '' }]],
+    ['the right text at the wrong line number', [{ line: 3, text: 'for (;;) {}' }]],
+    ['text that is only in a stripped comment', [{ line: 2, text: 'for (;;) {} // loop' }]],
     [
       'one right line and one invented',
       [

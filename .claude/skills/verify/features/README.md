@@ -40,6 +40,8 @@ results.
   it, body checks and the deadline (contract §4.1).
 - [Submission idempotency](./submit-idempotency.md): replays, reused keys, failed requests that
   leave the key free, and concurrent retries (contract §4.1 Idempotency).
+- [Review under the cost cap](./review-cost-cap.md): guardrails 4 and 5 end to end, with a worker
+  started by hand (brief §3, FAQ-09).
 - [Problem responses](./problem-responses.md): every 4xx/5xx is `application/problem+json` with
   the contract's shape, including unknown paths (contract §2).
 

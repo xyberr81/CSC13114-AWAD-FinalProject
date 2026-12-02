@@ -1,10 +1,13 @@
 import { JOB_NAMES, type JobName } from '../queue/queue.js';
+import { LAB_COST_CAP_USD } from '../review/review.js';
 
 export interface WorkerConfig {
   databaseUrl: string;
   jobs: JobName[];
   concurrency: number;
   modelOff: boolean;
+  /** LAB_COST_CAP_USD in the environment, or the default cap of review.ts. */
+  labCostCapUsd: number;
   logLevel: string;
 }
 
@@ -26,11 +29,17 @@ export function loadWorkerConfig(env: NodeJS.ProcessEnv = process.env): WorkerCo
     throw new Error(`WORKER_CONCURRENCY must be 1 to 16, got "${env.WORKER_CONCURRENCY}"`);
   }
 
+  const cap = env.LAB_COST_CAP_USD ? Number(env.LAB_COST_CAP_USD) : LAB_COST_CAP_USD;
+  if (!Number.isFinite(cap) || cap <= 0) {
+    throw new Error(`LAB_COST_CAP_USD must be a positive number, got "${env.LAB_COST_CAP_USD}"`);
+  }
+
   return {
     databaseUrl: env.DATABASE_URL,
     jobs,
     concurrency,
     modelOff: env.MODEL_OFF === '1',
+    labCostCapUsd: cap,
     logLevel: env.LOG_LEVEL || 'info',
   };
 }

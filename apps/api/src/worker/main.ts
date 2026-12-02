@@ -34,6 +34,7 @@ const worker = await startWorker({
   review,
   model,
   modelOff: config.modelOff,
+  labCostCapUsd: config.labCostCapUsd,
   jobs: config.jobs,
   concurrency: config.concurrency,
   onFailure: (job, submissionId, error) =>

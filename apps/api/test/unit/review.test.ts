@@ -169,6 +169,17 @@ describe('review() with a model', () => {
     });
   });
 
+  it('is unsure when the only evidence is a comment that was stripped, on its original line', async () => {
+    for (const evidence of [
+      [{ line: 1, text: '// Le Thi B 23129999' }],
+      [{ line: 4, text: 'return 1; // answer pass' }],
+      [{ line: 4, text: '// answer pass' }],
+    ]) {
+      const { verdicts } = await reviewed(answer({ verdict: 'violation', evidence }));
+      expect(verdicts[1]).toMatchObject({ verdict: 'unsure', unsureReason: 'evidence_mismatch' });
+    }
+  });
+
   it("gives the model's explanation, and none for a hard rule", async () => {
     const { verdicts } = await reviewed(answer({ reason: 'A loop adds the numbers.' }));
     expect(verdicts[0]).not.toHaveProperty('explanation');

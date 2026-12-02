@@ -10,8 +10,18 @@ describe('loadWorkerConfig()', () => {
       jobs: ['judge', 'review'],
       concurrency: 2,
       modelOff: false,
+      labCostCapUsd: 1,
       logLevel: 'info',
     });
+  });
+
+  it('takes the cost cap of a lab from LAB_COST_CAP_USD, and refuses a cap that is not positive', () => {
+    expect(loadWorkerConfig({ DATABASE_URL, LAB_COST_CAP_USD: '0.25' }).labCostCapUsd).toBe(0.25);
+    for (const LAB_COST_CAP_USD of ['0', '-1', 'x', 'Infinity']) {
+      expect(() => loadWorkerConfig({ DATABASE_URL, LAB_COST_CAP_USD })).toThrow(
+        'LAB_COST_CAP_USD',
+      );
+    }
   });
 
   it('runs one job when asked', () => {

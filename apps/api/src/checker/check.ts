@@ -1,5 +1,6 @@
 // Runs the same review() as the product over every (solution, constraint) pair of a dataset.
 import {
+  LAB_COST_CAP_USD,
   review,
   type Evidence,
   type ModelCall,
@@ -26,6 +27,8 @@ export interface CheckOptions {
   modelOff: boolean;
   /** How many pairs are reviewed at once. */
   concurrency: number;
+  /** One cap per problem, as the product has one per lab; LAB_COST_CAP_USD when left out. */
+  labCostCapUsd?: number;
   /** Called as soon as a call ends, so that a run that breaks off loses no paid call. */
   onCall: (call: LoggedCall) => void;
   onError?: (pair: string, error: unknown) => void;
@@ -45,7 +48,7 @@ export interface Summary {
 
 export async function check(
   solutions: Solution[],
-  { model, modelOff, concurrency, onCall, onError }: CheckOptions,
+  { model, modelOff, concurrency, labCostCapUsd = LAB_COST_CAP_USD, onCall, onError }: CheckOptions,
 ): Promise<{ predictions: Prediction[]; summary: Summary }> {
   const pairs = solutions.flatMap((solution) =>
     solution.constraints.map((constraint) => ({ solution, constraint })),
@@ -62,9 +65,13 @@ export async function check(
     costUsd: 0,
   };
 
+  /** USD spent so far on each problem (`<problem>` of `<problem>/<name>`). */
+  const spent = new Map<string, number>();
+
   const checkPair = async (index: number) => {
     const { solution, constraint } = pairs[index]!;
     const pair = { solution: solution.id, constraint: constraint.code };
+    const problem = solution.id.split('/')[0]!;
     let prediction: Prediction = { ...pair, verdict: 'unsure', evidence: [] };
     try {
       const [verdict] = await review(
@@ -72,7 +79,9 @@ export async function check(
         {
           model,
           modelOff,
+          costCap: { capUsd: labCostCapUsd, spentUsd: () => spent.get(problem) ?? 0 },
           logCall: (call) => {
+            spent.set(problem, (spent.get(problem) ?? 0) + (call.costUsd ?? 0));
             summary.modelCalls++;
             summary.promptTokens += call.promptTokens ?? 0;
             summary.completionTokens += call.completionTokens ?? 0;

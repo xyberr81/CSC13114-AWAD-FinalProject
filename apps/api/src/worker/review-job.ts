@@ -1,13 +1,15 @@
-import { and, asc, eq, isNull } from 'drizzle-orm';
+import { and, asc, eq, isNull, sql } from 'drizzle-orm';
 import type { Db } from '../db/client.js';
 import { labConstraints, labs, modelCalls, submissions, verdicts } from '../db/schema.js';
-import type { review, ReviewOptions } from '../review/review.js';
+import { LAB_COST_CAP_USD, type review, type ReviewOptions } from '../review/review.js';
 
 export interface ReviewDeps {
   db: Db;
   review: typeof review;
   model: ReviewOptions['model'];
   modelOff: boolean;
+  /** The cost cap of one lab (brief §3); LAB_COST_CAP_USD when left out. */
+  labCostCapUsd?: number;
 }
 
 /**
@@ -15,7 +17,7 @@ export interface ReviewDeps {
  * gets a verdict meanwhile keeps its first.
  */
 export async function handleReview(
-  { db, review, model, modelOff }: ReviewDeps,
+  { db, review, model, modelOff, labCostCapUsd = LAB_COST_CAP_USD }: ReviewDeps,
   submissionId: number,
 ): Promise<void> {
   const [submission] = await db
@@ -50,6 +52,8 @@ export async function handleReview(
     {
       model,
       modelOff,
+      // Read before every call, so calls of this review and of reviews running beside it count.
+      costCap: { capUsd: labCostCapUsd, spentUsd: () => labSpentUsd(db, submission.labId) },
       logCall: async ({ costUsd, ...call }) => {
         await db.insert(modelCalls).values({
           submissionId,
@@ -84,4 +88,14 @@ export async function handleReview(
   if (missing.length > 0) {
     throw new Error(`Submission ${submissionId} got no verdict for ${missing.join(', ')}`);
   }
+}
+
+/** What every model call for a submission of this lab has cost so far. */
+async function labSpentUsd(db: Db, labId: number): Promise<number> {
+  const [row] = await db
+    .select({ usd: sql<string>`coalesce(sum(${modelCalls.costUsd}), 0)` })
+    .from(modelCalls)
+    .innerJoin(submissions, eq(submissions.id, modelCalls.submissionId))
+    .where(eq(submissions.labId, labId));
+  return Number(row?.usd ?? 0);
 }

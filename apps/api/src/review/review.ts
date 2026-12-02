@@ -46,7 +46,18 @@ export interface ReviewOptions {
   logCall: (call: ModelCall) => void | Promise<void>;
   /** Per model call; MODEL_TIMEOUT_MS when left out. */
   timeoutMs?: number;
+  /** Brief §3: a cost cap per lab. Checked before every call; without it, nothing is capped. */
+  costCap?: CostCap;
 }
+
+export interface CostCap {
+  capUsd: number;
+  /** What the lab has spent so far, calls of this review included. */
+  spentUsd: () => number | Promise<number>;
+}
+
+/** The default cap of one lab: about 50 times what a lab of 80 costs with claude-haiku-5-5. */
+export const LAB_COST_CAP_USD = 1;
 
 /** How long one model call may take. */
 export const MODEL_TIMEOUT_MS = 60_000;
@@ -72,9 +83,12 @@ export async function review(input: ReviewInput, options: ReviewOptions): Promis
 async function askAbout(
   constraint: ReviewInput['constraints'][number],
   { statement, code }: ReviewInput,
-  { modelOff, model, logCall, timeoutMs = MODEL_TIMEOUT_MS }: ReviewOptions,
+  { modelOff, model, logCall, timeoutMs = MODEL_TIMEOUT_MS, costCap }: ReviewOptions,
 ): Promise<JudgedAnswer> {
   if (modelOff) return { verdict: 'unsure', evidence: [], unsureReason: 'model_off' };
+  if (costCap && (await costCap.spentUsd()) >= costCap.capUsd) {
+    return { verdict: 'unsure', evidence: [], unsureReason: 'cost_limit' };
+  }
   const request = {
     system: SYSTEM_PROMPT,
     prompt: buildPrompt({ statement, constraint, code }),
