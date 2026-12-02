@@ -458,3 +458,29 @@ not tell.
   before the tests.
 
 By hand: Bình asked for the test, and reviews it.
+
+## 2026-12-02: the human gate
+
+Tool: Claude Code.
+Asked for: the human gate of brief §3 for PA#4 criterion 4: TA decisions, a Publish that the API
+refuses while a queued verdict is undecided, and a random sample of passes.
+Kept: the order contract (`1844c59`), tests (`894c648`, 36 red), code (`16e390e`). The queue and
+Publish read the queued verdicts from the same SQL (`apps/api/src/gate.ts`).
+Changed:
+
+- The PA#3 sample ordered passes by `md5(submissionId:constraintId)`: the same order for every lab,
+  and anyone with the ids could tell whether a pass would be read. It now uses a seed per lab that
+  the database draws and no response returns; the test fixes the seed and computes the expected
+  sample itself, and checks it is not the first passes.
+- The first draft of the contract let Publish through once every queued verdict was decided. A
+  counted submission still being judged has no verdicts yet, so it is in no queue: its deductions
+  would have reached the student unreviewed after Publish. Rule 2 of §3.1 (`review-pending` while a
+  counted submission is `queued`, `judging`, or lacks a verdict) was added before the tests.
+- Each check was removed by hand and the PA4 contract tests run: without the Publish check 5 fail,
+  without the seed 1, without the deadline check 1, with marks shown before Publish 1.
+
+Rejected: the assistant tried to add `eval` and `sandbox` to the required checks of the `main`
+ruleset through the API. CLAUDE.md says never to touch branch protection; GitHub refused it anyway
+(404, no admin rights). It is Bình's to do by hand.
+
+By hand: Hương asked for the gate and reviews the pull requests.
