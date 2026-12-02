@@ -49,6 +49,13 @@ and every push to `main`:
 `gh pr checks 41 --required` lists `checks`, `eval` and `sandbox`. #37 went red before that, so its
 red run was not yet a merge the ruleset blocked (below).
 
+**A merge the gate blocked.** To show the required gate stopping a regression, #42 (a demonstration,
+closed unmerged) reverted the checker fix `991ba67` and its unit test on top of `main`. In run
+[46906801561](https://github.com/xyberr81/CSC13114-AWAD-FinalProject/actions/runs/46906801561)
+`checks` and `sandbox` were green and `eval` failed on our own cases: recall 87.5% (7/8), below 90%,
+0 wrongful deductions. GitHub reported the pull request as `BLOCKED` (`mergeStateStatus`), so it could
+not be merged. The fix is in the checker, `991ba67`, not in the data: no case or label changed.
+
 **Pull requests from forks.** The key is the repository secret `LLM_API_KEY`; the provider and the
 model are the repository variables `LLM_PROVIDER` and `LLM_MODEL`. GitHub gives no secret to a
 `pull_request` run from a fork, so the step "the model key is there" fails the job with an error that
@@ -141,9 +148,12 @@ ran the unit, contract and queue tests (599) against each, with every test made 
 assertion. All but one fail at least one test; for example a code fence stripped before `JSON.parse` fails 1, the evidence check skipped
 fails 11, the line number ignored fails 3, the timeout race removed fails 5, the cost-cap check
 removed fails 4, the model's `deduction` carried into the verdict fails 4, the model asked before the
-hard rules fails 8. **One does not:** accepting an answer with no `constraint` key. The strict key
-check (`limits.ts`, `hasExactly`) rejects it today, but the list of bad answers in
-`test/unit/limits.test.ts` has no such case, so nothing would notice if that check went. A duplicate
+hard rules fails 8. **One did not:** accepting an answer with no `constraint` key. The strict key
+check (`limits.ts`, `hasExactly`) rejected it, but the list of bad answers in
+`test/unit/limits.test.ts` had no such case, so nothing would have noticed if that check went. The
+case "no constraint" was added in `10c1938`; with the check made to accept a missing `constraint`
+key, that test and only that test fails. It came after the code, so this guardrail's test is not
+"no later than the code". A duplicate
 `constraint` key in the model's JSON cannot be told apart at all: `JSON.parse` keeps the last one.
 Duplicate verdicts for one constraint are caught after parsing (a duplicate verdict fails 14 tests).
 

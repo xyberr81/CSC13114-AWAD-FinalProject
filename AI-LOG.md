@@ -589,3 +589,20 @@ Not tested: the race between a submission and Publish has no test of its own; it
 connections timed around one row lock.
 
 By hand: pushed onto #41 for Bình to review before merging.
+
+## 2026-12-02: PA#4 — closing the gaps of criteria 1 and 3
+
+Tool: Claude Code (Opus 5.5).
+Asked for: check a review of our self-assessment against the rubric and do what raises the score.
+Kept:
+
+- A test for the one guardrail check no test covered, an answer with no `constraint` key
+  (`10c1938`); checked by changing the check to accept it: that test, and only it, fails.
+- #42, a demonstration that reverts the checker fix `991ba67`: `eval` red on our own cases (recall
+  87.5%, 7/8), the merge `BLOCKED`, closed unmerged. Written up as a demonstration, not as a red run
+  that happened in the work.
+
+Rejected: claiming criterion 1 at 20 or criterion 3 above 16. The blocked merge was made for the
+evidence, and three guardrails still share one PA#3 commit.
+
+By hand: Bình or Ngọc reviews #43.
