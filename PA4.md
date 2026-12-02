@@ -44,11 +44,10 @@ and every push to `main`:
 3. The calls, request ids, tokens and USD of the run go to the job summary, and the predictions and
    call logs are kept as an artifact.
 
-**Not yet a required check.** On 2026-12-02 at 18:00 the ruleset of `main` required only `checks`
-(and one approving review); `eval` and `sandbox` run on every pull request but a red one does not by
-itself stop a merge. TODO (Bình, the only admin): add `eval` and `sandbox` to the required status
-checks of the `main` ruleset, then replace this paragraph with the time it was done and a screenshot
-of the ruleset.
+**A required check since the evening of 2026-12-02.** Until then the ruleset of `main` required only
+`checks` (and one approving review). Bình added `eval` and `sandbox` to its required status checks;
+`gh pr checks 41 --required` lists `checks`, `eval` and `sandbox`. #37 went red before that, so its
+red run was not yet a merge the ruleset blocked (below).
 
 **Pull requests from forks.** The key is the repository secret `LLM_API_KEY`; the provider and the
 model are the repository variables `LLM_PROVIDER` and `LLM_MODEL`. GitHub gives no secret to a
@@ -136,6 +135,18 @@ the guardrail and running its test.
 The hard rules still decide every ban-list constraint first; the model is not called for them
 (`review.test.ts` "never calls the model for a constraint that a hard rule decides").
 
+**Deleting each guardrail, as the markers will.** On 2026-12-02 we removed each guardrail and each check of
+the human gate in turn at `cb23d35` (about 30 mutations, each a minimal change in `apps/api/src`) and
+ran the unit, contract and queue tests (599) against each, with every test made to require an
+assertion. All but one fail at least one test; for example a code fence stripped before `JSON.parse` fails 1, the evidence check skipped
+fails 11, the line number ignored fails 3, the timeout race removed fails 5, the cost-cap check
+removed fails 4, the model's `deduction` carried into the verdict fails 4, the model asked before the
+hard rules fails 8. **One does not:** accepting an answer with no `constraint` key. The strict key
+check (`limits.ts`, `hasExactly`) rejects it today, but the list of bad answers in
+`test/unit/limits.test.ts` has no such case, so nothing would notice if that check went. A duplicate
+`constraint` key in the model's JSON cannot be told apart at all: `JSON.parse` keeps the last one.
+Duplicate verdicts for one constraint are caught after parsing (a duplicate verdict fails 14 tests).
+
 Commits: schema, evidence and timeout were built in PA#3 in one commit
 (`feat(review): hard rules, model review and the checker`, PR #22), so they do not have one commit
 each. PA#4 added the cost cap (test `17c2169`, then code `5c2e208`), the first test of its own for
@@ -148,7 +159,9 @@ Contract: [`docs/contract/pa4-human-gate.md`](docs/contract/pa4-human-gate.md) (
 [#38](https://github.com/xyberr81/CSC13114-AWAD-FinalProject/pull/38)). Tests, then code: PR
 [#39](https://github.com/xyberr81/CSC13114-AWAD-FinalProject/pull/39), `894c648` (33 contract tests
 in [`pa4.contract.test.ts`](apps/api/test/contract/pa4.contract.test.ts), 36 red before the code),
-then `16e390e`.
+then `16e390e`. #39 was merged into its base `contract/human-gate` after #38 had already merged
+that branch, so it reached `main` only through
+[#41](https://github.com/xyberr81/CSC13114-AWAD-FinalProject/pull/41).
 
 ### What goes to the TA
 

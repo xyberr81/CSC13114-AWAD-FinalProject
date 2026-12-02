@@ -543,3 +543,26 @@ ruleset through the API. CLAUDE.md says never to touch branch protection; GitHub
 (404, no admin rights). It is Bình's to do by hand.
 
 By hand: Hương asked for the gate and reviews the pull requests.
+
+## 2026-12-02: PA#4 — checking the branches against the rubric
+
+Tool: Claude Code (Opus 5.5).
+Asked for: check out `main` and `docs/pa4` and verify them against the PA#4 rubric; then open a pull
+request for what was missing, and bring the graded documents up to date.
+Kept: the finding that #39 (the human-gate code) had been merged into `contract/human-gate`, its base,
+after #38 had already merged that branch, so neither `main` nor the deployment had Publish (`404`);
+#41 brings it and the PA#4 documents to `main`, with the one `AI-LOG.md` conflict resolved by keeping
+both sides' entries in date order. A sub-agent removed each guardrail and each check of the human gate
+in turn at `cb23d35` (about 30 mutations, 599 tests each): all fail a test except an answer with no
+`constraint` key, now written up in PA4.md §3 and the self-assessment. Criterion 1 raised from 14 to
+15 once `eval` was a required check.
+Changed:
+
+- The assistant reported every deploy of the day as failed from the run list; the Deploy run of
+  `71162f5` was later green, so the deployment itself was not broken, only behind `main`.
+- It proposed closing #40 instead of merging it: #40's base is `docs/pa4`, which has no pull request to
+  `main`, the same trap as #39.
+
+Rejected: writing the red-team report in the last hour; Bình decided it stays at 0.
+
+By hand: Bình made `eval` and `sandbox` required checks on `main`.
