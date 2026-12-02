@@ -90,6 +90,14 @@ export const labs = pgTable(
     timeLimitMs: integer().notNull().default(1000),
     memoryLimitMb: integer().notNull().default(256),
     createdAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
+    // pa4-human-gate.md §1: 128 random bits drawn by the server, never returned. It orders the
+    // passes the review queue samples.
+    sampleSeed: text()
+      .notNull()
+      .default(sql`md5(gen_random_uuid()::text || gen_random_uuid()::text)`),
+    // pa4-human-gate.md §3: set once by Publish, never unset.
+    publishedAt: timestamp({ withTimezone: true }),
+    publishedBy: integer().references(() => users.id, { onDelete: 'restrict' }),
   },
   // FAQ-05 ranges. Docker takes a memory limit of 0 as no limit.
   (t) => [
@@ -208,6 +216,30 @@ export const verdicts = pgTable(
       'unsure_reason_iff_unsure',
       sql`(${t.verdict} = 'unsure') = (${t.unsureReason} IS NOT NULL)`,
     ),
+  ],
+);
+
+// pa4-human-gate.md §2: every TA decision on a verdict, never updated. The latest one per verdict
+// is the decision in force; the checker's verdict row is never rewritten (FAQ-10).
+export const verdictDecisions = pgTable(
+  'verdict_decisions',
+  {
+    id: integer().primaryKey().generatedAlwaysAsIdentity(),
+    verdictId: integer()
+      .notNull()
+      .references(() => verdicts.id, { onDelete: 'cascade' }),
+    taId: integer()
+      .notNull()
+      .references(() => users.id, { onDelete: 'restrict' }),
+    /** The final verdict before this decision: the previous decision's, or the checker's. */
+    before: verdictValue().notNull(),
+    after: verdictValue().notNull(),
+    evidence: jsonb().$type<EvidenceLine[]>().notNull().default([]),
+    createdAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    index().on(t.verdictId),
+    check('decision_is_pass_or_violation', sql`${t.after} IN ('pass', 'violation')`),
   ],
 );
 

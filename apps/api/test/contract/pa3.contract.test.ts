@@ -345,6 +345,7 @@ describe('PA3 §4 labs', () => {
       'deadline',
       'id',
       'memoryLimitMb',
+      'publishedAt',
       'reviewNotice',
       'statement',
       'timeLimitMs',
@@ -454,6 +455,7 @@ describe('PA3 §5 results', () => {
         { position: 1, status: 'accepted', timeMs: 12, memoryKb: 3500 },
         { position: 2, status: 'time_limit', timeMs: null, memoryKb: null },
       ],
+      marks: null,
     });
   });
 });
@@ -496,6 +498,7 @@ describe('PA3 §6 review', () => {
       page: 1,
       pageSize: 20,
       total: 2,
+      pending: 2,
       items: [
         {
           ...common,
@@ -503,6 +506,7 @@ describe('PA3 §6 review', () => {
           verdict: 'violation',
           evidence: [{ line: 1, text: 'int main() {}' }],
           unsureReason: null,
+          decision: null,
         },
         {
           ...common,
@@ -510,6 +514,7 @@ describe('PA3 §6 review', () => {
           verdict: 'unsure',
           evidence: [],
           unsureReason: 'timeout',
+          decision: null,
         },
       ],
     });
@@ -601,6 +606,7 @@ describe('PA3 §6 review', () => {
           evidence: [],
           source: 'model',
           unsureReason: null,
+          decision: null,
         },
       ],
     });
