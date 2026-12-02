@@ -182,8 +182,8 @@ from `apps/api`; `npm test` runs them with the rest. Two queue tests, `test/queu
 and `test/queue/deduction.test.ts`, check the same two guardrails end to end against PostgreSQL.
 
 **Eval gate.** CI also runs the job `eval`: the checker with the real model on the dev set and on
-`eval/own-cases/`, then `eval.mjs` on each; any exit code but 0 fails it. It is meant to be a
-required check on `main`; see `PA4.md`, section 2, for whether it is one yet. Its key is the repository secret `LLM_API_KEY`, with the repository variables
+`eval/own-cases/`, then `eval.mjs` on each; any exit code but 0 fails it. It is a required
+check on `main`, beside `checks` and `sandbox` (`PA4.md`, section 2). Its key is the repository secret `LLM_API_KEY`, with the repository variables
 `LLM_PROVIDER` and `LLM_MODEL`. A pull request from a fork gets no secret and fails the job
 (`PA4.md`, section 2).
 
