@@ -6,7 +6,7 @@ Submitted by:
 - 23120046 — Hồ Thùy Hương
 - 23120061 — Nguyễn Thị Ánh Ngọc
 
-**Total we claim: 69 / 100**
+**Total we claim: 68 / 100**
 
 Scored against the PA#4 rubric on 2026-12-02 at 21:20, for the state the `pa4` tag is meant to have:
 `main` with #41 merged (the human-gate code of #39 and these documents) and deployed. Details are in
@@ -38,7 +38,7 @@ Scored against the PA#4 rubric on 2026-12-02 at 21:20, for the state the `pa4` t
 - **The human gate reached `main` late.** #39 was merged into its base `contract/human-gate` after #38
   had already merged that branch, so its code was not on `main` and the deployment answered `404` to
   Publish until #41. If #41 is not merged and deployed before the `pa4` tag, criterion 4 drops to 0–2
-  and the total to about 55–57.
+  and the total to about 54–56.
 
 ## What we would do differently
 
