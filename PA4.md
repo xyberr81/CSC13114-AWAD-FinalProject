@@ -44,7 +44,11 @@ and every push to `main`:
 3. The calls, request ids, tokens and USD of the run go to the job summary, and the predictions and
    call logs are kept as an artifact.
 
-`eval` is a required status check on `main`, beside `checks` and `sandbox`.
+**Not yet a required check.** On 2026-12-02 at 18:00 the ruleset of `main` required only `checks`
+(and one approving review); `eval` and `sandbox` run on every pull request but a red one does not by
+itself stop a merge. TODO (Bình, the only admin): add `eval` and `sandbox` to the required status
+checks of the `main` ruleset, then replace this paragraph with the time it was done and a screenshot
+of the ruleset.
 
 **Pull requests from forks.** The key is the repository secret `LLM_API_KEY`; the provider and the
 model are the repository variables `LLM_PROVIDER` and `LLM_MODEL`. GitHub gives no secret to a
@@ -59,7 +63,11 @@ run a fork's code with our secret.
 (`1ec35f9`, committed before any checker change). The gate went red:
 [run 46834861957](https://github.com/xyberr81/CSC13114-AWAD-FinalProject/actions/runs/46834861957),
 own cases `FAIL (recall 87.5% < 90.0%)`. The miss was `power-mod/s07` C1: `__builtin_pow(10.0, 9)` is
-the library's `pow` under GCC's name, and the ban-list rule passed it. The merge was blocked.
+the library's `pow` under GCC's name, and the ban-list rule passed it. `eval` was not a required check
+then, so the red run did not block the merge by itself; nobody merged #37 while it was red. It was
+merged on 2026-12-02 after a green run on its head
+([run 46859950631](https://github.com/xyberr81/CSC13114-AWAD-FinalProject/actions/runs/46859950631),
+`82e558b`, the fix and `main` with the `eval` job of #35).
 
 The fix is in the checker, not the data: `991ba67` "review: a GCC builtin of a banned function is
 that function" (`apps/api/src/review/hard-rules.ts`, `builtinAsStd`). No case or label moved:
@@ -82,7 +90,7 @@ sandbox without network.
 | `style`     |     3 | `s01` C2, `s08` C2, `s11` C2                               |
 | `obvious`   |     1 | `s02` C2                                                   |
 
-Six solutions (`s01`–`s06`) were committed on 2026-11-29 (`01c396b`), six (`s07`–`s12`) on
+Six solutions (`s01`–`s06`) were committed on 2026-11-24 (`01c396b`), six (`s07`–`s12`) on
 2026-12-02 (`1ec35f9`), each before the checker change that handles it.
 
 ### Three runs of the same commit
