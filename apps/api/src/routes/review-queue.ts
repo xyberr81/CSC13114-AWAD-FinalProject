@@ -1,9 +1,18 @@
 // PA#3: the TA's review: GET /v1/labs/{labId}/review-queue (FAQ-09, FAQ-10) and
 // GET /v1/submissions/{submissionId}/review. Contract pa3-api.md §6. Verdicts are visible here and nowhere else.
-import { asc, eq, sql } from 'drizzle-orm';
+import { sql } from 'drizzle-orm';
 import type { FastifyPluginCallback } from 'fastify';
 import { createAccess } from '../access.js';
-import { labConstraints, submissions, users, verdicts, type EvidenceLine } from '../db/schema.js';
+import { labConstraints, users, verdicts, type EvidenceLine } from '../db/schema.js';
+import {
+  decisionSchema,
+  decisionView,
+  latestDecision,
+  queueCtes,
+  verdictsOf,
+  verdictView,
+  type DecisionColumns,
+} from '../gate.js';
 import { ProblemError, type ProblemFieldError } from '../problem.js';
 import { responses } from '../schemas.js';
 import type { RouteDeps } from './deps.js';
@@ -35,6 +44,7 @@ const verdictFields = {
   },
   source: { type: 'string' },
   unsureReason: { type: 'string', nullable: true },
+  decision: decisionSchema,
 } as const;
 
 const studentSchema = {
@@ -61,6 +71,7 @@ const queueSchema = {
     page: { type: 'integer' },
     pageSize: { type: 'integer' },
     total: { type: 'integer' },
+    pending: { type: 'integer' },
   },
 } as const;
 
@@ -116,8 +127,9 @@ function readPaging(query: QueueRoute['Querystring']) {
   return { page, pageSize };
 }
 
-interface QueueRow extends Record<string, unknown> {
+interface QueueRow extends DecisionColumns, Record<string, unknown> {
   total: number;
+  pending: number;
   submission_id: number | null;
   student_id: number;
   student_email: string;
@@ -169,40 +181,22 @@ export const reviewQueueRoutes: FastifyPluginCallback<RouteDeps> = (app, deps, d
       // verdicts of each student's counted (latest) submission: every violation and unsure, and
       // the first ceil(10%) of the passes in the order of a hash of the two ids.
       const { rows } = await db.execute<QueueRow>(sql`
-        with counted as (
-          select distinct on (s.student_id) s.id, s.student_id, s.created_at
-          from ${submissions} s
-          where s.lab_id = ${lab.id}
-          order by s.student_id, s.created_at desc, s.id desc
-        ),
-        passes as (
-          select v.id,
-                 row_number() over (order by md5(v.submission_id || ':' || v.constraint_id), v.id) as rank,
-                 count(*) over () as total
-          from ${verdicts} v
-          join counted c on c.id = v.submission_id
-          where v.verdict = 'pass'
-        ),
-        chosen as (
-          select v.id
-          from ${verdicts} v
-          join counted c on c.id = v.submission_id
-          where v.verdict in ('violation', 'unsure')
-          union all
-          select id from passes where rank <= (total + 9) / 10
-        ),
+        with ${queueCtes(lab.id)},
         items as (
           select v.submission_id, v.constraint_id, c.student_id, u.email as student_email,
                  floor(extract(epoch from c.created_at) * 1000)::bigint as submitted_ms,
                  lc.code, lc.text, lc.deduction,
-                 v.verdict, v.evidence, v.source, v.unsure_reason
+                 v.verdict, v.evidence, v.source, v.unsure_reason, dec.*
           from chosen
           join ${verdicts} v on v.id = chosen.id
           join counted c on c.id = v.submission_id
           join ${users} u on u.id = c.student_id
           join ${labConstraints} lc on lc.id = v.constraint_id
+          ${latestDecision}
         )
-        select (select count(*) from items)::int as total, page.*
+        select (select count(*) from items)::int as total,
+               (select count(*) from items where decision_verdict is null)::int as pending,
+               page.*
         from (select 1) as one
         left join (
           select * from items order by submission_id, constraint_id
@@ -226,12 +220,14 @@ export const reviewQueueRoutes: FastifyPluginCallback<RouteDeps> = (app, deps, d
                   evidence: r.evidence,
                   source: r.source,
                   unsureReason: r.unsure_reason,
+                  decision: decisionView(r),
                 },
               ],
         ),
         page,
         pageSize,
         total: rows[0]?.total ?? 0,
+        pending: rows[0]?.pending ?? 0,
       };
     },
   );
@@ -244,20 +240,7 @@ export const reviewQueueRoutes: FastifyPluginCallback<RouteDeps> = (app, deps, d
     },
     async (request) => {
       const { target: submission } = submissionTa.of(request);
-      const rows = await db
-        .select({
-          code: labConstraints.code,
-          text: labConstraints.text,
-          deduction: labConstraints.deduction,
-          verdict: verdicts.verdict,
-          evidence: verdicts.evidence,
-          source: verdicts.source,
-          unsureReason: verdicts.unsureReason,
-        })
-        .from(verdicts)
-        .innerJoin(labConstraints, eq(labConstraints.id, verdicts.constraintId))
-        .where(eq(verdicts.submissionId, submission.id))
-        .orderBy(asc(verdicts.constraintId));
+      const rows = await verdictsOf(db, submission.id);
       return {
         submissionId: submission.id,
         labId: submission.labId,
@@ -265,10 +248,7 @@ export const reviewQueueRoutes: FastifyPluginCallback<RouteDeps> = (app, deps, d
         submittedAt: submission.createdAt.toISOString(),
         status: submission.status,
         code: submission.code,
-        verdicts: rows.map(({ code, text, deduction, ...rest }) => ({
-          constraint: { code, text, deduction },
-          ...rest,
-        })),
+        verdicts: rows.map(verdictView),
       };
     },
   );

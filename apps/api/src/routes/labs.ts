@@ -53,6 +53,7 @@ const labSchema = {
     memoryLimitMb: { type: 'integer' },
     constraints: { type: 'array', items: constraintSchema },
     reviewNotice: { type: 'string' },
+    publishedAt: { type: 'string', nullable: true },
   },
 } as const;
 
@@ -109,6 +110,7 @@ function labView(lab: LabRow, constraints: Constraint[]) {
     memoryLimitMb: lab.memoryLimitMb,
     constraints,
     reviewNotice: REVIEW_NOTICE,
+    publishedAt: lab.publishedAt?.toISOString() ?? null,
   };
 }
 

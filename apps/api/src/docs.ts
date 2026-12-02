@@ -25,6 +25,14 @@ const ROUTES: Record<string, [tag: string, summary: string]> = {
   'GET /v1/submissions/:submissionId': ['submissions', 'Status and test results (student)'],
   'GET /v1/labs/:labId/review-queue': ['review', 'The verdicts a TA has to look at (TA)'],
   'GET /v1/submissions/:submissionId/review': ['review', 'Code and every verdict (TA)'],
+  'PUT /v1/submissions/:submissionId/verdicts/:constraintCode/decision': [
+    'review',
+    'Decide a verdict: pass, or violation with lines (TA)',
+  ],
+  'POST /v1/labs/:labId/publish': [
+    'review',
+    'Publish the marks of a lab, once every queued verdict is decided (TA)',
+  ],
 };
 
 /** Swagger UI can only send headers it knows. The route itself checks the key, so this requires none. */
