@@ -458,3 +458,57 @@ not tell.
   before the tests.
 
 By hand: Bình asked for the test, and reviews it.
+
+## 2026-12-02: PA#4 — the eval gate, our own cases, and the case that turned it red
+
+Tool: Claude Code (Opus 5.5).
+Asked for: read the PA#4 rubric, list the jobs, then build the eval gate of criterion 1.
+Kept: the job `eval` in `ci.yml` (#35): a byte-for-byte check of the dev set against
+`eval/leetkob-eval.sha256`, the checker with the real model on the dev set and on `eval/own-cases/`,
+`eval.mjs` on each, and the cost of the run in the job summary. Six new own cases (`s07`–`s12`,
+`1ec35f9`), each judged Accepted in the pinned gcc image without network.
+Changed:
+
+- The assistant first read "this is small enough that one person can do it, right?" as a go-ahead
+  and started a sub-agent on the human gate; Bình had asked a question. The answer (one person can,
+  but it is tight, and the red team can wait for its target) came after.
+- To find a case the checker gets wrong, the assistant ran twelve evasions of the ban list through
+  the hard rules with the model off; eleven held. `__builtin_pow` passed: it became `s07`, committed
+  before any checker change. The gate went red on #37 (recall 87.5%), and `991ba67` fixed the rule
+  (`__builtin_X` is read as `std::X`), not the label.
+- The checker image did not use `HTTPS_PROXY`, which the held-out run may need: Node's `fetch` reads
+  it only with `NODE_USE_ENV_PROXY=1`, now set in `Dockerfile.checker`. Checked with a proxy that
+  lets only `api.anthropic.com:443` through: a fake key got Anthropic's 401 through it, and a
+  connection error without it. The first test proxy (squid) exited at start; a 15-line Node proxy
+  replaced it.
+
+Rejected: `pull_request_target` for fork pull requests (it would run a fork's code with our key):
+the job fails with a message instead. Merging #35 with `--admin` when the branch rule refused it.
+Labelling `__builtin_pow` as compliant to keep the gate green.
+
+Data that leaves our system: the CI job sends the dev set and our own cases (public code) to
+Anthropic, about $0.014 a run, with the key as the repository secret `LLM_API_KEY`.
+
+By hand: Bình chose a per-lab seed for the 10% sample, gave the CI key through a private input
+(it went to `gh secret set` without being shown), and makes `eval` a required check on `main`.
+
+## 2026-12-02: PA#4 — the guardrails of section 3
+
+Tool: Claude Code (Opus 5.5).
+Asked for: the two guardrails missing after PA#3, and a test for each that fails without it.
+Kept: the cost cap per lab (#36): test `17c2169` first, red, then code `5c2e208`; `review()` asks
+what the lab has spent before every call (`model_calls` of its submissions), and at
+`LAB_COST_CAP_USD` (1 USD) the rest is `unsure` with `cost_limit`. Tests for "no deduction from the
+model" (`ac6958b`), and the schema and evidence cases the rubric names.
+Changed:
+
+- Each new test was run once with its guardrail taken out: accepting extra keys in the answer
+  failed 2 deduction tests; comparing evidence with the original code instead of the sent code
+  failed 7. Without that step, a test of the fake model alone would have passed.
+- The worker-config test compared the whole config object; it now expects the new field
+  `labCostCapUsd`, and has a test of its own for a bad cap.
+
+Not checked yet: the cap with reviews running side by side can be passed by the calls already in
+flight (at most one per worker lane).
+
+By hand: Bình reviews both PRs.

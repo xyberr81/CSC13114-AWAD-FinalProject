@@ -175,6 +175,18 @@ CI runs exactly these commands; they must all pass before a pull request can be 
 | All of them    | `npm run check`         |
 | Sandbox tests  | `npm run test:sandbox`  |
 
+**Guardrail tests** (brief §3) are unit tests: a fake model, no database, no network. Run only them
+with
+`npx vitest run --project unit test/unit/limits.test.ts test/unit/review.test.ts test/unit/cost-cap.test.ts test/unit/no-deduction.test.ts`
+from `apps/api`; `npm test` runs them with the rest. Two queue tests, `test/queue/cost-cap.test.ts`
+and `test/queue/deduction.test.ts`, check the same two guardrails end to end against PostgreSQL.
+
+**Eval gate.** CI also runs the job `eval`: the checker with the real model on the dev set and on
+`eval/own-cases/`, then `eval.mjs` on each; any exit code but 0 fails it, and it is a required check
+on `main`. Its key is the repository secret `LLM_API_KEY`, with the repository variables
+`LLM_PROVIDER` and `LLM_MODEL`. A pull request from a fork gets no secret and fails the job
+(`PA4.md`, section 2).
+
 Lint, format check, type check and unit tests need nothing but the installed dependencies: no
 database, no Docker, no network. The sandbox tests need Docker and are not part of `npm run check`;
 CI runs them as the job `sandbox`, on every pull request and on `pa*` tags.
@@ -233,6 +245,19 @@ node eval/leetkob-eval/eval.mjs --data eval/leetkob-eval --predictions predictio
 Otherwise it needs `LLM_PROVIDER` (`anthropic` or `openrouter`), `LLM_MODEL` and `LLM_API_KEY` from
 `.env`. The summary goes to standard error. Exit code: 0 done, 1 some pair failed, 2 wrong usage or
 missing settings; through `npm` every failure is 1.
+
+**Held-out run.** The model host is **`api.anthropic.com`** (HTTPS), and nothing else is reached.
+With a key in `marking.env` (`LLM_PROVIDER=anthropic`, `LLM_MODEL=claude-haiku-5-5`,
+`LLM_API_KEY=…`):
+
+```bash
+docker build -t leetkob-checker -f Dockerfile.checker .
+docker run --rm --env-file marking.env -v "$HELD_OUT:/data:ro" leetkob-checker /data > predictions.jsonl
+```
+
+The image honours `HTTPS_PROXY` (`NODE_USE_ENV_PROXY=1`), so a proxy that only lets
+`api.anthropic.com` through is enough. The checker keeps a cost cap of 1 USD per problem
+(`LAB_COST_CAP_USD`).
 
 The same command as an image, without network and without a key:
 
@@ -344,8 +369,13 @@ before you trust it.
   Anthropic refuses a call for the cap (429 `enforced_spend_limit_reached`) or for lack of credit (402), the verdict
   becomes `unsure` with the reason `cost_limit`, and the call is not retried. The key lives only in
   each member's `.env` (`LLM_API_KEY`), in the `production` environment secret that the deploy job
-  sends to the server, and in the server's `/etc/leetkob/model.env`; never in the repository, the CI
-  job or the sandbox.
+  sends to the server, in the server's `/etc/leetkob/model.env`, and since PA#4 in the repository
+  secret `LLM_API_KEY` that the `eval` job of CI uses; never in a file of the repository or in the
+  sandbox.
+- Cost cap per lab: before every model call the review checks what the lab has already spent (the
+  `model_calls` of its submissions). At `LAB_COST_CAP_USD` (default 1 USD, about 50 labs of 80) the
+  remaining constraints are `unsure` with the reason `cost_limit`, which the TA sees, and the model is
+  not called. The checker keeps the same cap per problem.
 - Cost of one lab (80 submissions), from the call log of the run of 2026-11-28: 66,554 input and
   8,743 output tokens for 47 calls, 66,554 × $0.10 + 8,743 × $0.50 per million = $0.011027, so
   $0.000235 per call; the dev set has 47 semantic constraints for 47 solutions, 1.00 per submission;
