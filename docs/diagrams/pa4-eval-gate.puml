@@ -1,0 +1,39 @@
+title LeeTKOB PA#4: the eval gate on a pull request
+autonumber
+hide footbox
+
+actor Member
+participant "GitHub" as GH
+participant "CI job eval" as CI
+participant "Checker\n(this commit)" as CK
+participant "Anthropic" as LLM
+participant "eval.mjs" as EV
+
+Member -> GH ++ : push a branch, open a pull request
+GH ->> CI ++ : run job eval on the merge commit
+CI -> CI : sha256sum --check of the dev set\nagainst eval/leetkob-eval.sha256
+break a dev-set file differs
+  CI --> GH : job fails
+end
+CI -> CI : read LLM_API_KEY from\nthe repository secrets
+break no key (a pull request from a fork)
+  CI --> GH : job fails with a message
+end
+loop dev set, then our own cases
+  CI -> CK ++ : npm run checker -- <set>
+  CK -> CK : hard rules decide the ban lists
+  loop each semantic constraint
+    CK -> LLM ++ : statement, one constraint,\ncomment-free code
+    LLM --> CK -- : JSON verdict, request id
+  end
+  CK --> CI -- : predictions.jsonl, calls.jsonl
+  CI -> EV ++ : --data <set> --predictions
+  EV --> CI -- : exit 0, 1 or 2
+  break exit code is not 0
+    CI --> GH : job fails
+  end
+end
+CI -> CI : write calls, tokens and USD\nto the job summary
+CI --> GH -- : job passes
+note over GH : eval is a required check:\na red job blocks the merge
+GH --> Member -- : merge allowed
