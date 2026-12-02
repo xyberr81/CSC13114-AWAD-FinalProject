@@ -20,6 +20,7 @@ import { adminRoutes } from './routes/admin.js';
 import { authRoutes } from './routes/auth.js';
 import { healthRoutes } from './routes/health.js';
 import { labRoutes } from './routes/labs.js';
+import { gateRoutes } from './routes/gate.js';
 import { reviewQueueRoutes } from './routes/review-queue.js';
 import { submissionResultRoutes } from './routes/submission-results.js';
 import { submissionRoutes } from './routes/submissions.js';
@@ -79,6 +80,7 @@ export function buildApp(deps: AppDeps, opts: FastifyServerOptions = {}): Fastif
   void app.register(submissionRoutes, { prefix: '/v1', ...deps });
   void app.register(submissionResultRoutes, { prefix: '/v1', ...deps });
   void app.register(reviewQueueRoutes, { prefix: '/v1', ...deps });
+  void app.register(gateRoutes, { prefix: '/v1', ...deps });
 
   return app;
 }

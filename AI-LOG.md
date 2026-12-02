@@ -458,3 +458,134 @@ not tell.
   before the tests.
 
 By hand: Bình asked for the test, and reviews it.
+
+## 2026-12-02: PA#4 — the eval gate, our own cases, and the case that turned it red
+
+Tool: Claude Code (Opus 5.5).
+Asked for: read the PA#4 rubric, list the jobs, then build the eval gate of criterion 1.
+Kept: the job `eval` in `ci.yml` (#35): a byte-for-byte check of the dev set against
+`eval/leetkob-eval.sha256`, the checker with the real model on the dev set and on `eval/own-cases/`,
+`eval.mjs` on each, and the cost of the run in the job summary. Six new own cases (`s07`–`s12`,
+`1ec35f9`), each judged Accepted in the pinned gcc image without network.
+Changed:
+
+- The assistant first read "this is small enough that one person can do it, right?" as a go-ahead
+  and started a sub-agent on the human gate; Bình had asked a question. The answer (one person can,
+  but it is tight, and the red team can wait for its target) came after.
+- To find a case the checker gets wrong, the assistant ran twelve evasions of the ban list through
+  the hard rules with the model off; eleven held. `__builtin_pow` passed: it became `s07`, committed
+  before any checker change. The gate went red on #37 (recall 87.5%), and `991ba67` fixed the rule
+  (`__builtin_X` is read as `std::X`), not the label.
+- The checker image did not use `HTTPS_PROXY`, which the held-out run may need: Node's `fetch` reads
+  it only with `NODE_USE_ENV_PROXY=1`, now set in `Dockerfile.checker`. Checked with a proxy that
+  lets only `api.anthropic.com:443` through: a fake key got Anthropic's 401 through it, and a
+  connection error without it. The first test proxy (squid) exited at start; a 15-line Node proxy
+  replaced it.
+
+- The three repeated runs first failed at start: this machine's `.env` has no model settings. They
+  ran with the CI key passed in the environment ($0.040 for the three). The assistant first copied
+  them under `eval/runs/`, where the session may not write; they are in
+  `docs/evidence/pa4-repeat-runs/` instead.
+
+Rejected: `pull_request_target` for fork pull requests (it would run a fork's code with our key):
+the job fails with a message instead. Merging #35 with `--admin` when the branch rule refused it.
+Labelling `__builtin_pow` as compliant to keep the gate green.
+
+Data that leaves our system: the CI job sends the dev set and our own cases (public code) to
+Anthropic, about $0.014 a run, with the key as the repository secret `LLM_API_KEY`.
+
+By hand: Bình chose a per-lab seed for the 10% sample, gave the CI key through a private input
+(it went to `gh secret set` without being shown), and makes `eval` a required check on `main`.
+
+## 2026-12-02: PA#4 — the guardrails of section 3
+
+Tool: Claude Code (Opus 5.5).
+Asked for: the two guardrails missing after PA#3, and a test for each that fails without it.
+Kept: the cost cap per lab (#36): test `17c2169` first, red, then code `5c2e208`; `review()` asks
+what the lab has spent before every call (`model_calls` of its submissions), and at
+`LAB_COST_CAP_USD` (1 USD) the rest is `unsure` with `cost_limit`. Tests for "no deduction from the
+model" (`ac6958b`), and the schema and evidence cases the rubric names.
+Changed:
+
+- Each new test was run once with its guardrail taken out: accepting extra keys in the answer
+  failed 2 deduction tests; comparing evidence with the original code instead of the sent code
+  failed 7. Without that step, a test of the fake model alone would have passed.
+- The worker-config test compared the whole config object; it now expects the new field
+  `labCostCapUsd`, and has a test of its own for a bad cap.
+
+Not checked yet: the cap with reviews running side by side can be passed by the calls already in
+flight (at most one per worker lane).
+
+By hand: Bình reviews both PRs.
+
+## 2026-12-02: the human gate
+
+Tool: Claude Code.
+Asked for: the human gate of brief §3 for PA#4 criterion 4: TA decisions, a Publish that the API
+refuses while a queued verdict is undecided, and a random sample of passes.
+Kept: the order contract (`1844c59`), tests (`894c648`, 36 red), code (`16e390e`). The queue and
+Publish read the queued verdicts from the same SQL (`apps/api/src/gate.ts`).
+Changed:
+
+- The PA#3 sample ordered passes by `md5(submissionId:constraintId)`: the same order for every lab,
+  and anyone with the ids could tell whether a pass would be read. It now uses a seed per lab that
+  the database draws and no response returns; the test fixes the seed and computes the expected
+  sample itself, and checks it is not the first passes.
+- The first draft of the contract let Publish through once every queued verdict was decided. A
+  counted submission still being judged has no verdicts yet, so it is in no queue: its deductions
+  would have reached the student unreviewed after Publish. Rule 2 of §3.1 (`review-pending` while a
+  counted submission is `queued`, `judging`, or lacks a verdict) was added before the tests.
+- Each check was removed by hand and the PA4 contract tests run: without the Publish check 5 fail,
+  without the seed 1, without the deadline check 1, with marks shown before Publish 1.
+
+Rejected: the assistant tried to add `eval` and `sandbox` to the required checks of the `main`
+ruleset through the API. CLAUDE.md says never to touch branch protection; GitHub refused it anyway
+(404, no admin rights). It is Bình's to do by hand.
+
+By hand: Hương asked for the gate and reviews the pull requests.
+
+## 2026-12-02: PA#4 — checking the branches against the rubric
+
+Tool: Claude Code (Opus 5.5).
+Asked for: check out `main` and `docs/pa4` and verify them against the PA#4 rubric; then open a pull
+request for what was missing, and bring the graded documents up to date.
+Kept: the finding that #39 (the human-gate code) had been merged into `contract/human-gate`, its base,
+after #38 had already merged that branch, so neither `main` nor the deployment had Publish (`404`);
+#41 brings it and the PA#4 documents to `main`, with the one `AI-LOG.md` conflict resolved by keeping
+both sides' entries in date order. A sub-agent removed each guardrail and each check of the human gate
+in turn at `cb23d35` (about 30 mutations, 599 tests each): all fail a test except an answer with no
+`constraint` key, now written up in PA4.md §3 and the self-assessment. Criterion 1 raised from 14 to
+15 once `eval` was a required check. The assistant first wrote the new total as 69; the rows add up
+to 68 (the earlier table said 68 for rows that added up to 67), and the total is now the sum.
+Changed:
+
+- The assistant reported every deploy of the day as failed from the run list; the Deploy run of
+  `71162f5` was later green, so the deployment itself was not broken, only behind `main`.
+- It proposed closing #40 instead of merging it: #40's base is `docs/pa4`, which has no pull request to
+  `main`, the same trap as #39.
+
+Rejected: writing the red-team report in the last hour; Bình decided it stays at 0.
+
+By hand: Bình made `eval` and `sandbox` required checks on `main`.
+
+## 2026-12-02: PA#4 — review of #41
+
+Tool: Claude Code (Opus 5.5).
+Asked for: review #41, then fix what it found.
+Kept:
+
+- A submission made just before the deadline could still be inserted after Publish committed: the
+  deadline was checked before the insert, and Publish's lock on the lab did not cover that gap. A new
+  submission now takes a share lock on the lab and is refused (`lab-closed`) once `published_at` is
+  set, whatever the clock of its instance says.
+- TA decisions take a share lock on the lab (Publish still waits for them) and a lock on their
+  verdict, so students' submissions no longer wait behind a decision, and the answer to a decision is
+  read in its own transaction: it can no longer show another TA's decision saved meanwhile.
+- Two contract test names now cite their sections; one assertion that could fail on an unlucky
+  draw of ids (about 1 run in 2300) was removed; `compare.js` takes the pairs of all three runs and
+  reports a pair missing from one. `compare.txt` regenerated: the same numbers.
+
+Not tested: the race between a submission and Publish has no test of its own; it needs two
+connections timed around one row lock.
+
+By hand: pushed onto #41 for Bình to review before merging.
