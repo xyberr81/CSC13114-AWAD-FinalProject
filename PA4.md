@@ -136,7 +136,119 @@ prose, the right text at the wrong line, a line only in a stripped comment).
 
 ## 4. The human gate
 
-TODO (endpoints, sample, the three direct requests)
+Contract: [`docs/contract/pa4-human-gate.md`](docs/contract/pa4-human-gate.md) (PR
+[#38](https://github.com/xyberr81/CSC13114-AWAD-FinalProject/pull/38)). Tests, then code: PR
+[#39](https://github.com/xyberr81/CSC13114-AWAD-FinalProject/pull/39), `894c648` (33 contract tests
+in [`pa4.contract.test.ts`](apps/api/test/contract/pa4.contract.test.ts), 36 red before the code),
+then `16e390e`.
+
+### What goes to the TA
+
+The review queue (`GET /v1/labs/{labId}/review-queue`) holds, for each student's counted submission
+(the latest, FAQ-02): every `violation`, every `unsure`, and 10% of the `pass` verdicts of the lab,
+rounded up. For a lab of 80 like the one in section 5 that is about 63 violations, 0 `unsure` and 12
+of 111 passes: 75 items.
+
+**The sample is drawn by the server.** When a lab is created, the database draws a seed of 128 random
+bits for it (`labs.sample_seed`, `md5` of two `gen_random_uuid()`); no endpoint returns it. The passes
+are ordered by `md5(seed:submissionId:constraintId)` and the first ceil(10%) are queued
+(`apps/api/src/gate.ts`, `queueCtes`). So the sample differs from lab to lab, nobody without the seed
+can tell whether a pass will be read, and it is not the first passes by id or time. It stays the same
+between requests while the verdicts do not change.
+
+**The test with a fixed seed**: "§1 with a fixed seed, the sample is exactly the passes that
+md5(seed:submission:constraint) puts first". Five students, five constraints, 25 passes. The test
+sets the seed, computes the expected 3 passes itself with Node's `md5`, checks that they are not the
+first 3 inserted, and compares with the queue. "§1 the server draws a seed of its own for every new
+lab, and never returns it" creates two labs through the API: two different seeds, neither one in
+`GET /v1/labs/{labId}`.
+
+### The TA's decision
+
+`PUT /v1/submissions/{submissionId}/verdicts/{constraintCode}/decision` with
+`{ "verdict": "pass" }` or `{ "verdict": "violation", "lines": [12] }`:
+
+- `unsure` is not a decision. A `violation` needs at least one line of the code, and the text of each
+  line is stored with it (FAQ-09: no evidence, no deduction). A pass takes no lines.
+- A TA may decide any verdict of the lab, queued or not (FAQ-10). The checker's verdict row is never
+  rewritten: each decision is a new row of `verdict_decisions` (who, when, the verdict before and
+  after), and the latest one is in force.
+- Each item of the queue and of `GET /v1/submissions/{id}/review` shows its `decision`. The queue's
+  `pending` counts the items without one.
+- After Publish, a decision is refused (`409 lab-published`). Corrections after Publish are PA#5
+  (FAQ-12).
+
+### Publish
+
+`POST /v1/labs/{labId}/publish`, checked in this order (FAQ-12):
+
+| Request                                                                         | Response               |
+| ------------------------------------------------------------------------------- | ---------------------- |
+| no token                                                                        | `401 unauthenticated`  |
+| a student, or an admin                                                          | `403 forbidden`        |
+| a TA of another class (the same as for a lab that does not exist)               | `404 not-found`        |
+| the TA of the class, before the deadline                                        | `409 lab-open`         |
+| the TA, while a counted submission is `queued` or `judging`, or lacks a verdict | `409 review-pending`   |
+| the TA, while an item of the queue has no decision (`detail` says how many)     | `409 review-pending`   |
+| the TA, once every queued verdict is decided                                    | `200`, `publishedAt`   |
+| Publish again                                                                   | `200`, the same values |
+
+The refusal is in the API, not in a screen: the route checks before it writes, inside one transaction
+that locks the lab's row, so a decision and a Publish never interleave. The queue and Publish read the
+queued verdicts from the same SQL, so Publish cannot count a different set than the one the TA saw.
+
+The second row from the bottom closes a gap of our own first draft: a submission still being judged
+has no verdicts yet, so it is in no queue. Without that rule, its deductions would have reached the
+student after Publish without a TA reading them.
+
+**The three direct requests of the rubric** are in one test, "§3.1 is refused while a queued verdict
+has no decision: as the TA, another TA and a student". With one `unsure` undecided after the deadline,
+the TA gets `409 review-pending`, the TA of the other class `404`, the student and the admin `403`, and
+the lab's `publishedAt` stays `null`. Then "§3.1 passes outside the sample do not block Publish; the
+sampled ones do": 11 passes, 2 sampled, Publish refused until those 2 are decided.
+
+On the deployment, as TA 1 and TA 2 of [`PA3.md`](PA3.md#1-deployment) (`$LAB` is a lab of
+`PA3-CLASS-1` whose deadline has passed, with submissions whose verdicts are queued):
+
+```bash
+API=https://leetkob-awad.centralindia.cloudapp.azure.com/v1
+login() { curl -s "$API/auth/login" -H 'content-type: application/json' \
+  -d "{\"email\":\"$1\",\"password\":\"$2\"}" | jq -r .token; }
+TA1=$(login ta1@leetkob.com 'iC7EOKDqa8g1')
+TA2=$(login ta2@leetkob.com 'aheCFgZLCDQC')
+ST=$(login student1@leetkob.com 'jgULT2XsPDjS')
+for T in "$TA1" "$TA2" "$ST"; do
+  curl -s -X POST "$API/labs/$LAB/publish" -H "authorization: Bearer $T" | jq -c '{status, type, detail}'
+done
+```
+
+Expected: `409 …/review-pending` with the number of undecided verdicts, `404 …/not-found`, `403 …/forbidden`.
+
+### Publish is the only way a deduction reaches a student
+
+- There is no table of marks. A student's marks are computed when they are read, in
+  `GET /v1/submissions/{submissionId}`, and `marks` is `null` until the lab is published, and for any
+  submission that is not the student's counted one ("§4 no deduction is visible before Publish; after
+  it, the final verdicts give the marks").
+- After Publish, a constraint is deducted when its final verdict is `violation`: the TA's decision if
+  there is one, otherwise the checker's verdict. Its evidence is the TA's lines when the TA decided.
+  The score is 10 minus the deductions, at least 0 (FAQ-11), and 0 when the counted submission is not
+  Accepted (FAQ-04). The student never sees a `pass`, an `unsure`, a rejected proposal or the sample
+  (FAQ-08).
+- The checker writes verdicts and its call log, never a mark: `review()` returns verdicts, the review
+  job inserts them into `verdicts` and `model_calls`, and the model's answer has no field for a
+  deduction (guardrail 5). Deductions always come from `lab_constraints`.
+
+### Can these tests fail?
+
+Each check was taken out by hand and the PA4 contract tests run again:
+
+| Taken out                            | Tests that fail |
+| ------------------------------------ | --------------: |
+| the Publish check (`publishBlocker`) |               5 |
+| the seed in the order of the sample  |               1 |
+| the deadline check of Publish        |               1 |
+| `marks` hidden until Publish         |               1 |
 
 ## 5. Where we stop it
 
