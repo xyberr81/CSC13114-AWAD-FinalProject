@@ -188,8 +188,11 @@ items; an earlier Accepted submission does not replace it.
 Items are the verdicts of counted submissions (FAQ-10):
 
 - every `violation` and every `unsure`;
-- 10% of the `pass` verdicts, rounded up, chosen by a hash of the submission and constraint ids: the
+- 10% of the `pass` verdicts, rounded up, drawn with the lab's sample seed as
+  [pa4-human-gate.md §1](pa4-human-gate.md#1-the-sample-of-passes-is-drawn-by-the-server) says: the
   choice does not change between requests while the verdicts are the same.
+
+Each item also has `decision`, and the response `pending` ([pa4-human-gate.md §2.2](pa4-human-gate.md#22-decision-in-the-review-endpoints)).
 
 Order: submission id, then constraint id. `200`:
 
@@ -233,5 +236,5 @@ is not part of `/v1`.
 
 ## 8. Non-goals
 
-Publishing, resolving a verdict, appeals and real-time results are PA#4 and PA#5. So is a rate limit
+Publishing and resolving a verdict are in [pa4-human-gate.md](pa4-human-gate.md). Appeals and real-time results are PA#5. So is a rate limit
 on login. Invite codes are not offered: FAQ-01 asks for invite codes or a TA who adds students.
