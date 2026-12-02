@@ -482,6 +482,11 @@ Changed:
   connection error without it. The first test proxy (squid) exited at start; a 15-line Node proxy
   replaced it.
 
+- The three repeated runs first failed at start: this machine's `.env` has no model settings. They
+  ran with the CI key passed in the environment ($0.040 for the three). The assistant first copied
+  them under `eval/runs/`, where the session may not write; they are in
+  `docs/evidence/pa4-repeat-runs/` instead.
+
 Rejected: `pull_request_target` for fork pull requests (it would run a fork's code with our key):
 the job fails with a message instead. Merging #35 with `--admin` when the branch rule refused it.
 Labelling `__builtin_pow` as compliant to keep the gate green.

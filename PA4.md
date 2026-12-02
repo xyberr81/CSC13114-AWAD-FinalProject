@@ -87,14 +87,30 @@ Six solutions (`s01`–`s06`) were committed on 2026-11-29 (`01c396b`), six (`s0
 
 ### Three runs of the same commit
 
-TODO
+Commit `991ba67` (#37 after the fix), `claude-haiku-5-5`, run three times one after the other on
+2026-12-02 between 07:49 and 07:51 UTC, on the dev set and on our own cases. Everything is in
+[`docs/evidence/pa4-repeat-runs/`](docs/evidence/pa4-repeat-runs/): each run's predictions,
+`eval.mjs` report, call log (59 calls a run, all 59 with Anthropic's request id) and summary, and
+`compare.txt`, written by `compare.js`.
+
+| Set           | Pairs | Pairs whose verdict changed | Recall, lowest – highest | `unsure`, lowest – highest | Wrongful deductions |
+| ------------- | ----: | --------------------------: | ------------------------ | -------------------------- | ------------------: |
+| dev set       |   102 |                           0 | 100.0% – 100.0% (37/37)  | 0.0% – 0.0% (0/102)        |             0, 0, 0 |
+| our own cases |    24 |                           0 | 100.0% – 100.0% (8/8)    | 0.0% – 0.0% (0/24)         |             0, 0, 0 |
+
+No verdict changed. What did change is the evidence: for 5 dev-set violations
+(`reverse-words/s06` C2, `sort-merge/s06`–`s09` C2) the model cited different lines from run to run,
+every time a line that the label lists, so each stayed a caught violation. Output tokens varied from
+8,414 to 8,826 on the dev set. We read this as: on these sets the verdicts are stable, and the place
+where the model's answer moves is which line it quotes, which the evidence guardrail checks.
 
 ### What one CI run costs
 
-The red run of #37: 59 model calls, all with a request id, 81,417 input and 11,388 output tokens,
-**$0.013836** (Haiku at $0.10 / $0.50 per million). The dev set is 47 calls and $0.011; our cases add
-12 calls. Hard rules decide the other 67 pairs for free. A pull request of five pushes costs about
-$0.07.
+**About $0.014.** The red run of #37: 59 model calls, all with a request id, 81,417 input and
+11,388 output tokens, $0.013836 (Haiku at $0.10 / $0.50 per million); its green run $0.013650; the
+three repeated runs $0.013583, $0.013491 and $0.013228. The dev set is 47 calls (about $0.011), our
+cases 12 (about $0.0025); the hard rules decide the other 67 pairs for free. A pull request of five
+pushes costs about $0.07; the $50 monthly spend limit is about 3,600 runs.
 
 ## 3. The guardrails of section 3
 
