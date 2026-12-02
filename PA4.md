@@ -2,7 +2,7 @@
 
 Team: 23120024 — Nguyễn Thanh Bình · 23120046 — Hồ Thùy Hương · 23120061 — Nguyễn Thị Ánh Ngọc
 
-Self-assessment: [`docs/self-assessment/PA4.md`](docs/self-assessment/PA4.md). Red-team report:
+Self-assessment: [`SELF_ASSESSMENT_REPORT.md`](SELF_ASSESSMENT_REPORT.md). Red-team report:
 [`docs/red-team/`](docs/red-team/).
 
 ## 1. Deployment and the held-out run
