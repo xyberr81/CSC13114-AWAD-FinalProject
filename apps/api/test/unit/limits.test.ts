@@ -92,6 +92,7 @@ describe('schema limit: anything else is unsure, bad_schema', () => {
     ['no verdict', answer({ verdict: undefined })],
     ['no evidence', answer({ evidence: undefined })],
     ['no reason', answer({ reason: undefined })],
+    ['no constraint', answer({ constraint: undefined })],
     ['another constraint', answer({ constraint: 'C2' })],
     ['a deduction', answer({ deduction: 3 })],
     ['evidence that is not a list', answer({ evidence: { line: 1, text: 'x' } })],
