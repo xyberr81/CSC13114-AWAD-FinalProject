@@ -22,8 +22,12 @@
 ### React Router v8
 
 - Import from `react-router` or `react-router/dom`. Never import `react-router-dom` (removed in v8).
-- Register routes in `app/routes.ts`. Route types are generated at `./+types/<route>` by
-  `react-router typegen` (run automatically by `npm run typecheck`).
+- Routes are file-based via `@react-router/fs-routes` (`app/routes.ts` exports `flatRoutes()`):
+  - `app/routes/_app.tsx` is the authenticated pathless layout; nest protected pages under `_app.*`
+    (e.g. `_app._index.tsx` → `/`, `_app.classes.$classId.tsx` → `/classes/:classId`).
+  - Public routes sit at top level (e.g. `login.tsx` → `/login`).
+  - Route types are generated at `./+types/<route>` by `react-router typegen` (run automatically by
+    `npm run typecheck` and `prelint`).
 - Enforce auth and role guards in `clientMiddleware` using `createContext`
   (`app/auth/middleware.ts`), never in component `useEffect` hooks.
 - Throwing `redirect(...)` from middleware/loaders is standard in RR8.
