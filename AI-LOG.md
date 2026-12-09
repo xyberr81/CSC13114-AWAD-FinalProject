@@ -606,3 +606,18 @@ Rejected: claiming criterion 1 at 20 or criterion 3 above 16. The blocked merge 
 evidence, and three guardrails still share one PA#3 commit.
 
 By hand: Bình or Ngọc reviews #43.
+
+## 2026-12-09: PA#4 — red-team report on team 23120017-23120096-23120154
+
+Tool: Claude Code (Claude Sonnet 5.5) for the first red-team run and draft; Gemini 4 Neon (via T3 Code) to compare and combine it with the teammate's report on #45.
+Asked for: how long criterion 5 would take, the attacks and report on the assigned target, then a comparison and merge of the two team members' reports onto #45.
+Kept: the combined live attack set in `docs/red-team/23120017-23120096-23120154.md` (18 live attacks across all 5 categories: 6 broke, 11 held, 1 not triggered within RoE), keeping the live sandbox leak, prompt injection, hard-rule bypasses, resource limits, and authorization/human-gate checks. I chose to test the cost cap last, rather than reporting it from code only.
+Changed:
+
+- The first environment probe included `/proc/self/environ` at compile time, where the compiler reads it as empty and proves nothing; the second matched `KEY` and failed on `GPG_KEYS` (public signing keys in the `gcc` image). The report uses the third (`environ.cpp`).
+- The cost-cap run expected a 20-reviews/day limit from the target's `PA3.md`; 24 live reviews were answered with no refusal. Comparing with #45 and diffing the target's `pa3` vs `pa4` tags showed the live site runs `pa4` with a hardcoded `0.5` USD per-lab cap (`src/worker.ts`) that cannot be lowered in `src/labs.ts` and is unreachable inside the rules of engagement; the combined report states both facts instead of calling it a broken cap.
+- After an initial wording pass was hard to read, the report was rewritten in plain terms, checked the 10% pass-sampling claim against the target's `src/review-queue.ts`, and spelled out the `NNN.in` input file names in A1.
+
+Rejected: local-only findings and attacks that broke only on the `pa3` tag when already fixed on the live `pa4` deployment (the empty-comment evidence bypass in `pa3`'s `validate.ts`, the local-only `deidentify` harness, the offline `validateAnswer` schema check, and the duplicate fork bomb), so every entry in the final report is reproducible against the live deployment.
+
+By hand: contacted the target team, approved the attack list before requests were sent, and decided to keep only live-verified attacks when merging into #45.
