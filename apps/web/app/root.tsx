@@ -1,0 +1,78 @@
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { useState } from 'react';
+import {
+  isRouteErrorResponse,
+  Links,
+  Meta,
+  Outlet,
+  Scripts,
+  ScrollRestoration,
+} from 'react-router';
+import type { Route } from './+types/root';
+import './app.css';
+
+export function Layout({ children }: { children: React.ReactNode }) {
+  return (
+    <html lang="en">
+      <head>
+        <meta charSet="utf-8" />
+        <meta name="viewport" content="width=device-width, initial-scale=1" />
+        <title>LeeTKOB</title>
+        <Meta />
+        <Links />
+      </head>
+      <body className="min-h-screen bg-background text-foreground">
+        {children}
+        <ScrollRestoration />
+        <Scripts />
+      </body>
+    </html>
+  );
+}
+
+export default function Root() {
+  const [queryClient] = useState(
+    () =>
+      new QueryClient({
+        defaultOptions: {
+          queries: {
+            staleTime: 15_000,
+            retry: 1,
+          },
+        },
+      }),
+  );
+
+  return (
+    <QueryClientProvider client={queryClient}>
+      <Outlet />
+    </QueryClientProvider>
+  );
+}
+
+export function HydrateFallback() {
+  return (
+    <div className="flex min-h-screen items-center justify-center text-sm text-muted">
+      Loading LeeTKOB…
+    </div>
+  );
+}
+
+export function ErrorBoundary({ error }: Route.ErrorBoundaryProps) {
+  let heading = 'Something went wrong';
+  let detail = 'An unexpected error occurred.';
+
+  if (isRouteErrorResponse(error)) {
+    heading = `${error.status} ${error.statusText}`;
+    detail = typeof error.data === 'string' ? error.data : detail;
+  } else if (error instanceof Error) {
+    detail = error.message;
+  }
+
+  return (
+    <main className="mx-auto flex min-h-screen max-w-lg flex-col justify-center gap-3 px-6">
+      <h1 className="text-xl font-semibold text-foreground">{heading}</h1>
+      <p className="text-sm text-muted">{detail}</p>
+    </main>
+  );
+}

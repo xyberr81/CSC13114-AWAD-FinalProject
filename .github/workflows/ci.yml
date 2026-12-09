@@ -44,6 +44,8 @@ jobs:
       - name: generate a one-off JWT secret
         run: echo "JWT_SECRET=$(openssl rand -hex 32)" >> "$GITHUB_ENV"
       # Same commands as `npm run check` locally. No `|| true`, no continue-on-error.
+      - name: openapi types up to date
+        run: npm run api:check
       - name: lint
         run: npm run lint
       - name: format check

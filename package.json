@@ -12,9 +12,14 @@
   ],
   "scripts": {
     "dev": "npm run dev -w @leetkob/api",
+    "dev:web": "npm run dev -w @leetkob/web",
+    "dev:all": "node scripts/dev-all.js",
+    "api:gen": "npm run api:gen -w @leetkob/web",
+    "api:check": "npm run api:check -w @leetkob/web",
     "build": "npm run build --workspaces --if-present",
     "start": "npm start -w @leetkob/api",
     "create-admin": "npm run create-admin -w @leetkob/api",
+    "prelint": "npm run typegen -w @leetkob/web",
     "lint": "eslint .",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
@@ -26,7 +31,7 @@
     "sandbox:pull": "npm run sandbox:pull -w @leetkob/api",
     "worker": "npm run worker -w @leetkob/api",
     "start:worker": "npm run start:worker -w @leetkob/api",
-    "check": "npm run lint && npm run format:check && npm run typecheck && npm test && npm run test:contract && npm run test:queue",
+    "check": "npm run api:check && npm run lint && npm run format:check && npm run typecheck && npm test && npm run test:contract && npm run test:queue",
     "db:generate": "npm run db:generate -w @leetkob/api",
     "db:migrate": "npm run db:migrate -w @leetkob/api",
     "checker": "npm run --silent checker -w @leetkob/api --"
@@ -35,9 +40,15 @@
     "@eslint/js": "^10.0.1",
     "eslint": "^10.14.0",
     "eslint-config-prettier": "^10.1.8",
+    "eslint-plugin-react-hooks": "^7.1.1",
     "globals": "^17.14.0",
     "prettier": "^3.9.10",
     "typescript": "~6.0",
     "typescript-eslint": "^8.72.2"
+  },
+  "overrides": {
+    "openapi-typescript": {
+      "typescript": "$typescript"
+    }
   }
 }

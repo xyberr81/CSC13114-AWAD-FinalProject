@@ -1,0 +1,94 @@
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { render, screen, waitFor } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { http, HttpResponse } from 'msw';
+import { createMemoryRouter, RouterProvider } from 'react-router';
+import { describe, expect, it } from 'vitest';
+import { readSession } from '~/auth/session';
+import LoginPage from '~/routes/login';
+import { server } from './setup';
+
+function renderLogin() {
+  const queryClient = new QueryClient({
+    defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
+  });
+  const router = createMemoryRouter(
+    [
+      { path: '/login', element: <LoginPage /> },
+      { path: '/', element: <div>Dashboard Landing</div> },
+    ],
+    { initialEntries: ['/login'] },
+  );
+
+  render(
+    <QueryClientProvider client={queryClient}>
+      <RouterProvider router={router} />
+    </QueryClientProvider>,
+  );
+
+  return { router };
+}
+
+describe('LoginPage', () => {
+  it('signs in, stores the session, and navigates to /', async () => {
+    const user = userEvent.setup();
+    const expiresAt = new Date(Date.now() + 60 * 60 * 1000).toISOString();
+
+    server.use(
+      http.post('*/v1/auth/login', async ({ request }) => {
+        const body = (await request.json()) as { email: string; password: string };
+        expect(body).toEqual({ email: 'ta@example.edu', password: 'secret' });
+        return HttpResponse.json({
+          token: 'jwt-token-123',
+          expiresAt,
+          user: { id: 7, email: 'ta@example.edu', role: 'ta' },
+        });
+      }),
+    );
+
+    renderLogin();
+
+    await user.type(screen.getByLabelText('Email'), 'ta@example.edu');
+    await user.type(screen.getByLabelText('Password'), 'secret');
+    await user.click(screen.getByRole('button', { name: 'Sign in' }));
+
+    await waitFor(() => {
+      expect(screen.getByText('Dashboard Landing')).toBeInTheDocument();
+    });
+
+    expect(readSession()).toEqual({
+      token: 'jwt-token-123',
+      expiresAt,
+      user: { id: 7, email: 'ta@example.edu', role: 'ta' },
+    });
+  });
+
+  it('renders RFC 9457 problem+json errors from the API', async () => {
+    const user = userEvent.setup();
+
+    server.use(
+      http.post('*/v1/auth/login', () =>
+        HttpResponse.json(
+          {
+            type: 'https://leetkob.example/problems/invalid-credentials',
+            title: 'Invalid credentials',
+            status: 401,
+            detail: 'The email or the password is wrong.',
+          },
+          { status: 401, headers: { 'content-type': 'application/problem+json' } },
+        ),
+      ),
+    );
+
+    renderLogin();
+
+    await user.type(screen.getByLabelText('Email'), 'ta@example.edu');
+    await user.type(screen.getByLabelText('Password'), 'wrong');
+    await user.click(screen.getByRole('button', { name: 'Sign in' }));
+
+    const alert = await screen.findByRole('alert');
+    expect(alert).toHaveTextContent('Invalid credentials');
+    expect(alert).toHaveTextContent('The email or the password is wrong.');
+    expect(readSession()).toBeNull();
+  });
+});
