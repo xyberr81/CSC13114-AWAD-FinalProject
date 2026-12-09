@@ -14,8 +14,8 @@
     "typecheck": "react-router typegen && tsc --noEmit",
     "pretest": "npm run typegen",
     "test": "vitest run",
-    "api:gen": "tsx scripts/generate-api-types.ts",
-    "api:check": "tsx scripts/generate-api-types.ts --check"
+    "openapi:gen": "tsx scripts/generate-api-types.ts",
+    "openapi:check": "tsx scripts/generate-api-types.ts --check"
   },
   "dependencies": {
     "@tanstack/react-query": "^5.108.7",

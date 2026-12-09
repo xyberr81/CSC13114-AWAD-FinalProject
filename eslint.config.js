@@ -14,7 +14,7 @@ export default tseslint.config(
       '**/coverage/',
       '**/drizzle/',
       '**/node_modules/',
-      // generated from Fastify's OpenAPI spec (`npm run api:gen`)
+      // generated from Fastify's OpenAPI spec (`npm run openapi:gen`)
       'apps/web/app/api/schema.d.ts',
       // the published dev set: kept byte for byte, so not ours to lint
       'eval/leetkob-eval/',

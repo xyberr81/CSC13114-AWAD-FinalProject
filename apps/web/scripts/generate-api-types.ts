@@ -16,7 +16,7 @@ export async function generateApiTypes(): Promise<string> {
     const spec = app.swagger() as unknown as OpenAPI3;
     const ast = await openapiTS(spec);
     const header =
-      '// Generated from @leetkob/api OpenAPI spec. Do not edit by hand — run `npm run api:gen`.\n';
+      '// Generated from @leetkob/api OpenAPI spec. Do not edit by hand — run `npm run openapi:gen`.\n';
     return header + astToString(ast);
   } finally {
     await app.close();
@@ -38,7 +38,7 @@ async function main() {
   if (checkOnly) {
     if (current !== next) {
       console.error(
-        'apps/web/app/api/schema.d.ts is out of date with @leetkob/api. Run `npm run api:gen`.',
+        'apps/web/app/api/schema.d.ts is out of date with @leetkob/api. Run `npm run openapi:gen`.',
       );
       process.exitCode = 1;
       return;

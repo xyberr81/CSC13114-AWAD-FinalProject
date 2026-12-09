@@ -23,12 +23,12 @@ function openApiCodegenPlugin(): Plugin {
     }
     running = true;
     try {
-      const { stdout } = await execFileAsync('npm', ['run', '--silent', 'api:gen'], {
+      const { stdout } = await execFileAsync('npm', ['run', '--silent', 'openapi:gen'], {
         cwd: import.meta.dirname,
       });
       if (stdout.trim()) log(stdout.trim());
     } catch (err) {
-      log(`api:gen failed: ${err instanceof Error ? err.message : String(err)}`);
+      log(`openapi:gen failed: ${err instanceof Error ? err.message : String(err)}`);
     } finally {
       running = false;
       if (queued) {

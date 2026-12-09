@@ -1,4 +1,4 @@
-// Generated from @leetkob/api OpenAPI spec. Do not edit by hand — run `npm run api:gen`.
+// Generated from @leetkob/api OpenAPI spec. Do not edit by hand — run `npm run openapi:gen`.
 export interface paths {
     "/v1/health": {
         parameters: {

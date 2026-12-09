@@ -53,7 +53,7 @@
 
 - Call the backend through `$api.useQuery` / `$api.useMutation` or `fetchClient` in
   `app/api/client.ts`.
-- After changing any route or schema in `apps/api`, run `npm run api:gen` from the repo root to
+- After changing any route or schema in `apps/api`, run `npm run openapi:gen` from the repo root to
   regenerate `app/api/schema.d.ts` (runs offline, no server required).
 - Surface RFC 9457 `application/problem+json` errors with `toApiProblemError()` + `<ProblemAlert />`
   (`app/api/problem.ts`), and map `error.fieldErrors()` onto `<Field invalid={...}>` + `<FieldError>`.

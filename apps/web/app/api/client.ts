@@ -40,5 +40,5 @@ export const fetchClient = createFetchClient<paths>({
 
 fetchClient.use(authMiddleware);
 
-/** Typed TanStack Query hooks backed by Fastify's OpenAPI spec (`npm run api:gen`). */
+/** Typed TanStack Query hooks backed by Fastify's OpenAPI spec (`npm run openapi:gen`). */
 export const $api = createQueryClient(fetchClient);
