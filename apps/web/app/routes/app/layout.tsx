@@ -24,6 +24,12 @@ const ROLE_LABEL: Record<UserRole, string> = {
   student: 'Student',
 };
 
+const NAV_BY_ROLE: Record<UserRole, readonly { to: string; label: string }[]> = {
+  admin: [{ to: '/', label: 'Classes' }],
+  ta: [{ to: '/', label: 'Classes' }],
+  student: [{ to: '/', label: 'Classes' }],
+};
+
 export default function AppShell({ loaderData }: Route.ComponentProps) {
   const navigate = useNavigate();
   const { user } = loaderData;
@@ -45,9 +51,15 @@ export default function AppShell({ loaderData }: Route.ComponentProps) {
               <span>LeeTKOB</span>
             </Link>
             <nav aria-label="Primary" className="flex items-center gap-4 text-sm">
-              <Link to="/" className="font-medium text-foreground hover:text-primary">
-                Classes
-              </Link>
+              {NAV_BY_ROLE[user.role].map((item) => (
+                <Link
+                  key={item.to}
+                  to={item.to}
+                  className="font-medium text-foreground hover:text-primary"
+                >
+                  {item.label}
+                </Link>
+              ))}
             </nav>
           </div>
 

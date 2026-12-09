@@ -1,6 +1,12 @@
 import { createContext, redirect, type MiddlewareFunction } from 'react-router';
 import { fetchClient } from '~/api/client';
-import { clearSession, readSession, writeSession, type SessionUser } from './session';
+import {
+  clearSession,
+  readSession,
+  writeSession,
+  type SessionUser,
+  type UserRole,
+} from './session';
 
 export const sessionContext = createContext<SessionUser>();
 
@@ -38,3 +44,14 @@ export const redirectIfAuthenticatedMiddleware: MiddlewareFunction = async (_arg
   }
   return next();
 };
+
+/** Guard a role slice layout: assumes `requireAuthMiddleware` already ran on a parent layout. */
+export function requireRole(allowed: readonly UserRole[]): MiddlewareFunction {
+  return async ({ context }, next) => {
+    const user = context.get(sessionContext);
+    if (!allowed.includes(user.role)) {
+      throw redirect('/');
+    }
+    return next();
+  };
+}

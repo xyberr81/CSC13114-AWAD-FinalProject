@@ -22,10 +22,15 @@
 ### React Router v8
 
 - Import from `react-router` or `react-router/dom`. Never import `react-router-dom` (removed in v8).
-- Register routes explicitly in `app/routes.ts` (standard RR8 default) and organize route files
-  into feature folders (`app/routes/auth/`, `app/routes/app/`, etc.). Route types are generated at
-  `./+types/<route>` by `react-router typegen` (run automatically by `npm run typecheck`, `prelint`,
-  and `pretest`).
+- Routes are organized in vertical slices by role under `app/routes/`:
+  - `routes/auth/` (public auth), `routes/app/` (shared authenticated shell), `routes/admin/`,
+    `routes/ta/`, and `routes/student/`.
+  - Each role owns its own `routes/<role>/routes.ts` (spread into `app/routes.ts`), its own
+    `layout.tsx` (`clientMiddleware = [requireRole(['<role>'])]`), and its own colocated
+    `routes/<role>/_components/`. Only promote components to `app/components/ui/` when shared by 2+
+    roles.
+  - Route types are generated at `./+types/<route>` by `react-router typegen` (run automatically by
+    `npm run typecheck`, `prelint`, and `pretest`).
 - Enforce auth and role guards in `clientMiddleware` using `createContext`
   (`app/auth/middleware.ts`), never in component `useEffect` hooks.
 - Throwing `redirect(...)` from middleware/loaders is standard in RR8.
