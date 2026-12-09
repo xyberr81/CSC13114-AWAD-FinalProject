@@ -5,10 +5,11 @@ export type ButtonVariant = 'primary' | 'secondary' | 'ghost' | 'danger';
 export type ButtonSize = 'sm' | 'md';
 
 const VARIANT_CLASSES: Record<ButtonVariant, string> = {
-  primary: 'bg-primary text-primary-foreground shadow-xs hover:brightness-110 active:brightness-95',
-  secondary: 'border border-border bg-surface text-foreground shadow-xs hover:bg-surface-muted',
-  ghost: 'text-foreground hover:bg-surface-muted',
-  danger: 'bg-danger text-primary-foreground shadow-xs hover:brightness-110',
+  primary: 'bg-primary text-primary-foreground hover:opacity-90 active:scale-[0.99]',
+  secondary:
+    'border border-border-strong bg-transparent text-foreground hover:bg-surface-muted active:scale-[0.99]',
+  ghost: 'text-muted hover:bg-surface-muted hover:text-foreground',
+  danger: 'bg-danger text-danger-foreground hover:opacity-90 active:scale-[0.99]',
 };
 
 const SIZE_CLASSES: Record<ButtonSize, string> = {
@@ -31,9 +32,9 @@ export function Button({
     <UiButton
       {...props}
       className={[
-        'inline-flex cursor-pointer items-center justify-center rounded-md font-medium transition',
-        'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary',
-        'disabled:pointer-events-none disabled:opacity-50 data-pending:opacity-70',
+        'inline-flex cursor-pointer items-center justify-center rounded-[5px] font-medium transition',
+        'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-warning',
+        'disabled:pointer-events-none disabled:opacity-45 data-pending:opacity-65',
         VARIANT_CLASSES[variant],
         SIZE_CLASSES[size],
         className,

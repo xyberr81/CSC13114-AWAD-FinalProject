@@ -2,27 +2,39 @@
 @import 'tailwindcss';
 
 @theme {
-  --font-sans: 'Inter', ui-sans-serif, system-ui, -apple-system, sans-serif;
+  --font-sans: 'DM Sans', ui-sans-serif, system-ui, -apple-system, sans-serif;
   --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
 
-  --color-background: oklch(0.99 0.002 260);
-  --color-foreground: oklch(0.16 0.015 260);
-  --color-surface: oklch(1 0 0);
-  --color-surface-muted: oklch(0.96 0.005 260);
-  --color-border: oklch(0.89 0.008 260);
-  --color-muted: oklch(0.47 0.015 260);
+  /* Chalkboard Slate — matte warm-graphite surfaces, off-white ink, zero pure black or violet */
+  --color-background: #16171a;
+  --color-surface: #1e2025;
+  --color-surface-muted: #26282e;
+  --color-border: #2b2e36;
+  --color-border-strong: #3a3e48;
 
-  --color-primary: oklch(0.46 0.16 258);
-  --color-primary-foreground: oklch(0.99 0 0);
-  --color-danger: oklch(0.55 0.21 25);
-  --color-danger-surface: oklch(0.96 0.03 25);
-  --color-success: oklch(0.52 0.15 150);
-  --color-success-surface: oklch(0.95 0.04 150);
-  --color-warning: oklch(0.62 0.16 70);
-  --color-warning-surface: oklch(0.96 0.05 80);
+  --color-foreground: #ecece8;
+  --color-muted: #9a9ca4;
+
+  --color-primary: #ecece8;
+  --color-primary-foreground: #16171a;
+
+  /* Semantic verdict & status colors */
+  --color-danger: #e05a4f;
+  --color-danger-foreground: #16171a;
+  --color-danger-surface: rgba(224, 90, 79, 0.14);
+
+  --color-warning: #d99b26;
+  --color-warning-surface: rgba(217, 155, 38, 0.14);
+
+  --color-success: #4ea87b;
+  --color-success-surface: rgba(78, 168, 123, 0.14);
 }
 
 @layer base {
+  html {
+    color-scheme: dark;
+  }
+
   html,
   body {
     background-color: var(--color-background);

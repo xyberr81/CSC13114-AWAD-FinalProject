@@ -9,8 +9,8 @@
 
 ## Skills & Local Docs
 
-- Use the installed **`ui-sdk`** skill (`.claude/skills/ui-sdk/SKILL.md`) whenever building or
-  modifying UI components.
+- Read [DESIGN.md](./DESIGN.md) and use the **`frontend`** skill (`.claude/skills/frontend/SKILL.md`)
+  plus the **`ui-sdk`** skill (`.claude/skills/ui-sdk/SKILL.md`) whenever building or modifying UI.
 - Read version-matched `@ui-sdk` docs directly from `node_modules` instead of guessing from memory:
   - Index: `node_modules/@ui-sdk/react/docs/llms.txt`
   - Component pages: `node_modules/@ui-sdk/react/docs/components/<name>.md`

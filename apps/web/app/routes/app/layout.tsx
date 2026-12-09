@@ -1,4 +1,4 @@
-import { LogOut, ShieldCheck } from 'lucide-react';
+import { LogOut } from 'lucide-react';
 import { Link, Outlet, useNavigate } from 'react-router';
 import { requireAuthMiddleware, sessionContext } from '~/auth/middleware';
 import { clearSession, type UserRole } from '~/auth/session';
@@ -41,13 +41,11 @@ export default function AppShell({ loaderData }: Route.ComponentProps) {
 
   return (
     <div className="min-h-screen bg-background">
-      <header className="sticky top-0 z-10 border-b border-border bg-surface/90 backdrop-blur-xs">
+      <header className="sticky top-0 z-10 border-b border-border bg-background/95 backdrop-blur-xs">
         <div className="mx-auto flex h-14 max-w-6xl items-center justify-between px-4 sm:px-6">
           <div className="flex items-center gap-6">
-            <Link to="/" className="flex items-center gap-2 font-semibold tracking-tight">
-              <span className="flex size-7 items-center justify-center rounded-md bg-primary text-primary-foreground">
-                <ShieldCheck className="size-4" aria-hidden="true" />
-              </span>
+            <Link to="/" className="flex items-center gap-2 font-bold tracking-tight">
+              <span className="h-4 w-1 rounded-[1px] bg-danger" aria-hidden="true" />
               <span>LeeTKOB</span>
             </Link>
             <nav aria-label="Primary" className="flex items-center gap-4 text-sm">
@@ -55,7 +53,7 @@ export default function AppShell({ loaderData }: Route.ComponentProps) {
                 <Link
                   key={item.to}
                   to={item.to}
-                  className="font-medium text-foreground hover:text-primary"
+                  className="font-medium text-muted transition-colors hover:text-foreground"
                 >
                   {item.label}
                 </Link>
@@ -65,7 +63,7 @@ export default function AppShell({ loaderData }: Route.ComponentProps) {
 
           <div className="flex items-center gap-3">
             <Badge tone={ROLE_TONE[user.role]}>{ROLE_LABEL[user.role]}</Badge>
-            <span className="hidden text-sm text-muted sm:inline">{user.email}</span>
+            <span className="hidden font-mono text-xs text-muted sm:inline">{user.email}</span>
             <Button variant="ghost" size="sm" onClick={() => void handleSignOut()}>
               <LogOut className="size-3.5" aria-hidden="true" />
               Sign out

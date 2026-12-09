@@ -3,11 +3,11 @@ import type { HTMLAttributes } from 'react';
 export type BadgeTone = 'neutral' | 'primary' | 'success' | 'warning' | 'danger';
 
 const TONE_CLASSES: Record<BadgeTone, string> = {
-  neutral: 'bg-surface-muted text-foreground border-border',
-  primary: 'bg-primary/10 text-primary border-primary/20',
-  success: 'bg-success-surface text-success border-success/20',
-  warning: 'bg-warning-surface text-warning border-warning/25',
-  danger: 'bg-danger-surface text-danger border-danger/20',
+  neutral: 'bg-surface-muted text-muted border-border-strong',
+  primary: 'bg-surface-muted text-foreground border-border-strong',
+  success: 'bg-success-surface text-success border-success/30',
+  warning: 'bg-warning-surface text-warning border-warning/30',
+  danger: 'bg-danger-surface text-danger border-danger/30',
 };
 
 export interface BadgeProps extends HTMLAttributes<HTMLSpanElement> {
@@ -19,7 +19,7 @@ export function Badge({ tone = 'neutral', className = '', ...props }: BadgeProps
     <span
       {...props}
       className={[
-        'inline-flex items-center rounded-full border px-2.5 py-0.5 text-xs font-medium',
+        'inline-flex items-center rounded-[4px] border px-2 py-0.5 text-xs font-medium',
         TONE_CLASSES[tone],
         className,
       ]

@@ -1,4 +1,3 @@
-import { ShieldCheck } from 'lucide-react';
 import { useState, type FormEvent } from 'react';
 import { useNavigate } from 'react-router';
 import { $api } from '~/api/client';
@@ -50,14 +49,16 @@ export default function LoginPage() {
   const fieldErrors = problemError?.fieldErrors() ?? {};
 
   return (
-    <main className="flex min-h-screen items-center justify-center bg-surface-muted/40 px-4 py-12">
+    <main className="flex min-h-screen items-center justify-center bg-background px-4 py-12">
       <div className="w-full max-w-sm space-y-6">
-        <div className="flex flex-col items-center gap-2 text-center">
-          <div className="flex size-10 items-center justify-center rounded-lg bg-primary text-primary-foreground shadow-xs">
-            <ShieldCheck className="size-5" aria-hidden="true" />
+        <div className="space-y-1.5">
+          <div className="flex items-center gap-2.5">
+            <span className="h-4 w-1 rounded-[1px] bg-danger" aria-hidden="true" />
+            <span className="text-base font-bold tracking-tight text-foreground">LeeTKOB</span>
           </div>
-          <h1 className="text-xl font-semibold tracking-tight">LeeTKOB</h1>
-          <p className="text-sm text-muted">Constraint review for Accepted C++ lab submissions</p>
+          <p className="text-sm text-muted">
+            Line-level constraint review for Accepted C++ submissions.
+          </p>
         </div>
 
         <Card>
@@ -74,7 +75,7 @@ export default function LoginPage() {
                 <Input
                   type="email"
                   autoComplete="email"
-                  placeholder="ta@example.edu"
+                  placeholder="ta@leetkob.local"
                   value={email}
                   onValueChange={(value) => setEmail(value)}
                   required

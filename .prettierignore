@@ -8,8 +8,9 @@ package-lock.json
 .verify/
 apps/web/app/api/schema.d.ts
 
-# vendored skill copied from node_modules/@ui-sdk/core/skills/ui-sdk
+# vendored skills
 .claude/skills/ui-sdk/
+.claude/skills/frontend/
 
 # the published dev set: kept byte for byte, so never reformatted
 eval/leetkob-eval/

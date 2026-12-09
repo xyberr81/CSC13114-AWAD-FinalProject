@@ -4,7 +4,7 @@ export function Card({ className = '', ...props }: HTMLAttributes<HTMLDivElement
   return (
     <div
       {...props}
-      className={['rounded-xl border border-border bg-surface shadow-xs', className]
+      className={['rounded-[6px] border border-border bg-surface', className]
         .filter(Boolean)
         .join(' ')}
     />
@@ -15,7 +15,7 @@ export function CardHeader({ className = '', ...props }: HTMLAttributes<HTMLDivE
   return (
     <div
       {...props}
-      className={['flex flex-col gap-1 p-6 pb-4', className].filter(Boolean).join(' ')}
+      className={['flex flex-col gap-1 p-5 pb-3', className].filter(Boolean).join(' ')}
     />
   );
 }
@@ -24,7 +24,7 @@ export function CardTitle({ className = '', ...props }: HTMLAttributes<HTMLHeadi
   return (
     <h2
       {...props}
-      className={['text-lg font-semibold tracking-tight text-foreground', className]
+      className={['text-base font-semibold tracking-tight text-foreground', className]
         .filter(Boolean)
         .join(' ')}
     />
@@ -39,5 +39,5 @@ export function CardDescription({
 }
 
 export function CardContent({ className = '', ...props }: HTMLAttributes<HTMLDivElement>) {
-  return <div {...props} className={['p-6 pt-2', className].filter(Boolean).join(' ')} />;
+  return <div {...props} className={['p-5 pt-2', className].filter(Boolean).join(' ')} />;
 }

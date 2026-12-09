@@ -5,6 +5,7 @@ import {
   FieldLabel as UiFieldLabel,
 } from '@ui-sdk/react/field';
 import { Input as UiInput } from '@ui-sdk/react/input';
+import { Textarea as UiTextarea } from '@ui-sdk/react/textarea';
 import type { ComponentProps } from 'react';
 
 export function Field({ className = '', ...props }: ComponentProps<typeof UiField>) {
@@ -15,7 +16,7 @@ export function FieldLabel({ className = '', ...props }: ComponentProps<typeof U
   return (
     <UiFieldLabel
       {...props}
-      className={['text-sm font-medium text-foreground', className].join(' ')}
+      className={['text-xs font-medium text-foreground', className].join(' ')}
     />
   );
 }
@@ -33,17 +34,24 @@ export function FieldError({ className = '', ...props }: ComponentProps<typeof U
   );
 }
 
+const CONTROL_BASE = [
+  'w-full rounded-[5px] border border-border-strong bg-background px-3 text-sm text-foreground',
+  'placeholder:text-muted/60 transition',
+  'focus-visible:border-warning focus-visible:outline-none',
+  'data-invalid:border-danger disabled:cursor-not-allowed disabled:opacity-45',
+].join(' ');
+
 export function Input({ className = '', ...props }: ComponentProps<typeof UiInput>) {
   return (
-    <UiInput
+    <UiInput {...props} className={[CONTROL_BASE, 'h-9', className].filter(Boolean).join(' ')} />
+  );
+}
+
+export function Textarea({ className = '', ...props }: ComponentProps<typeof UiTextarea>) {
+  return (
+    <UiTextarea
       {...props}
-      className={[
-        'h-9 w-full rounded-md border border-border bg-surface px-3 text-sm text-foreground',
-        'placeholder:text-muted/70 transition',
-        'focus-visible:border-primary focus-visible:outline-2 focus-visible:outline-offset-0 focus-visible:outline-primary/25',
-        'data-invalid:border-danger disabled:cursor-not-allowed disabled:opacity-50',
-        className,
-      ]
+      className={[CONTROL_BASE, 'min-h-24 py-2 leading-relaxed', className]
         .filter(Boolean)
         .join(' ')}
     />
