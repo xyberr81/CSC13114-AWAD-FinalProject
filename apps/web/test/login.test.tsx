@@ -5,7 +5,7 @@ import { http, HttpResponse } from 'msw';
 import { createMemoryRouter, RouterProvider } from 'react-router';
 import { describe, expect, it } from 'vitest';
 import { readSession } from '~/auth/session';
-import LoginPage from '~/routes/login';
+import LoginPage from '~/routes/auth/login';
 import { server } from './setup';
 
 function renderLogin() {

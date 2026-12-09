@@ -4,7 +4,7 @@ import { requireAuthMiddleware, sessionContext } from '~/auth/middleware';
 import { clearSession, type UserRole } from '~/auth/session';
 import { Badge, type BadgeTone } from '~/components/ui/badge';
 import { Button } from '~/components/ui/button';
-import type { Route } from './+types/_app';
+import type { Route } from './+types/layout';
 
 export const clientMiddleware = [requireAuthMiddleware];
 
