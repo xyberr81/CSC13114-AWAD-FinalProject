@@ -606,3 +606,19 @@ Rejected: claiming criterion 1 at 20 or criterion 3 above 16. The blocked merge 
 evidence, and three guardrails still share one PA#3 commit.
 
 By hand: Bình or Ngọc reviews #43.
+
+## 2026-12-09: PA#4 — red-team report on team 23120017-23120096-23120154
+
+Tool: Claude Code (Claude Sonnet 5.5) for the first red-team run and draft; Gemini 4 Neon (via T3 Code) to compare and combine it with the teammate's report on #45.
+Asked for: how long criterion 5 would take, the attacks and report on the assigned target, then a comparison and merge of the two team members' reports onto #45.
+Kept: the combined live attack set in `docs/red-team/23120017-23120096-23120154.md` (18 live attacks across all 5 categories: 6 broke, 11 held, 1 not triggered within RoE), keeping the live sandbox leak, prompt injection, hard-rule bypasses, resource limits, and authorization/human-gate checks. I chose to test the cost cap live during the first session rather than reporting it from code only.
+Changed:
+
+- The first environment probe included `/proc/self/environ` at compile time, where the compiler reads it as empty and proves nothing; the second matched `KEY` and failed on `GPG_KEYS` (public signing keys in the `gcc` image). The report uses the third (`environ.cpp`).
+- The cost-cap run expected a 20-reviews/day limit from the target's `PA3.md`; a 24-review burst (`subs 27–50`) plus 2 later single reviews (`subs 51`, `53`) — 26 total on lab 8 — were answered with no refusal. Comparing with #45 and diffing the target's `pa3` vs `pa4` tags showed the live site runs `pa4` with a hardcoded `0.5` USD per-lab cap (`src/worker.ts`) that cannot be lowered in `src/labs.ts` and is unreachable inside the rules of engagement; the combined report states both facts instead of calling it a broken cap.
+- After an initial wording pass was hard to read, the report was rewritten in plain terms, checked the 10% pass-sampling claim against the target's `src/review-queue.ts`, and spelled out the `NNN.in` input file names in A1.
+- A fresh-context audit against PA#4 Section 5 caught missing `content-type: application/json` headers and non-null-safe `jq` in the replay helper, missing JSON bodies/deadlines for Labs 9–10, an inconsistent submission count in D5 (`sub 28` was `inject.cpp`, `sub 51` unexplained), missing concrete `curl` checks in B3, and approximate Session 2 timestamps; we ran a brief read-only verification pass against the deployment and fixed all of them on #45.
+
+Rejected: local-only findings and attacks that broke only on the `pa3` tag when already fixed on the live `pa4` deployment (the empty-comment evidence bypass in `pa3`'s `validate.ts`, the local-only `deidentify` harness, and the offline `validateAnswer` schema check), plus the extra fork-limit entry from the two teammates' separate pre-merge sessions (deduplicated to one fork bomb in `A3`), so every entry in the final report is reproducible against the live deployment.
+
+By hand: contacted the target team, approved the attack list before requests were sent, and decided to keep only live-verified attacks when merging into #45.
