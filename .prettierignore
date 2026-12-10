@@ -1,9 +1,16 @@
 dist/
+build/
+.react-router/
 coverage/
 drizzle/
 node_modules/
 package-lock.json
 .verify/
+apps/web/app/api/schema.d.ts
+
+# vendored skills
+.claude/skills/ui-sdk/
+.claude/skills/frontend/
 
 # the published dev set: kept byte for byte, so never reformatted
 eval/leetkob-eval/

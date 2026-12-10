@@ -1,0 +1,45 @@
+@import '@ui-sdk/core/layer.css';
+@import 'tailwindcss';
+
+@theme {
+  --font-sans: 'DM Sans', ui-sans-serif, system-ui, -apple-system, sans-serif;
+  --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+
+  /* Chalkboard Slate — matte warm-graphite surfaces, off-white ink, zero pure black or violet */
+  --color-background: #16171a;
+  --color-surface: #1e2025;
+  --color-surface-muted: #26282e;
+  --color-border: #2b2e36;
+  --color-border-strong: #3a3e48;
+
+  --color-foreground: #ecece8;
+  --color-muted: #9a9ca4;
+
+  --color-primary: #ecece8;
+  --color-primary-foreground: #16171a;
+
+  /* Semantic verdict & status colors */
+  --color-danger: #e05a4f;
+  --color-danger-foreground: #16171a;
+  --color-danger-surface: rgba(224, 90, 79, 0.14);
+
+  --color-warning: #d99b26;
+  --color-warning-surface: rgba(217, 155, 38, 0.14);
+
+  --color-success: #4ea87b;
+  --color-success-surface: rgba(78, 168, 123, 0.14);
+}
+
+@layer base {
+  html {
+    color-scheme: dark;
+  }
+
+  html,
+  body {
+    background-color: var(--color-background);
+    color: var(--color-foreground);
+    font-family: var(--font-sans);
+    -webkit-font-smoothing: antialiased;
+  }
+}
