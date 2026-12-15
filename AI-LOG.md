@@ -636,3 +636,15 @@ Changed:
 Rejected: copying `/mock/student`, which shows `pass` verdicts, "TA decision" labels and TA notes to the student (FAQ-08).
 
 By hand: the API has no list of a student's own submissions yet, so the lab page lists those made from this browser (`localStorage`) until `GET /v1/labs/{labId}/submissions` exists. Appeals and real-time push wait for the API.
+
+## 2026-12-15: web — student appeals
+
+Tool: Claude Code (Claude Opus 5.5).
+Asked for: the student side of appeals on the result page, built against `docs/contract/appeals.md` (#50) before the API serves it.
+Kept: an Appeal button on each deduction while `marks.appealsUntil` is ahead; a dialog that asks why, refuses fewer than 10 characters without calling the API, and shows the server's problem otherwise; `Appeal pending` / `Appeal rejected` with both reasons on the deduction; accepted appeals under "Removed after appeal". The page asks again every 30 s while an appeal waits. The appeal call and types are written from the contract (`_components/appeals.ts`) until `openapi:gen` can generate them. Six Vitest/MSW tests; checked in Chrome with the API mocked by Playwright, since jsdom does not show a dialog in the top layer.
+Changed:
+
+- The first dialog tests crashed on `el.getAnimations is not a function`: jsdom lacks what ui-sdk popups use. Added the stubs ui-sdk's testing guide lists to `test/setup.ts`.
+- The trigger's name was "Appeal" plus a visually hidden code, which the accessible name computed as `AppealC1`, with no space; it is now `aria-label="Appeal C1"`.
+
+By hand: nothing is wired to a real appeals endpoint yet; the API side of #50 is still to be built.
