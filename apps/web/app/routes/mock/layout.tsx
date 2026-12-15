@@ -1,5 +1,6 @@
 import { NavLink, Outlet } from 'react-router';
 import { Badge } from '~/components/ui/badge';
+import { ThemeButton } from '~/components/ui/theme-button';
 
 const PAGES = [
   { to: '/mock/lab', label: 'TA · Lab' },
@@ -38,9 +39,10 @@ export default function MockShell() {
               ))}
             </nav>
           </div>
-          <Badge tone="warning" className="shrink-0">
-            Mock
-          </Badge>
+          <div className="flex shrink-0 items-center gap-4">
+            <ThemeButton />
+            <Badge tone="warning">Mock</Badge>
+          </div>
         </div>
       </header>
       <main className="mx-auto max-w-6xl px-4 py-8 sm:px-6">
