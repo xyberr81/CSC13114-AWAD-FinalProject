@@ -8,7 +8,7 @@ import { Button } from '~/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '~/components/ui/card';
 import { Field, FieldError, FieldLabel, Input } from '~/components/ui/field';
 import { ProblemAlert } from '~/components/ui/problem-alert';
-import { ThemeSwitch } from '~/components/ui/theme-switch';
+import { ThemeButton } from '~/components/ui/theme-button';
 
 export const clientMiddleware = [redirectIfAuthenticatedMiddleware];
 
@@ -51,7 +51,7 @@ export default function LoginPage() {
 
   return (
     <main className="relative flex min-h-screen items-center justify-center bg-background px-4 py-12">
-      <ThemeSwitch className="absolute top-4 right-4 sm:top-5 sm:right-6" />
+      <ThemeButton className="absolute top-4 right-4 sm:top-5 sm:right-6" />
       <div className="w-full max-w-sm space-y-6">
         <div className="space-y-1.5">
           <div className="flex items-center gap-2.5">

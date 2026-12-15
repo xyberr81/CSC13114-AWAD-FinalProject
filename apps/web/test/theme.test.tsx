@@ -1,7 +1,7 @@
 import { act, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { ThemeSwitch } from '~/components/ui/theme-switch';
+import { ThemeButton } from '~/components/ui/theme-button';
 import { THEME_INIT_SCRIPT, THEME_STORAGE_KEY } from '~/theme';
 
 const html = document.documentElement;
@@ -36,26 +36,20 @@ describe('theme', () => {
   it('switches to light and back, and remembers the choice', async () => {
     const user = userEvent.setup();
     html.classList.add('dark');
-    render(<ThemeSwitch />);
+    render(<ThemeButton />);
 
-    const toggle = screen.getByRole('switch', { name: /dark mode/i });
-    expect(toggle).toBeChecked();
-
-    await user.click(toggle);
+    await user.click(screen.getByRole('button', { name: 'Switch to light theme' }));
     expect(html).not.toHaveClass('dark');
-    expect(toggle).not.toBeChecked();
     expect(window.localStorage.getItem(THEME_STORAGE_KEY)).toBe('light');
 
-    await user.click(toggle);
+    await user.click(screen.getByRole('button', { name: 'Switch to dark theme' }));
     expect(html).toHaveClass('dark');
-    expect(toggle).toBeChecked();
     expect(window.localStorage.getItem(THEME_STORAGE_KEY)).toBe('dark');
   });
 
   it('follows a theme change made in another tab', () => {
     html.classList.add('dark');
-    render(<ThemeSwitch />);
-    const toggle = screen.getByRole('switch', { name: /dark mode/i });
+    render(<ThemeButton />);
 
     act(() => {
       window.localStorage.setItem(THEME_STORAGE_KEY, 'light');
@@ -63,6 +57,6 @@ describe('theme', () => {
     });
 
     expect(html).not.toHaveClass('dark');
-    expect(toggle).not.toBeChecked();
+    expect(screen.getByRole('button', { name: 'Switch to dark theme' })).toBeInTheDocument();
   });
 });

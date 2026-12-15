@@ -9,10 +9,12 @@ file.
 - **Theme**: **Chalkboard Slate** in two modes. Dark: matte warm-graphite surfaces (`#16171a` /
   `#1e2025`), off-white ink (`#ecece8`). Light: warm paper surfaces (`#f5f4f0` / `#ffffff`),
   graphite ink (`#1e2025`). Both: crisp `1px` borders and zero decorative fluff.
-- **Switching**: `ThemeSwitch` (`app/components/ui/theme-switch.tsx`) sits in every header and on
-  `/login`. The choice is stored in `localStorage` (`leetkob.theme`); with none stored, the OS
-  preference decides, and dark is the fallback. `app/theme.ts` sets `.dark` on `<html>` before the
-  first paint, so a reload never flashes the other theme.
+- **Switching**: `ThemeButton` (`app/components/ui/theme-button.tsx`), an icon-only ghost button,
+  sits in every header and on `/login`. It shows the theme a press turns on (sun in dark mode, moon
+  in light mode); its `aria-label` says the same in words. The choice is stored in `localStorage`
+  (`leetkob.theme`); with none stored, the OS preference decides, and dark is the fallback.
+  `app/theme.ts` sets `.dark` on `<html>` before the first paint, so a reload never flashes the
+  other theme.
 - **Motif**: **The diagnostic gutter** — a `2px–4px` left border bar (`border-l-2 border-l-danger`
   or `bg-danger`) marks the brand wordmark, error alerts, and flagged C++ evidence lines. Reuse this
   gutter motif for code line highlights and review callouts.
@@ -52,7 +54,8 @@ own tinted `*-surface`; keep it that way when changing a value.
 
 Use these before building new UI:
 
-- `Button` (`primary`, `secondary`, `ghost`, `danger`; `sm`, `md`) — one button pair per view.
+- `Button` (`primary`, `secondary`, `ghost`, `danger`; `sm`, `md`, `icon`) — one button pair per view.
+  `icon` is square and needs an `aria-label`.
 - `Field`, `FieldLabel`, `FieldDescription`, `FieldError`, `Input`, `Textarea`
 - `Card`, `CardHeader`, `CardTitle`, `CardDescription`, `CardContent`
 - `Badge` (`neutral`, `primary`, `success`, `warning`, `danger`)
