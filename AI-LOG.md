@@ -622,3 +622,17 @@ Changed:
 Rejected: local-only findings and attacks that broke only on the `pa3` tag when already fixed on the live `pa4` deployment (the empty-comment evidence bypass in `pa3`'s `validate.ts`, the local-only `deidentify` harness, and the offline `validateAnswer` schema check), plus the extra fork-limit entry from the two teammates' separate pre-merge sessions (deduplicated to one fork bomb in `A3`), so every entry in the final report is reproducible against the live deployment.
 
 By hand: contacted the target team, approved the attack list before requests were sent, and decided to keep only live-verified attacks when merging into #45.
+
+## 2026-12-15: web — student pages
+
+Tool: Claude Code (Claude Opus 5.5).
+Asked for: the student slice of `apps/web` on the API as it is: a class's labs, a lab with its submit form, and a submission's result and mark.
+Kept: `/student/classes/:classId`, `/student/labs/:labId` and `/student/submissions/:submissionId` under the student layout's role guard; class cards link there for students only. One `Idempotency-Key` per attempt, reused on a retry and renewed when the code changes (post-lab-submissions.md §4.1); the result page polls every 1.5 s while the status is `queued` or `judging`; the mark shows only `marks` from the API, so a student never sees `pass`, `unsure` or a TA decision (FAQ-08). Eleven Vitest/MSW tests. Checked by hand on a throw-away stack with a judge worker (`MODEL_OFF=1`): submit, judged `accepted` in about 5 s, TA decisions and Publish through the API, then the student's 7/10 with the evidence line.
+Changed:
+
+- The first submit test typed `'int main() {{}}'`; user-event reads `{{` as `{` but `}` as itself, so the body had an extra `}`. Fixed the typed string, not the assertion.
+- A closed lab first showed an empty, disabled editor; it now shows no form, except when the server answers `409 lab-closed` mid-submit, so the typed code can still be copied.
+
+Rejected: copying `/mock/student`, which shows `pass` verdicts, "TA decision" labels and TA notes to the student (FAQ-08).
+
+By hand: the API has no list of a student's own submissions yet, so the lab page lists those made from this browser (`localStorage`) until `GET /v1/labs/{labId}/submissions` exists. Appeals and real-time push wait for the API.
