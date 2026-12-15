@@ -622,3 +622,12 @@ Changed:
 Rejected: local-only findings and attacks that broke only on the `pa3` tag when already fixed on the live `pa4` deployment (the empty-comment evidence bypass in `pa3`'s `validate.ts`, the local-only `deidentify` harness, and the offline `validateAnswer` schema check), plus the extra fork-limit entry from the two teammates' separate pre-merge sessions (deduplicated to one fork bomb in `A3`), so every entry in the final report is reproducible against the live deployment.
 
 By hand: contacted the target team, approved the attack list before requests were sent, and decided to keep only live-verified attacks when merging into #45.
+
+## 2026-12-15: contract — appeals
+
+Tool: Claude Code (Claude Opus 5.5).
+Asked for: a contract for appeals that the student pages can be built against before the API exists, open for Bình to settle in review.
+Kept: `docs/contract/appeals.md`. The rules come from the product owners' FAQ-12, FAQ-13 and FAQ-14 (one appeal per deduction, after Publish, within 7 days, a reason from both sides, no reopening, the score changes at once); §6 lists the five choices the FAQ leaves open.
+Changed: the first draft answered an unknown `constraintCode` with `404`; it is a body field, not a path, so it is `409 not-deducted` like any other code that is not a deduction.
+Rejected: guessing the appeal rules before reading the FAQ; the first plan had them as open questions for Bình, and FAQ-13 and FAQ-14 already answer them.
+By hand: Bình decides the points of §6 in review.
