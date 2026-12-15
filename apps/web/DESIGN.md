@@ -6,8 +6,13 @@ file.
 
 ## Aesthetic & Motif
 
-- **Theme**: **Chalkboard Slate** — dark matte warm-graphite surfaces (`#16171a` / `#1e2025`),
-  off-white ink (`#ecece8`), crisp `1px` borders (`#2b2e36`), and zero decorative fluff.
+- **Theme**: **Chalkboard Slate** in two modes. Dark: matte warm-graphite surfaces (`#16171a` /
+  `#1e2025`), off-white ink (`#ecece8`). Light: warm paper surfaces (`#f5f4f0` / `#ffffff`),
+  graphite ink (`#1e2025`). Both: crisp `1px` borders and zero decorative fluff.
+- **Switching**: `ThemeSwitch` (`app/components/ui/theme-switch.tsx`) sits in every header and on
+  `/login`. The choice is stored in `localStorage` (`leetkob.theme`); with none stored, the OS
+  preference decides, and dark is the fallback. `app/theme.ts` sets `.dark` on `<html>` before the
+  first paint, so a reload never flashes the other theme.
 - **Motif**: **The diagnostic gutter** — a `2px–4px` left border bar (`border-l-2 border-l-danger`
   or `bg-danger`) marks the brand wordmark, error alerts, and flagged C++ evidence lines. Reuse this
   gutter motif for code line highlights and review callouts.
@@ -15,21 +20,25 @@ file.
 ## Color Tokens (`app/app.css`)
 
 Always use semantic Tailwind tokens — never raw hex values or Tailwind palette colors (`gray-*`,
-`blue-*`, `indigo-*`, `purple-*`).
+`blue-*`, `indigo-*`, `purple-*`). Each token is a `--lk-*` variable with a light value on `:root`
+and a dark value on `.dark`, so a component written with tokens works in both modes with no
+`dark:` variant. Reach for `dark:` only when a mode needs a different shape, not a different color.
+In light mode, every text token keeps at least 4.5:1 contrast on `background`, `surface`, and its
+own tinted `*-surface`; keep it that way when changing a value.
 
-| Token                                    | Value                 | Use                                                  |
-| ---------------------------------------- | --------------------- | ---------------------------------------------------- |
-| `bg-background`                          | `#16171a`             | Page canvas, sticky header, input wells              |
-| `bg-surface`                             | `#1e2025`             | Cards, tables, dialogs, code panels                  |
-| `bg-surface-muted`                       | `#26282e`             | Subtle hover fills, table headers, secondary badges  |
-| `border-border`                          | `#2b2e36`             | Hairline dividers and card edges                     |
-| `border-border-strong`                   | `#3a3e48`             | Interactive borders, secondary buttons, inputs       |
-| `text-foreground`                        | `#ecece8`             | Primary text and headings                            |
-| `text-muted`                             | `#9a9ca4`             | Secondary labels, timestamps, line numbers           |
-| `bg-primary` / `text-primary-foreground` | `#ecece8` / `#16171a` | Primary CTA buttons                                  |
-| `danger` / `danger-surface`              | `#e05a4f` / `14%`     | `violation` verdicts, destructive actions, errors    |
-| `warning` / `warning-surface`            | `#d99b26` / `14%`     | `unsure` verdicts, keyboard focus rings, Admin badge |
-| `success` / `success-surface`            | `#4ea87b` / `14%`     | `pass` / `Accepted` verdicts, published state        |
+| Token                                    | Dark                  | Light                 | Use                                                  |
+| ---------------------------------------- | --------------------- | --------------------- | ---------------------------------------------------- |
+| `bg-background`                          | `#16171a`             | `#f5f4f0`             | Page canvas, sticky header, input wells              |
+| `bg-surface`                             | `#1e2025`             | `#ffffff`             | Cards, tables, dialogs, code panels                  |
+| `bg-surface-muted`                       | `#26282e`             | `#ecebe6`             | Subtle hover fills, table headers, secondary badges  |
+| `border-border`                          | `#2b2e36`             | `#e0ded7`             | Hairline dividers and card edges                     |
+| `border-border-strong`                   | `#3a3e48`             | `#bcb9b0`             | Interactive borders, secondary buttons, inputs       |
+| `text-foreground`                        | `#ecece8`             | `#1e2025`             | Primary text and headings                            |
+| `text-muted`                             | `#9a9ca4`             | `#5d6069`             | Secondary labels, timestamps, line numbers           |
+| `bg-primary` / `text-primary-foreground` | `#ecece8` / `#16171a` | `#1e2025` / `#f5f4f0` | Primary CTA buttons                                  |
+| `danger` / `danger-surface`              | `#e05a4f` / `14%`     | `#a83f35` / `10%`     | `violation` verdicts, destructive actions, errors    |
+| `warning` / `warning-surface`            | `#d99b26` / `14%`     | `#8a5a00` / `10%`     | `unsure` verdicts, keyboard focus rings, Admin badge |
+| `success` / `success-surface`            | `#4ea87b` / `14%`     | `#276a49` / `10%`     | `pass` / `Accepted` verdicts, published state        |
 
 ## Typography & Density
 

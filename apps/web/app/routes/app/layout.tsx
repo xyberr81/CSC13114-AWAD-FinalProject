@@ -4,6 +4,7 @@ import { requireAuthMiddleware, sessionContext } from '~/auth/middleware';
 import { clearSession, type UserRole } from '~/auth/session';
 import { Badge, type BadgeTone } from '~/components/ui/badge';
 import { Button } from '~/components/ui/button';
+import { ThemeSwitch } from '~/components/ui/theme-switch';
 import type { Route } from './+types/layout';
 
 export const clientMiddleware = [requireAuthMiddleware];
@@ -62,6 +63,7 @@ export default function AppShell({ loaderData }: Route.ComponentProps) {
           </div>
 
           <div className="flex items-center gap-3">
+            <ThemeSwitch className="mr-2" />
             <Badge tone={ROLE_TONE[user.role]}>{ROLE_LABEL[user.role]}</Badge>
             <span className="hidden font-mono text-xs text-muted sm:inline">{user.email}</span>
             <Button variant="ghost" size="sm" onClick={() => void handleSignOut()}>
