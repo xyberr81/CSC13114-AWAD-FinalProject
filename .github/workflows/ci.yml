@@ -14,8 +14,46 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  # Which app a pull request touches. A push to main or a pa* tag runs everything: Deploy follows
+  # that run, and a tag is a hand-in.
+  changes:
+    name: changes
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      pull-requests: read
+    outputs:
+      api: ${{ github.event_name != 'pull_request' || steps.filter.outputs.api == 'true' }}
+      web: ${{ github.event_name != 'pull_request' || steps.filter.outputs.web == 'true' }}
+    steps:
+      - id: filter
+        if: github.event_name == 'pull_request'
+        uses: dorny/paths-filter@v3
+        with:
+          # api: its tests read eval/ and are written from docs/contract/. Web's API types are
+          # generated from the API's routes, so openapi:check runs when either app changes.
+          filters: |
+            shared: &shared
+              - package.json
+              - package-lock.json
+              - .nvmrc
+              - eslint.config.js
+              - .prettierrc.json
+              - .prettierignore
+              - .github/workflows/ci.yml
+            api:
+              - *shared
+              - 'apps/api/**'
+              - 'docs/contract/**'
+              - 'eval/**'
+            web:
+              - *shared
+              - 'apps/web/**'
+
   checks:
     name: checks
+    needs: changes
     runs-on: ubuntu-latest
     timeout-minutes: 15
     services:
@@ -43,28 +81,46 @@ jobs:
       - run: npm ci
       - name: generate a one-off JWT secret
         run: echo "JWT_SECRET=$(openssl rand -hex 32)" >> "$GITHUB_ENV"
-      # Same commands as `npm run check` locally. No `|| true`, no continue-on-error.
+      # Same commands as `npm run check` locally, split by app. No `|| true`, no continue-on-error.
+      # Lint and format cover the whole repository and always run.
       - name: openapi types up to date
+        if: needs.changes.outputs.api == 'true' || needs.changes.outputs.web == 'true'
         run: npm run openapi:check
       - name: lint
         run: npm run lint
       - name: format check
         run: npm run format:check
-      - name: type check
-        run: npm run typecheck
-      - name: unit tests
-        run: npm test
+      - name: type check (api)
+        if: needs.changes.outputs.api == 'true'
+        run: npm run typecheck -w @leetkob/api
+      - name: type check (web)
+        if: needs.changes.outputs.web == 'true'
+        run: npm run typecheck -w @leetkob/web
+      - name: unit tests (api)
+        if: needs.changes.outputs.api == 'true'
+        run: npm test -w @leetkob/api
+      - name: unit tests (web)
+        if: needs.changes.outputs.web == 'true'
+        run: npm test -w @leetkob/web
       - name: contract tests
+        if: needs.changes.outputs.api == 'true'
         run: npm run test:contract
       - name: queue tests
+        if: needs.changes.outputs.api == 'true'
         run: npm run test:queue
-      - name: build
-        run: npm run build
+      - name: build (api)
+        if: needs.changes.outputs.api == 'true'
+        run: npm run build -w @leetkob/api
+      - name: build (web)
+        if: needs.changes.outputs.web == 'true'
+        run: npm run build -w @leetkob/web
 
   # The attack submissions, against real containers. A job of its own: it needs Docker, the checks
   # above do not.
   sandbox:
     name: sandbox
+    needs: changes
+    if: needs.changes.outputs.api == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
@@ -93,6 +149,8 @@ jobs:
   # deduction, recall below 90% or unsure above 20%, and 2 on an invalid file: either fails the job.
   eval:
     name: eval
+    needs: changes
+    if: needs.changes.outputs.api == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 15
     env:
