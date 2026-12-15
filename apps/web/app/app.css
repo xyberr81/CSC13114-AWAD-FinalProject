@@ -1,0 +1,100 @@
+@import '@ui-sdk/core/layer.css';
+@import 'tailwindcss';
+
+/* `dark:` follows the `.dark` class that app/theme.ts sets on <html>, not the OS setting. */
+@custom-variant dark (&:where(.dark, .dark *));
+
+/* Chalkboard Slate — light: warm paper surfaces, graphite ink. Status colors are darker than in
+   dark mode so text on them and on their tinted surfaces keeps at least 4.5:1 contrast. */
+:root {
+  color-scheme: light;
+
+  --lk-background: #f5f4f0;
+  --lk-surface: #ffffff;
+  --lk-surface-muted: #ecebe6;
+  --lk-border: #e0ded7;
+  --lk-border-strong: #bcb9b0;
+
+  --lk-foreground: #1e2025;
+  --lk-muted: #5d6069;
+
+  --lk-primary: #1e2025;
+  --lk-primary-foreground: #f5f4f0;
+
+  --lk-danger: #a83f35;
+  --lk-danger-foreground: #ffffff;
+  --lk-danger-surface: rgba(168, 63, 53, 0.1);
+
+  --lk-warning: #8a5a00;
+  --lk-warning-surface: rgba(138, 90, 0, 0.1);
+
+  --lk-success: #276a49;
+  --lk-success-surface: rgba(39, 106, 73, 0.1);
+}
+
+/* Chalkboard Slate — dark: matte warm-graphite surfaces, off-white ink, zero pure black or violet */
+.dark {
+  color-scheme: dark;
+
+  --lk-background: #16171a;
+  --lk-surface: #1e2025;
+  --lk-surface-muted: #26282e;
+  --lk-border: #2b2e36;
+  --lk-border-strong: #3a3e48;
+
+  --lk-foreground: #ecece8;
+  --lk-muted: #9a9ca4;
+
+  --lk-primary: #ecece8;
+  --lk-primary-foreground: #16171a;
+
+  --lk-danger: #e05a4f;
+  --lk-danger-foreground: #16171a;
+  --lk-danger-surface: rgba(224, 90, 79, 0.14);
+
+  --lk-warning: #d99b26;
+  --lk-warning-surface: rgba(217, 155, 38, 0.14);
+
+  --lk-success: #4ea87b;
+  --lk-success-surface: rgba(78, 168, 123, 0.14);
+}
+
+@theme {
+  --font-sans: 'DM Sans', ui-sans-serif, system-ui, -apple-system, sans-serif;
+  --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+}
+
+/* `inline`: utilities read the variables at use, so switching the class on <html> recolors them. */
+@theme inline {
+  --color-background: var(--lk-background);
+  --color-surface: var(--lk-surface);
+  --color-surface-muted: var(--lk-surface-muted);
+  --color-border: var(--lk-border);
+  --color-border-strong: var(--lk-border-strong);
+
+  --color-foreground: var(--lk-foreground);
+  --color-muted: var(--lk-muted);
+
+  --color-primary: var(--lk-primary);
+  --color-primary-foreground: var(--lk-primary-foreground);
+
+  --color-danger: var(--lk-danger);
+  --color-danger-foreground: var(--lk-danger-foreground);
+  --color-danger-surface: var(--lk-danger-surface);
+
+  --color-warning: var(--lk-warning);
+  --color-warning-surface: var(--lk-warning-surface);
+
+  --color-success: var(--lk-success);
+  --color-success-surface: var(--lk-success-surface);
+}
+
+@layer base {
+  html,
+  body {
+    background-color: var(--color-background);
+    color: var(--color-foreground);
+    font-family: var(--font-sans);
+    -webkit-font-smoothing: antialiased;
+  }
+}
