@@ -1,4 +1,7 @@
-import type { RouteConfigEntry } from '@react-router/dev/routes';
+import { layout, route, type RouteConfigEntry } from '@react-router/dev/routes';
 
-// Add student-only routes inside layout('routes/student/layout.tsx', [...]).
-export const studentRoutes: RouteConfigEntry[] = [];
+export const studentRoutes: RouteConfigEntry[] = [
+  layout('routes/student/layout.tsx', [
+    route('student/classes/:classId', 'routes/student/class.tsx'),
+  ]),
+];
