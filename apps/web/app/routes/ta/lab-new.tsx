@@ -8,10 +8,10 @@ import { Badge } from '~/components/ui/badge';
 import { Button } from '~/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '~/components/ui/card';
 import { Field, FieldError, FieldLabel, Input, Textarea } from '~/components/ui/field';
+import { MarkdownEditor } from '~/components/ui/markdown-editor';
 import { NumberInput } from '~/components/ui/number-input';
 import { PageHeader } from '~/components/ui/page-header';
 import { ProblemAlert } from '~/components/ui/problem-alert';
-import { Tabs, TabsList, TabsPanel, TabsTab } from '~/components/ui/tabs';
 import { DeadlinePicker } from './_components/deadline-picker';
 import { toRfc3339Local } from './_components/domain';
 import {
@@ -20,7 +20,6 @@ import {
   pairTestFiles,
   sumDeductions,
 } from './_components/lab-authoring';
-import { MarkdownPreview } from './_components/markdown-preview';
 
 interface ConstraintDraft {
   id: string;
@@ -207,7 +206,9 @@ export default function TaLabNewPage() {
           <Card>
             <CardHeader>
               <CardTitle>Problem statement</CardTitle>
-              <CardDescription>Supports Markdown headings, lists, and code blocks.</CardDescription>
+              <CardDescription>
+                Formats live as you type (Markdown shortcuts like ##, **bold**, `code`, and lists).
+              </CardDescription>
             </CardHeader>
             <CardContent className="space-y-4">
               <Field name="title" invalid={Boolean(fieldErrors.title)}>
@@ -221,31 +222,21 @@ export default function TaLabNewPage() {
                 {fieldErrors.title ? <FieldError>{fieldErrors.title}</FieldError> : null}
               </Field>
 
-              <Tabs defaultValue="write">
-                <TabsList aria-label="Statement editor">
-                  <TabsTab value="write">Write</TabsTab>
-                  <TabsTab value="preview">Preview</TabsTab>
-                </TabsList>
-                <TabsPanel value="write">
-                  <Field name="statement" invalid={Boolean(fieldErrors.statement)}>
-                    <FieldLabel>Problem statement (Markdown)</FieldLabel>
-                    <Textarea
-                      placeholder="Read `n` integers and output them in non-decreasing order without calling `std::sort`."
-                      value={statement}
-                      onValueChange={setStatement}
-                      rows={7}
-                      className="min-h-40 font-mono text-xs"
-                      required
-                    />
-                    {fieldErrors.statement ? (
-                      <FieldError>{fieldErrors.statement}</FieldError>
-                    ) : null}
-                  </Field>
-                </TabsPanel>
-                <TabsPanel value="preview">
-                  <MarkdownPreview source={statement} />
-                </TabsPanel>
-              </Tabs>
+              <div className="flex flex-col gap-1.5">
+                <span id="statement-label" className="text-xs font-medium text-foreground">
+                  Problem statement (Markdown)
+                </span>
+                <MarkdownEditor
+                  ariaLabelledBy="statement-label"
+                  value={statement}
+                  onValueChange={setStatement}
+                  invalid={Boolean(fieldErrors.statement)}
+                  placeholder="Write the problem statement. Type ## for headings, `code` for inline code, or - for lists…"
+                />
+                {fieldErrors.statement ? (
+                  <p className="text-xs font-medium text-danger">{fieldErrors.statement}</p>
+                ) : null}
+              </div>
             </CardContent>
           </Card>
 

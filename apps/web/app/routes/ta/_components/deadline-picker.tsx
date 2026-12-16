@@ -1,5 +1,5 @@
 import { DatePicker } from '~/components/ui/date-picker';
-import { Field, FieldDescription, FieldError, FieldLabel } from '~/components/ui/field';
+import { Field, FieldError, FieldLabel } from '~/components/ui/field';
 import { TimePicker } from '~/components/ui/time-picker';
 import { defaultDeadlineLocal } from './lab-authoring';
 
@@ -85,7 +85,6 @@ export function DeadlinePicker({ value, onChange, error }: DeadlinePickerProps) 
             </button>
           ))}
         </div>
-        <FieldDescription>Sent as RFC 3339 with your local timezone offset.</FieldDescription>
       </Field>
     </div>
   );

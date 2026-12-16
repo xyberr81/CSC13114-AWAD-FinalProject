@@ -133,7 +133,9 @@ describe('TaLabNewPage', () => {
     renderTaRoute('/ta/classes/10/labs/new');
 
     await user.type(screen.getByLabelText('Title'), 'Lab 02 — Merge Sort');
-    await user.type(screen.getByLabelText(/Problem statement/i), 'Sort an array using merge sort.');
+    const statementBox = await screen.findByRole('textbox', { name: /Problem statement/i });
+    await user.click(statementBox);
+    await user.paste('Sort an array using merge sort.');
     const deadlineInput = screen.getByLabelText('Deadline');
     await user.clear(deadlineInput);
     await user.type(deadlineInput, '2026-12-20{Enter}');
@@ -196,7 +198,9 @@ describe('TaLabNewPage', () => {
     renderTaRoute('/ta/classes/10/labs/new');
 
     await user.type(screen.getByLabelText('Title'), 'Lab 03');
-    await user.type(screen.getByLabelText(/Problem statement/i), 'Solve it.');
+    const statementBox = await screen.findByRole('textbox', { name: /Problem statement/i });
+    await user.click(statementBox);
+    await user.paste('Solve it.');
     const deadlineInput = screen.getByLabelText('Deadline');
     await user.clear(deadlineInput);
     await user.type(deadlineInput, '2026-12-20{Enter}');
@@ -213,15 +217,16 @@ describe('TaLabNewPage', () => {
     expect(screen.getAllByText('Duplicate constraint code.').length).toBeGreaterThanOrEqual(1);
   });
 
-  it('previews Markdown statements, pairs uploaded .in/.out files, and opens date/time pickers', async () => {
+  it('formats Markdown live, pairs uploaded .in/.out files, and opens date/time pickers', async () => {
     const user = userEvent.setup();
 
     renderTaRoute('/ta/classes/10/labs/new');
 
-    await user.type(screen.getByLabelText(/Problem statement/i), '## Input\nRead `n` integers.');
-    await user.click(screen.getByRole('tab', { name: 'Preview' }));
-    expect(screen.getByText('Input')).toBeInTheDocument();
-    expect(screen.getByText('n')).toBeInTheDocument();
+    const statementBox = await screen.findByRole('textbox', { name: /Problem statement/i });
+    await user.click(statementBox);
+    await user.click(screen.getByRole('button', { name: 'Heading' }));
+    await user.paste('Input');
+    expect(statementBox.querySelector('h2')).toHaveTextContent('Input');
 
     const fileInput = screen.getByLabelText('Import .in and .out test files');
     const f1In = new File(['3\n3 1 2\n'], '01.in', { type: 'text/plain' });

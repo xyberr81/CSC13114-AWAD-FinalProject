@@ -18,6 +18,28 @@ if (typeof HTMLElement !== 'undefined' && !HTMLElement.prototype.showPopover) {
   };
 }
 
+if (typeof Range !== 'undefined' && !Range.prototype.getClientRects) {
+  const emptyRectList = () => ({
+    length: 0,
+    item: () => null,
+    [Symbol.iterator]: function* () {},
+  });
+  Range.prototype.getClientRects = emptyRectList as unknown as Range['getClientRects'];
+  Range.prototype.getBoundingClientRect = () => new DOMRect(0, 0, 0, 0);
+}
+
+if (typeof Element !== 'undefined' && !Element.prototype.getClientRects) {
+  Element.prototype.getClientRects = (() => ({
+    length: 0,
+    item: () => null,
+    [Symbol.iterator]: function* () {},
+  })) as unknown as Element['getClientRects'];
+}
+
+if (typeof document !== 'undefined' && !document.elementFromPoint) {
+  document.elementFromPoint = () => null;
+}
+
 beforeAll(() => {
   server.listen({ onUnhandledFrame: 'error' });
 });
