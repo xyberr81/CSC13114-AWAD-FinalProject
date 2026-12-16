@@ -1,6 +1,7 @@
 import { DatePicker } from '~/components/ui/date-picker';
 import { Field, FieldError, FieldLabel } from '~/components/ui/field';
 import { TimePicker } from '~/components/ui/time-picker';
+import { formatDeadlineRelative, getLocalTimeZoneLabel, toRfc3339Local } from './domain';
 import { defaultDeadlineLocal } from './lab-authoring';
 
 export interface DeadlinePickerProps {
@@ -29,25 +30,22 @@ function combineLocalDateTime(date: string | null, time: string): string {
   return `${date}T${cleanTime}`;
 }
 
-function localTimeZoneLabel(): string {
-  try {
-    const part = new Intl.DateTimeFormat(undefined, { timeZoneName: 'short' })
-      .formatToParts(new Date())
-      .find((entry) => entry.type === 'timeZoneName')?.value;
-    if (part) return part;
-  } catch {
-    // Fallback below.
-  }
-  const offsetMinutes = -new Date().getTimezoneOffset();
-  const sign = offsetMinutes >= 0 ? '+' : '-';
-  const hours = Math.floor(Math.abs(offsetMinutes) / 60);
-  const mins = Math.abs(offsetMinutes) % 60;
-  return mins === 0 ? `UTC${sign}${hours}` : `UTC${sign}${hours}:${String(mins).padStart(2, '0')}`;
+const DAY_MS = 86_400_000;
+
+function relativeDeadline(
+  value: string,
+  now: number = Date.now(),
+): { text: string; urgent: boolean } | null {
+  const iso = toRfc3339Local(value);
+  const target = Date.parse(iso);
+  if (Number.isNaN(target)) return null;
+  return { text: formatDeadlineRelative(iso, now), urgent: target - now < DAY_MS };
 }
 
 export function DeadlinePicker({ value, onChange, error }: DeadlinePickerProps) {
   const { date, time } = splitLocalDateTime(value);
-  const tzLabel = localTimeZoneLabel();
+  const tzLabel = getLocalTimeZoneLabel();
+  const relative = date ? relativeDeadline(value) : null;
 
   return (
     <div className="space-y-3">
@@ -87,13 +85,16 @@ export function DeadlinePicker({ value, onChange, error }: DeadlinePickerProps) 
             <button
               key={preset}
               type="button"
+              disabled={!date}
+              aria-pressed={Boolean(date) && time === preset}
               onClick={() => {
                 if (!date) return;
                 onChange(combineLocalDateTime(date, preset));
               }}
               className={[
                 'cursor-pointer rounded-[4px] border px-2 py-0.5 font-mono text-[11px] transition',
-                time === preset
+                'disabled:cursor-not-allowed disabled:opacity-45',
+                date && time === preset
                   ? 'border-foreground bg-surface-muted font-medium text-foreground'
                   : 'border-border-strong bg-background text-muted hover:bg-surface-muted hover:text-foreground',
               ].join(' ')}
@@ -103,6 +104,17 @@ export function DeadlinePicker({ value, onChange, error }: DeadlinePickerProps) 
           ))}
         </div>
       </Field>
+
+      {relative ? (
+        <p
+          className={[
+            'font-mono text-xs tabular-nums',
+            relative.urgent ? 'text-warning' : 'text-muted',
+          ].join(' ')}
+        >
+          {relative.text}
+        </p>
+      ) : null}
     </div>
   );
 }

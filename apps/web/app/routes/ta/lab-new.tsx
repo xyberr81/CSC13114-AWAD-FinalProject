@@ -1,25 +1,76 @@
 import { useQueryClient } from '@tanstack/react-query';
 import { Collapsible, CollapsiblePanel, CollapsibleTrigger } from '@ui-sdk/react/collapsible';
-import { ArrowLeft, ChevronDown, ChevronRight, FileUp, Plus, Trash2 } from 'lucide-react';
-import { useRef, useState, type ChangeEvent, type DragEvent, type FormEvent } from 'react';
+import { SegmentedControl, SegmentedControlItem } from '@ui-sdk/react/segmented-control';
+import {
+  ArrowDown,
+  ArrowLeft,
+  ArrowUp,
+  ChevronDown,
+  ChevronRight,
+  CircleAlert,
+  CircleCheck,
+  CircleDashed,
+  FileUp,
+  FolderUp,
+  Plus,
+  Trash2,
+} from 'lucide-react';
+import {
+  useDeferredValue,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type ChangeEvent,
+  type DragEvent,
+  type FormEvent,
+  type KeyboardEvent,
+  type MouseEvent,
+} from 'react';
 import { Link, useNavigate, useParams } from 'react-router';
 import { $api } from '~/api/client';
-import { toApiProblemError, type ApiProblemError } from '~/api/problem';
+import { ApiProblemError, toApiProblemError } from '~/api/problem';
 import { Button } from '~/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '~/components/ui/card';
-import { Field, FieldError, FieldLabel, Input, Textarea } from '~/components/ui/field';
+import {
+  Field,
+  FieldDescription,
+  FieldError,
+  FieldLabel,
+  Input,
+  Textarea,
+} from '~/components/ui/field';
 import { MarkdownEditor } from '~/components/ui/markdown-editor';
 import { NumberInput } from '~/components/ui/number-input';
 import { PageHeader } from '~/components/ui/page-header';
 import { ProblemAlert } from '~/components/ui/problem-alert';
+import { Tabs, TabsList, TabsPanel, TabsTab } from '~/components/ui/tabs';
 import { DeadlinePicker } from './_components/deadline-picker';
-import { toRfc3339Local } from './_components/domain';
+import { formatDateTime, formatDeadlineRelative, toRfc3339Local } from './_components/domain';
 import {
+  LAB_LIMITS,
+  PAYLOAD_LIMIT_BYTES,
+  PAYLOAD_WARN_BYTES,
+  appendMarkdownBlock,
   defaultDeadlineLocal,
+  expectedOutputWarnings,
+  formatBytes,
+  formatClockTime,
+  formatTestAsExample,
+  jsonByteSize,
+  labDraftStorageKey,
+  moveItem,
   nextConstraintCode,
   pairTestFiles,
+  parseStoredLabDraft,
+  readDroppedFiles,
   sumDeductions,
+  textStats,
+  validateLabDraft,
+  type LabDraftValues,
+  type StoredLabDraft,
 } from './_components/lab-authoring';
+import { MarkdownPreview } from './_components/markdown-preview';
 
 interface ConstraintDraft {
   id: string;
@@ -36,10 +87,92 @@ interface TestDraft {
   collapsed?: boolean;
 }
 
-function lineSummary(text: string): string {
-  if (!text) return 'empty';
-  const count = text.split('\n').length;
-  return `${count} ${count === 1 ? 'line' : 'lines'}`;
+type ImportMode = 'append' | 'replace';
+type StatementTab = 'write' | 'preview';
+type SectionId = 'statement' | 'constraints' | 'tests' | 'deadline';
+
+interface ImportFeedback {
+  pairedCount: number;
+  unmatched: string[];
+  duplicates: string[];
+  replaced: boolean;
+  total: number;
+}
+
+const DEFAULT_TIME_LIMIT_MS = 1000;
+const DEFAULT_MEMORY_LIMIT_MB = 256;
+const AUTOSAVE_DELAY_MS = 600;
+const COLLAPSE_IMPORT_ABOVE = 3;
+const LEAVE_MESSAGE = 'Leave this page? Your draft stays saved in this browser.';
+const SEGMENT_ITEM_CLASS =
+  'h-6 cursor-pointer rounded-[4px] px-2 text-xs font-medium text-muted transition hover:text-foreground focus-visible:outline-2 focus-visible:outline-warning data-checked:bg-surface-muted data-checked:text-foreground';
+const FOCUSABLE = 'input:not([type="file"]), textarea, [contenteditable="true"], [tabindex="-1"]';
+
+function hasTestContent(test: { input: string; expectedOutput: string }): boolean {
+  return test.input !== '' || test.expectedOutput !== '';
+}
+
+function describeText(text: string): string {
+  const { lines, bytes } = textStats(text);
+  if (bytes === 0) return 'empty';
+  const size = bytes < 1024 ? `${bytes} B` : formatBytes(bytes);
+  return `${lines} ${lines === 1 ? 'line' : 'lines'} · ${size}`;
+}
+
+function toPlainValues(values: LabDraftValues): LabDraftValues {
+  return {
+    title: values.title,
+    statement: values.statement,
+    deadline: values.deadline,
+    timeLimitMs: values.timeLimitMs,
+    memoryLimitMb: values.memoryLimitMb,
+    constraints: values.constraints.map(({ code, text, deduction }) => ({ code, text, deduction })),
+    tests: values.tests.map(({ input, expectedOutput }) => ({ input, expectedOutput })),
+  };
+}
+
+function buildPayload(values: LabDraftValues) {
+  return {
+    title: values.title.trim(),
+    statement: values.statement,
+    deadline: toRfc3339Local(values.deadline),
+    timeLimitMs: values.timeLimitMs ?? DEFAULT_TIME_LIMIT_MS,
+    memoryLimitMb: values.memoryLimitMb ?? DEFAULT_MEMORY_LIMIT_MB,
+    constraints: values.constraints.map((item) => ({
+      code: item.code.trim(),
+      text: item.text.trim(),
+      deduction: Number(item.deduction),
+    })),
+    tests: values.tests.map((item) => ({
+      input: item.input,
+      expectedOutput: item.expectedOutput,
+    })),
+  };
+}
+
+function sectionOf(key: string): SectionId | null {
+  if (key === 'title' || key === 'statement') return 'statement';
+  if (key.startsWith('constraints')) return 'constraints';
+  if (key.startsWith('tests')) return 'tests';
+  if (key === 'deadline') return 'deadline';
+  return null;
+}
+
+function readStoredDraft(key: string): StoredLabDraft | null {
+  try {
+    return parseStoredLabDraft(window.localStorage.getItem(key));
+  } catch {
+    return null;
+  }
+}
+
+function writeStoredDraft(key: string, draft: StoredLabDraft | null) {
+  try {
+    if (draft) window.localStorage.setItem(key, JSON.stringify(draft));
+    else window.localStorage.removeItem(key);
+  } catch {
+    // Storage full or blocked: autosave is best effort.
+  }
 }
 
 export default function TaLabNewPage() {
@@ -47,25 +180,88 @@ export default function TaLabNewPage() {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const nextId = useRef(2);
+  const formRef = useRef<HTMLFormElement>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const folderInputRef = useRef<HTMLInputElement>(null);
+  const submittedRef = useRef(false);
+  const storageKey = labDraftStorageKey(classId);
 
+  const [initialDeadline] = useState(() => defaultDeadlineLocal(7));
   const [title, setTitle] = useState('');
   const [statement, setStatement] = useState('');
-  const [deadline, setDeadline] = useState(() => defaultDeadlineLocal(7));
-  const [timeLimitMs, setTimeLimitMs] = useState<number | null>(1000);
-  const [memoryLimitMb, setMemoryLimitMb] = useState<number | null>(256);
+  const [deadline, setDeadline] = useState(initialDeadline);
+  const [timeLimitMs, setTimeLimitMs] = useState<number | null>(DEFAULT_TIME_LIMIT_MS);
+  const [memoryLimitMb, setMemoryLimitMb] = useState<number | null>(DEFAULT_MEMORY_LIMIT_MB);
   const [constraints, setConstraints] = useState<ConstraintDraft[]>([
     { id: 'c-1', code: '', text: '', deduction: '2' },
   ]);
   const [tests, setTests] = useState<TestDraft[]>([{ id: 't-1', input: '', expectedOutput: '' }]);
   const [isDraggingFiles, setIsDraggingFiles] = useState(false);
-  const [importFeedback, setImportFeedback] = useState<{
-    pairedCount: number;
-    unmatched: string[];
-  } | null>(null);
+  const [importMode, setImportMode] = useState<ImportMode>('append');
+  const [importFeedback, setImportFeedback] = useState<ImportFeedback | null>(null);
   const [problemError, setProblemError] = useState<ApiProblemError | null>(null);
+  const [showClientErrors, setShowClientErrors] = useState(false);
+  const [focusRequest, setFocusRequest] = useState(0);
+  const [statementTab, setStatementTab] = useState<StatementTab>('write');
+  const [limitsOpen, setLimitsOpen] = useState(false);
+  const [pendingDraft, setPendingDraft] = useState<StoredLabDraft | null>(() =>
+    readStoredDraft(storageKey),
+  );
 
   const createLabMutation = $api.useMutation('post', '/v1/classes/{classId}/labs');
+
+  const values = useMemo<LabDraftValues>(
+    () => ({ title, statement, deadline, timeLimitMs, memoryLimitMb, constraints, tests }),
+    [title, statement, deadline, timeLimitMs, memoryLimitMb, constraints, tests],
+  );
+  const snapshot = useMemo(() => JSON.stringify(toPlainValues(values)), [values]);
+  const initialSnapshot = useMemo(
+    () =>
+      JSON.stringify({
+        title: '',
+        statement: '',
+        deadline: initialDeadline,
+        timeLimitMs: DEFAULT_TIME_LIMIT_MS,
+        memoryLimitMb: DEFAULT_MEMORY_LIMIT_MB,
+        constraints: [{ code: '', text: '', deduction: '2' }],
+        tests: [{ input: '', expectedOutput: '' }],
+      } satisfies LabDraftValues),
+    [initialDeadline],
+  );
+  const isDirty = snapshot !== initialSnapshot;
+
+  useEffect(() => {
+    if (pendingDraft || submittedRef.current) return;
+    const handle = window.setTimeout(() => {
+      if (submittedRef.current) return;
+      writeStoredDraft(
+        storageKey,
+        isDirty ? { savedAt: Date.now(), values: JSON.parse(snapshot) as LabDraftValues } : null,
+      );
+    }, AUTOSAVE_DELAY_MS);
+    return () => window.clearTimeout(handle);
+  }, [snapshot, isDirty, pendingDraft, storageKey]);
+
+  useEffect(() => {
+    if (!isDirty) return;
+    function handleBeforeUnload(event: BeforeUnloadEvent) {
+      if (submittedRef.current) return;
+      event.preventDefault();
+    }
+    window.addEventListener('beforeunload', handleBeforeUnload);
+    return () => window.removeEventListener('beforeunload', handleBeforeUnload);
+  }, [isDirty]);
+
+  useEffect(() => {
+    if (focusRequest === 0) return;
+    const first = formRef.current?.querySelector<HTMLElement>('[data-invalid]');
+    if (!first) return;
+    const target = first.matches(FOCUSABLE)
+      ? first
+      : (first.querySelector<HTMLElement>(FOCUSABLE) ?? first);
+    target.scrollIntoView?.({ block: 'center' });
+    target.focus({ preventScroll: true });
+  }, [focusRequest]);
 
   function makeId(prefix: string): string {
     const id = nextId.current;
@@ -73,12 +269,53 @@ export default function TaLabNewPage() {
     return `${prefix}-${id}`;
   }
 
+  function restoreDraft() {
+    if (!pendingDraft) return;
+    const draft = pendingDraft.values;
+    setTitle(draft.title);
+    setStatement(draft.statement);
+    setDeadline(draft.deadline);
+    setTimeLimitMs(draft.timeLimitMs);
+    setMemoryLimitMb(draft.memoryLimitMb);
+    setConstraints(
+      draft.constraints.length > 0
+        ? draft.constraints.map((item) => ({ id: makeId('c'), ...item }))
+        : [{ id: makeId('c'), code: '', text: '', deduction: '2' }],
+    );
+    const collapse = draft.tests.length > COLLAPSE_IMPORT_ABOVE;
+    setTests(
+      draft.tests.length > 0
+        ? draft.tests.map((item) => ({ id: makeId('t'), ...item, collapsed: collapse }))
+        : [{ id: makeId('t'), input: '', expectedOutput: '' }],
+    );
+    setPendingDraft(null);
+  }
+
+  function discardDraft() {
+    writeStoredDraft(storageKey, null);
+    setPendingDraft(null);
+  }
+
+  function confirmLeave(event: MouseEvent<HTMLAnchorElement>) {
+    if (isDirty && !submittedRef.current && !window.confirm(LEAVE_MESSAGE)) {
+      event.preventDefault();
+    }
+  }
+
   function addConstraint() {
-    setConstraints((prev) => [...prev, { id: makeId('c'), code: '', text: '', deduction: '1' }]);
+    setConstraints((prev) =>
+      prev.length >= LAB_LIMITS.constraintsMax
+        ? prev
+        : [...prev, { id: makeId('c'), code: '', text: '', deduction: '1' }],
+    );
   }
 
   function removeConstraint(id: string) {
     setConstraints((prev) => (prev.length > 1 ? prev.filter((item) => item.id !== id) : prev));
+  }
+
+  function moveConstraint(index: number, delta: -1 | 1) {
+    setConstraints((prev) => moveItem(prev, index, delta));
   }
 
   function updateConstraint(id: string, patch: Partial<Omit<ConstraintDraft, 'id'>>) {
@@ -86,30 +323,57 @@ export default function TaLabNewPage() {
   }
 
   function addTest() {
-    setTests((prev) => [...prev, { id: makeId('t'), input: '', expectedOutput: '' }]);
+    setTests((prev) =>
+      prev.length >= LAB_LIMITS.testsMax
+        ? prev
+        : [...prev, { id: makeId('t'), input: '', expectedOutput: '' }],
+    );
   }
 
   function removeTest(id: string) {
     setTests((prev) => (prev.length > 1 ? prev.filter((item) => item.id !== id) : prev));
   }
 
+  function removeAllTests() {
+    if (!window.confirm(`Remove all ${tests.length} test cases?`)) return;
+    setTests([{ id: makeId('t'), input: '', expectedOutput: '' }]);
+    setImportFeedback(null);
+  }
+
+  function setAllCollapsed(collapsed: boolean) {
+    setTests((prev) => prev.map((item) => ({ ...item, collapsed })));
+  }
+
   function updateTest(id: string, patch: Partial<Omit<TestDraft, 'id'>>) {
     setTests((prev) => prev.map((item) => (item.id === id ? { ...item, ...patch } : item)));
+  }
+
+  function copyTestAsExample(index: number) {
+    const test = tests[index];
+    if (!test) return;
+    setStatement((prev) => appendMarkdownBlock(prev, formatTestAsExample(index + 1, test)));
   }
 
   async function importFileList(fileList: FileList | File[]) {
     const entries = await Promise.all(
       Array.from(fileList).map(async (file) => ({
-        name: file.name,
+        name: file.webkitRelativePath || file.name,
         content: await file.text(),
       })),
     );
-    const { paired, unmatched } = pairTestFiles(entries);
-    setImportFeedback({ pairedCount: paired.length, unmatched });
+    const { paired, unmatched, duplicates } = pairTestFiles(entries);
+    const replace = importMode === 'replace' || !tests.some(hasTestContent);
+    setImportFeedback({
+      pairedCount: paired.length,
+      unmatched,
+      duplicates,
+      replaced: replace && paired.length > 0 && tests.some(hasTestContent),
+      total: paired.length === 0 ? tests.length : (replace ? 0 : tests.length) + paired.length,
+    });
 
     if (paired.length === 0) return;
 
-    const shouldCollapse = paired.length > 3;
+    const shouldCollapse = paired.length > COLLAPSE_IMPORT_ABOVE;
     const imported: TestDraft[] = paired.map((item) => ({
       id: makeId('t'),
       label: item.label,
@@ -118,11 +382,7 @@ export default function TaLabNewPage() {
       collapsed: shouldCollapse,
     }));
 
-    setTests((prev) => {
-      const isSingleBlank =
-        prev.length === 1 && prev[0]!.input === '' && prev[0]!.expectedOutput === '';
-      return isSingleBlank ? imported : [...prev, ...imported];
-    });
+    setTests((prev) => (replace ? imported : [...prev, ...imported]));
   }
 
   function handleFileInputChange(event: ChangeEvent<HTMLInputElement>) {
@@ -135,36 +395,38 @@ export default function TaLabNewPage() {
   function handleDrop(event: DragEvent<HTMLDivElement>) {
     event.preventDefault();
     setIsDraggingFiles(false);
-    if (event.dataTransfer.files && event.dataTransfer.files.length > 0) {
-      void importFileList(event.dataTransfer.files);
-    }
+    void readDroppedFiles(event.dataTransfer).then((files) => {
+      if (files.length > 0) void importFileList(files);
+    });
+  }
+
+  function requestFocusOnFirstError() {
+    setStatementTab('write');
+    setFocusRequest((n) => n + 1);
   }
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    if (createLabMutation.isPending) return;
     setProblemError(null);
+
+    if (Object.keys(validateLabDraft(values)).length > 0) {
+      setShowClientErrors(true);
+      requestFocusOnFirstError();
+      return;
+    }
+
+    const body = buildPayload(values);
+    if (jsonByteSize(body) > PAYLOAD_LIMIT_BYTES) return;
 
     try {
       const created = await createLabMutation.mutateAsync({
         params: { path: { classId } },
-        body: {
-          title: title.trim(),
-          statement,
-          deadline: toRfc3339Local(deadline),
-          timeLimitMs: timeLimitMs ?? 1000,
-          memoryLimitMb: memoryLimitMb ?? 256,
-          constraints: constraints.map((item) => ({
-            code: item.code.trim(),
-            text: item.text.trim(),
-            deduction: Number(item.deduction),
-          })),
-          tests: tests.map((item) => ({
-            input: item.input,
-            expectedOutput: item.expectedOutput,
-          })),
-        },
+        body,
       });
 
+      submittedRef.current = true;
+      writeStoredDraft(storageKey, null);
       await queryClient.invalidateQueries({ queryKey: ['get', '/v1/classes/{classId}/labs'] });
       if (created.id) {
         await navigate(`/ta/labs/${created.id}`);
@@ -173,17 +435,88 @@ export default function TaLabNewPage() {
       }
     } catch (err) {
       setProblemError(toApiProblemError(err, 400));
+      requestFocusOnFirstError();
     }
   }
 
-  const fieldErrors = problemError?.fieldErrors() ?? {};
+  function handleFormKeyDown(event: KeyboardEvent<HTMLFormElement>) {
+    if (event.key === 'Enter' && (event.metaKey || event.ctrlKey)) {
+      event.preventDefault();
+      formRef.current?.requestSubmit();
+    }
+  }
+
+  function jumpToSection(event: MouseEvent<HTMLAnchorElement>, section: SectionId) {
+    event.preventDefault();
+    document.getElementById(`section-${section}`)?.scrollIntoView?.({ block: 'start' });
+  }
+
+  const clientErrors = useMemo(() => validateLabDraft(values), [values]);
+  const visibleClientErrors = showClientErrors ? clientErrors : {};
+  const fieldErrors: Record<string, string> = {
+    ...(problemError?.fieldErrors() ?? {}),
+    ...visibleClientErrors,
+  };
+  const attentionCount = Object.keys(fieldErrors).length;
+  const clientProblem =
+    !problemError && Object.keys(visibleClientErrors).length > 0
+      ? new ApiProblemError({
+          type: 'about:blank',
+          title: 'Validation failed',
+          status: 400,
+          detail: `${attentionCount} ${attentionCount === 1 ? 'field needs' : 'fields need'} attention before the lab can be created.`,
+        })
+      : null;
+
+  const sectionErrors = new Set<SectionId>();
+  for (const key of Object.keys(fieldErrors)) {
+    const section = sectionOf(key);
+    if (section) sectionErrors.add(section);
+  }
+  const sectionIncomplete = new Set<SectionId>();
+  for (const key of Object.keys(clientErrors)) {
+    const section = sectionOf(key);
+    if (section) sectionIncomplete.add(section);
+  }
+
+  const deferredValues = useDeferredValue(values);
+  const payloadBytes = useMemo(() => jsonByteSize(buildPayload(deferredValues)), [deferredValues]);
+  const payloadOverLimit = payloadBytes > PAYLOAD_LIMIT_BYTES;
+  const payloadNearLimit = payloadBytes > PAYLOAD_WARN_BYTES;
+
   const deductionSummary = sumDeductions(constraints);
   const nextSuggestedCode = nextConstraintCode(constraints.map((c) => c.code));
+  const hasAnyTestContent = tests.some(hasTestContent);
+  const allCollapsed = tests.every((item) => item.collapsed);
+  const deadlineRelative = formatDeadlineRelative(toRfc3339Local(deadline));
+  const limitsHaveErrors = Boolean(fieldErrors.timeLimitMs || fieldErrors.memoryLimitMb);
+
+  function SectionStatus({ section }: { section: SectionId }) {
+    if (sectionErrors.has(section)) {
+      return <CircleAlert className="size-3.5 text-danger" aria-label="Needs attention" />;
+    }
+    if (sectionIncomplete.has(section)) {
+      return <CircleDashed className="size-3.5 text-muted" aria-label="Incomplete" />;
+    }
+    return <CircleCheck className="size-3.5 text-success" aria-label="Ready" />;
+  }
+
+  const summaryRows: { section: SectionId; label: string; value: string }[] = [
+    { section: 'statement', label: 'Statement', value: title.trim() ? 'Written' : 'Untitled' },
+    {
+      section: 'constraints',
+      label: 'Constraints',
+      value: `${constraints.length} · ${deductionSummary.total} / 10 pts`,
+    },
+    { section: 'tests', label: 'Test cases', value: `${tests.length} / ${LAB_LIMITS.testsMax}` },
+    { section: 'deadline', label: 'Deadline', value: deadlineRelative || 'Not set' },
+  ];
 
   return (
     <div className="space-y-6">
       <Link
         to={`/ta/classes/${classId}`}
+        onClick={confirmLeave}
         className="inline-flex items-center gap-1.5 text-sm text-muted transition-colors hover:text-foreground"
       >
         <ArrowLeft className="size-3.5" aria-hidden="true" />
@@ -192,59 +525,133 @@ export default function TaLabNewPage() {
 
       <PageHeader title="New lab" />
 
+      {pendingDraft ? (
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-[5px] border border-border bg-surface px-3.5 py-2.5 text-sm text-foreground">
+          <p>Restore unsaved draft from {formatClockTime(pendingDraft.savedAt)}?</p>
+          <div className="flex gap-2">
+            <Button type="button" variant="secondary" size="sm" onClick={restoreDraft}>
+              Restore
+            </Button>
+            <Button type="button" variant="ghost" size="sm" onClick={discardDraft}>
+              Discard
+            </Button>
+          </div>
+        </div>
+      ) : null}
+
       <form
+        ref={formRef}
         onSubmit={(e) => void handleSubmit(e)}
+        onKeyDown={handleFormKeyDown}
         className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_20rem]"
         noValidate
       >
         <div className="space-y-6">
-          <ProblemAlert error={problemError} />
+          <ProblemAlert error={problemError ?? clientProblem} />
 
-          <Card>
+          <Card id="section-statement" className="scroll-mt-20">
             <CardHeader>
               <CardTitle>Problem statement</CardTitle>
             </CardHeader>
-            <CardContent className="space-y-4">
-              <Field name="title" invalid={Boolean(fieldErrors.title)}>
-                <FieldLabel>Title</FieldLabel>
-                <Input
-                  placeholder="Lab 02 — Merge Sort"
-                  value={title}
-                  onValueChange={setTitle}
-                  required
-                />
-                {fieldErrors.title ? <FieldError>{fieldErrors.title}</FieldError> : null}
-              </Field>
+            <CardContent>
+              <Tabs
+                value={statementTab}
+                onValueChange={(next) => setStatementTab(next as StatementTab)}
+              >
+                <TabsList aria-label="Statement view">
+                  <TabsTab value="write">Write</TabsTab>
+                  <TabsTab value="preview">Preview as student</TabsTab>
+                </TabsList>
 
-              <div className="flex flex-col gap-1.5">
-                <span id="statement-label" className="text-xs font-medium text-foreground">
-                  Problem statement (Markdown)
-                </span>
-                <MarkdownEditor
-                  ariaLabelledBy="statement-label"
-                  value={statement}
-                  onValueChange={setStatement}
-                  invalid={Boolean(fieldErrors.statement)}
-                  placeholder="Write the problem statement. Type ## for headings, `code` for inline code, or - for lists…"
-                />
-                {fieldErrors.statement ? (
-                  <p className="text-xs font-medium text-danger">{fieldErrors.statement}</p>
-                ) : null}
-              </div>
+                <TabsPanel value="write" keepMounted className="space-y-4">
+                  <Field name="title" invalid={Boolean(fieldErrors.title)}>
+                    <FieldLabel>Title</FieldLabel>
+                    <Input
+                      placeholder="Lab 02 — Merge Sort"
+                      value={title}
+                      onValueChange={setTitle}
+                      required
+                    />
+                    {fieldErrors.title ? <FieldError>{fieldErrors.title}</FieldError> : null}
+                  </Field>
+
+                  <div className="flex flex-col gap-1.5">
+                    <span id="statement-label" className="text-xs font-medium text-foreground">
+                      Problem statement (Markdown)
+                    </span>
+                    <MarkdownEditor
+                      ariaLabelledBy="statement-label"
+                      value={statement}
+                      onValueChange={setStatement}
+                      invalid={Boolean(fieldErrors.statement)}
+                      placeholder="Write the problem statement. Type ## for headings, `code` for inline code, or - for lists…"
+                    />
+                    {fieldErrors.statement ? (
+                      <p className="text-xs font-medium text-danger">{fieldErrors.statement}</p>
+                    ) : null}
+                  </div>
+                </TabsPanel>
+
+                <TabsPanel value="preview">
+                  <article className="space-y-4">
+                    <div className="space-y-1">
+                      <p className="text-base font-semibold tracking-tight text-foreground">
+                        {title.trim() || 'Untitled lab'}
+                      </p>
+                      <p className="font-mono text-xs text-muted tabular-nums">
+                        Due {formatDateTime(toRfc3339Local(deadline))} ·{' '}
+                        {timeLimitMs ?? DEFAULT_TIME_LIMIT_MS} ms ·{' '}
+                        {memoryLimitMb ?? DEFAULT_MEMORY_LIMIT_MB} MB
+                      </p>
+                    </div>
+                    <MarkdownPreview source={statement} />
+                    <div className="space-y-2 border-t border-border pt-4">
+                      <p className="text-sm font-semibold text-foreground">Constraints</p>
+                      <ul className="space-y-1.5 text-sm text-foreground">
+                        {constraints.map((item) => (
+                          <li key={item.id} className="flex items-baseline gap-2">
+                            <code className="font-mono text-xs tabular-nums">
+                              {item.code.trim() || '—'}
+                            </code>
+                            <span className="flex-1">{item.text.trim() || '—'}</span>
+                            <span className="font-mono text-xs text-muted tabular-nums">
+                              −{item.deduction || 0} pts
+                            </span>
+                          </li>
+                        ))}
+                      </ul>
+                    </div>
+                    <p className="text-xs text-muted">Students do not see the test cases.</p>
+                  </article>
+                </TabsPanel>
+              </Tabs>
             </CardContent>
           </Card>
 
-          <Card>
+          <Card id="section-constraints" className="scroll-mt-20">
             <CardHeader className="flex-row flex-wrap items-center justify-between gap-3">
-              <CardTitle>Constraints</CardTitle>
-              <Button type="button" variant="secondary" size="sm" onClick={addConstraint}>
+              <div className="flex items-baseline gap-2">
+                <CardTitle>Constraints</CardTitle>
+                <span className="font-mono text-xs text-muted tabular-nums">
+                  {constraints.length} / {LAB_LIMITS.constraintsMax}
+                </span>
+              </div>
+              <Button
+                type="button"
+                variant="secondary"
+                size="sm"
+                onClick={addConstraint}
+                disabled={constraints.length >= LAB_LIMITS.constraintsMax}
+              >
                 <Plus className="size-3.5" aria-hidden="true" />
                 Add constraint
               </Button>
             </CardHeader>
             <CardContent className="space-y-4">
               {fieldErrors.constraints ? (
-                <p className="text-xs font-medium text-danger">{fieldErrors.constraints}</p>
+                <p data-invalid="" tabIndex={-1} className="text-xs font-medium text-danger">
+                  {fieldErrors.constraints}
+                </p>
               ) : null}
 
               {constraints.map((item, idx) => {
@@ -294,16 +701,38 @@ export default function TaLabNewPage() {
                         {deductionErr ? <FieldError>{deductionErr}</FieldError> : null}
                       </Field>
 
-                      <Button
-                        type="button"
-                        variant="ghost"
-                        size="icon"
-                        aria-label={`Remove constraint ${idx + 1}`}
-                        disabled={constraints.length <= 1}
-                        onClick={() => removeConstraint(item.id)}
-                      >
-                        <Trash2 className="size-4" aria-hidden="true" />
-                      </Button>
+                      <div className="flex">
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          size="icon"
+                          aria-label={`Move constraint ${idx + 1} up`}
+                          disabled={idx === 0}
+                          onClick={() => moveConstraint(idx, -1)}
+                        >
+                          <ArrowUp className="size-4" aria-hidden="true" />
+                        </Button>
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          size="icon"
+                          aria-label={`Move constraint ${idx + 1} down`}
+                          disabled={idx === constraints.length - 1}
+                          onClick={() => moveConstraint(idx, 1)}
+                        >
+                          <ArrowDown className="size-4" aria-hidden="true" />
+                        </Button>
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          size="icon"
+                          aria-label={`Remove constraint ${idx + 1}`}
+                          disabled={constraints.length <= 1}
+                          onClick={() => removeConstraint(item.id)}
+                        >
+                          <Trash2 className="size-4" aria-hidden="true" />
+                        </Button>
+                      </div>
                     </div>
 
                     <Field name={`constraints-${idx}-text`} invalid={Boolean(textErr)}>
@@ -316,7 +745,13 @@ export default function TaLabNewPage() {
                         className="min-h-14 resize-none [field-sizing:content]"
                         required
                       />
-                      {textErr ? <FieldError>{textErr}</FieldError> : null}
+                      {textErr ? (
+                        <FieldError>{textErr}</FieldError>
+                      ) : (
+                        <FieldDescription>
+                          The automated reviewer reads this rule alongside the statement.
+                        </FieldDescription>
+                      )}
                     </Field>
                   </div>
                 );
@@ -324,13 +759,46 @@ export default function TaLabNewPage() {
             </CardContent>
           </Card>
 
-          <Card>
+          <Card id="section-tests" className="scroll-mt-20">
             <CardHeader className="flex-row flex-wrap items-center justify-between gap-3">
-              <CardTitle>Test cases</CardTitle>
-              <Button type="button" variant="secondary" size="sm" onClick={addTest}>
-                <Plus className="size-3.5" aria-hidden="true" />
-                Add test case
-              </Button>
+              <div className="flex items-baseline gap-2">
+                <CardTitle>Test cases</CardTitle>
+                <span
+                  className={[
+                    'font-mono text-xs tabular-nums',
+                    tests.length > LAB_LIMITS.testsMax ? 'text-danger' : 'text-muted',
+                  ].join(' ')}
+                >
+                  {tests.length} / {LAB_LIMITS.testsMax}
+                </span>
+              </div>
+              <div className="flex flex-wrap items-center gap-1.5">
+                {tests.length > 1 ? (
+                  <>
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="sm"
+                      onClick={() => setAllCollapsed(!allCollapsed)}
+                    >
+                      {allCollapsed ? 'Expand all' : 'Collapse all'}
+                    </Button>
+                    <Button type="button" variant="ghost" size="sm" onClick={removeAllTests}>
+                      Remove all
+                    </Button>
+                  </>
+                ) : null}
+                <Button
+                  type="button"
+                  variant="secondary"
+                  size="sm"
+                  onClick={addTest}
+                  disabled={tests.length >= LAB_LIMITS.testsMax}
+                >
+                  <Plus className="size-3.5" aria-hidden="true" />
+                  Add test case
+                </Button>
+              </div>
             </CardHeader>
             <CardContent className="space-y-4">
               <div
@@ -350,37 +818,81 @@ export default function TaLabNewPage() {
                 <div className="flex items-center gap-2.5">
                   <FileUp className="size-4 shrink-0 text-muted" aria-hidden="true" />
                   <span>
-                    Drop <code className="font-mono text-foreground">.in</code> /{' '}
-                    <code className="font-mono text-foreground">.out</code> files to pair
-                    automatically (e.g. <code className="font-mono">01.in</code> +{' '}
-                    <code className="font-mono">01.out</code>).
+                    Drop test files or a folder to pair them by name:{' '}
+                    <code className="font-mono text-foreground">01.in</code> +{' '}
+                    <code className="font-mono text-foreground">01.out</code>/
+                    <code className="font-mono text-foreground">.ans</code>,{' '}
+                    <code className="font-mono text-foreground">input01.txt</code> +{' '}
+                    <code className="font-mono text-foreground">output01.txt</code>, or{' '}
+                    <code className="font-mono text-foreground">01</code> +{' '}
+                    <code className="font-mono text-foreground">01.a</code>.
                   </span>
                 </div>
                 <input
                   ref={fileInputRef}
                   type="file"
-                  accept=".in,.out"
                   multiple
                   aria-label="Import .in and .out test files"
                   onChange={handleFileInputChange}
                   className="sr-only"
                 />
-                <Button
-                  type="button"
-                  variant="secondary"
-                  size="sm"
-                  onClick={() => fileInputRef.current?.click()}
-                >
-                  Choose files
-                </Button>
+                <input
+                  ref={(element) => {
+                    folderInputRef.current = element;
+                    element?.setAttribute('webkitdirectory', '');
+                  }}
+                  type="file"
+                  multiple
+                  aria-label="Import a folder of test files"
+                  onChange={handleFileInputChange}
+                  className="sr-only"
+                />
+                <div className="flex gap-2">
+                  <Button
+                    type="button"
+                    variant="secondary"
+                    size="sm"
+                    onClick={() => fileInputRef.current?.click()}
+                  >
+                    Choose files
+                  </Button>
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="sm"
+                    onClick={() => folderInputRef.current?.click()}
+                  >
+                    <FolderUp className="size-3.5" aria-hidden="true" />
+                    Choose folder
+                  </Button>
+                </div>
               </div>
+
+              {hasAnyTestContent ? (
+                <div className="flex items-center gap-2 text-xs text-muted">
+                  <span id="import-mode-label">When importing</span>
+                  <SegmentedControl<ImportMode>
+                    aria-labelledby="import-mode-label"
+                    value={importMode}
+                    onValueChange={(value) => setImportMode(value ?? 'append')}
+                    className="inline-flex rounded-[5px] border border-border-strong p-0.5"
+                  >
+                    <SegmentedControlItem value="append" className={SEGMENT_ITEM_CLASS}>
+                      Append
+                    </SegmentedControlItem>
+                    <SegmentedControlItem value="replace" className={SEGMENT_ITEM_CLASS}>
+                      Replace
+                    </SegmentedControlItem>
+                  </SegmentedControl>
+                </div>
+              ) : null}
 
               {importFeedback ? (
                 <div
                   role="status"
                   className="rounded-[5px] border border-border bg-surface-muted/50 px-3.5 py-2 text-xs text-foreground"
                 >
-                  Imported{' '}
+                  {importFeedback.replaced ? 'Replaced tests with' : 'Imported'}{' '}
                   <span className="font-mono font-medium">{importFeedback.pairedCount}</span>{' '}
                   {importFeedback.pairedCount === 1 ? 'test pair' : 'test pairs'}.
                   {importFeedback.unmatched.length > 0 ? (
@@ -388,11 +900,23 @@ export default function TaLabNewPage() {
                       Unmatched: {importFeedback.unmatched.join(', ')}
                     </span>
                   ) : null}
+                  {importFeedback.duplicates.length > 0 ? (
+                    <span className="ml-1 text-warning">
+                      Duplicate names skipped: {importFeedback.duplicates.join(', ')}
+                    </span>
+                  ) : null}
+                  {importFeedback.total > LAB_LIMITS.testsMax ? (
+                    <span className="ml-1 text-danger">
+                      {importFeedback.total} tests is over the limit of {LAB_LIMITS.testsMax}.
+                    </span>
+                  ) : null}
                 </div>
               ) : null}
 
               {fieldErrors.tests ? (
-                <p className="text-xs font-medium text-danger">{fieldErrors.tests}</p>
+                <p data-invalid="" tabIndex={-1} className="text-xs font-medium text-danger">
+                  {fieldErrors.tests}
+                </p>
               ) : null}
 
               <div className="space-y-3">
@@ -400,40 +924,60 @@ export default function TaLabNewPage() {
                   const inputErr = fieldErrors[`tests/${idx}/input`];
                   const outputErr = fieldErrors[`tests/${idx}/expectedOutput`];
                   const isCollapsed = Boolean(item.collapsed) && !inputErr && !outputErr;
+                  const warnings = expectedOutputWarnings(item.expectedOutput);
                   return (
                     <div
                       key={item.id}
                       className="rounded-[5px] border border-border bg-background/50"
                     >
-                      <div className="flex items-center justify-between gap-2 px-3 py-2">
-                        <button
-                          type="button"
-                          onClick={() => updateTest(item.id, { collapsed: !isCollapsed })}
-                          className="inline-flex cursor-pointer items-center gap-1.5 text-xs font-medium text-foreground hover:text-foreground/80"
-                        >
-                          {isCollapsed ? (
-                            <ChevronRight className="size-3.5 text-muted" aria-hidden="true" />
-                          ) : (
-                            <ChevronDown className="size-3.5 text-muted" aria-hidden="true" />
-                          )}
-                          <span className="font-mono">
-                            Test #{idx + 1}
-                            {item.label ? ` · ${item.label}` : ''}
+                      <div className="flex flex-wrap items-center justify-between gap-2 px-3 py-2">
+                        <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1">
+                          <button
+                            type="button"
+                            aria-expanded={!isCollapsed}
+                            onClick={() => updateTest(item.id, { collapsed: !isCollapsed })}
+                            className="inline-flex cursor-pointer items-center gap-1.5 text-xs font-medium text-foreground hover:text-foreground/80"
+                          >
+                            {isCollapsed ? (
+                              <ChevronRight className="size-3.5 text-muted" aria-hidden="true" />
+                            ) : (
+                              <ChevronDown className="size-3.5 text-muted" aria-hidden="true" />
+                            )}
+                            <span className="font-mono">
+                              Test #{idx + 1}
+                              {item.label ? ` · ${item.label}` : ''}
+                            </span>
+                          </button>
+                          <span className="font-mono text-[11px] text-muted tabular-nums">
+                            in {describeText(item.input)} · out {describeText(item.expectedOutput)}
                           </span>
-                          <span className="font-mono text-[11px] font-normal text-muted">
-                            (in: {lineSummary(item.input)}, out: {lineSummary(item.expectedOutput)})
-                          </span>
-                        </button>
-                        <Button
-                          type="button"
-                          variant="ghost"
-                          size="icon"
-                          aria-label={`Remove test case ${idx + 1}`}
-                          disabled={tests.length <= 1}
-                          onClick={() => removeTest(item.id)}
-                        >
-                          <Trash2 className="size-3.5" aria-hidden="true" />
-                        </Button>
+                          {warnings.length > 0 ? (
+                            <span className="text-[11px] text-warning">
+                              Output: {warnings.join(', ')}
+                            </span>
+                          ) : null}
+                        </div>
+                        <div className="flex items-center gap-1">
+                          <Button
+                            type="button"
+                            variant="ghost"
+                            size="sm"
+                            aria-label={`Copy as example (test ${idx + 1})`}
+                            onClick={() => copyTestAsExample(idx)}
+                          >
+                            Copy as example
+                          </Button>
+                          <Button
+                            type="button"
+                            variant="ghost"
+                            size="icon"
+                            aria-label={`Remove test case ${idx + 1}`}
+                            disabled={tests.length <= 1}
+                            onClick={() => removeTest(item.id)}
+                          >
+                            <Trash2 className="size-3.5" aria-hidden="true" />
+                          </Button>
+                        </div>
                       </div>
 
                       {!isCollapsed ? (
@@ -474,7 +1018,7 @@ export default function TaLabNewPage() {
         </div>
 
         <aside className="space-y-4 lg:sticky lg:top-20 lg:self-start">
-          <Card>
+          <Card id="section-deadline" className="scroll-mt-20">
             <CardHeader>
               <CardTitle>Deadline</CardTitle>
             </CardHeader>
@@ -489,7 +1033,8 @@ export default function TaLabNewPage() {
 
           <Card>
             <Collapsible
-              defaultOpen={Boolean(fieldErrors.timeLimitMs || fieldErrors.memoryLimitMb)}
+              open={limitsOpen || limitsHaveErrors}
+              onOpenChange={(next) => setLimitsOpen(next)}
             >
               <CollapsibleTrigger className="group flex w-full cursor-pointer items-center justify-between gap-2 px-5 py-3.5 text-left transition hover:bg-surface-muted/40 focus-visible:outline-2 focus-visible:outline-warning">
                 <div className="space-y-0.5">
@@ -497,7 +1042,8 @@ export default function TaLabNewPage() {
                     Runtime limits
                   </p>
                   <p className="font-mono text-xs text-muted tabular-nums">
-                    {timeLimitMs ?? 1000} ms · {memoryLimitMb ?? 256} MB
+                    {timeLimitMs ?? DEFAULT_TIME_LIMIT_MS} ms ·{' '}
+                    {memoryLimitMb ?? DEFAULT_MEMORY_LIMIT_MB} MB
                   </p>
                 </div>
                 <ChevronDown
@@ -510,8 +1056,8 @@ export default function TaLabNewPage() {
                   <Field name="timeLimitMs" invalid={Boolean(fieldErrors.timeLimitMs)}>
                     <FieldLabel>Time (ms)</FieldLabel>
                     <NumberInput
-                      min={1000}
-                      max={5000}
+                      min={LAB_LIMITS.timeLimitMs.min}
+                      max={LAB_LIMITS.timeLimitMs.max}
                       step={500}
                       value={timeLimitMs}
                       onValueChange={setTimeLimitMs}
@@ -524,8 +1070,8 @@ export default function TaLabNewPage() {
                   <Field name="memoryLimitMb" invalid={Boolean(fieldErrors.memoryLimitMb)}>
                     <FieldLabel>Memory (MB)</FieldLabel>
                     <NumberInput
-                      min={64}
-                      max={512}
+                      min={LAB_LIMITS.memoryLimitMb.min}
+                      max={LAB_LIMITS.memoryLimitMb.max}
                       step={64}
                       value={memoryLimitMb}
                       onValueChange={setMemoryLimitMb}
@@ -544,31 +1090,50 @@ export default function TaLabNewPage() {
               <CardTitle>Summary</CardTitle>
             </CardHeader>
             <CardContent className="space-y-4">
-              <dl className="space-y-2 text-xs">
-                <div className="flex items-center justify-between">
-                  <dt className="text-muted">Constraints</dt>
-                  <dd className="font-mono font-medium text-foreground tabular-nums">
-                    {constraints.length}
-                  </dd>
-                </div>
-                <div className="flex items-center justify-between">
-                  <dt className="text-muted">Max deduction</dt>
-                  <dd
-                    className={[
-                      'font-mono font-medium tabular-nums',
-                      deductionSummary.exceedsTen ? 'text-warning' : 'text-foreground',
-                    ].join(' ')}
-                  >
-                    {deductionSummary.total} / 10 pts
-                  </dd>
-                </div>
-                <div className="flex items-center justify-between">
-                  <dt className="text-muted">Test cases</dt>
-                  <dd className="font-mono font-medium text-foreground tabular-nums">
-                    {tests.length}
-                  </dd>
-                </div>
-              </dl>
+              <nav aria-label="Form sections">
+                <ul className="-mx-2 space-y-0.5 text-xs">
+                  {summaryRows.map((row) => (
+                    <li key={row.section}>
+                      <a
+                        href={`#section-${row.section}`}
+                        onClick={(event) => jumpToSection(event, row.section)}
+                        className="flex items-center justify-between gap-2 rounded-[4px] px-2 py-1 transition hover:bg-surface-muted focus-visible:outline-2 focus-visible:outline-warning"
+                      >
+                        <span className="flex items-center gap-1.5 text-muted">
+                          <SectionStatus section={row.section} />
+                          {row.label}
+                        </span>
+                        <span
+                          className={[
+                            'font-mono font-medium tabular-nums',
+                            row.section === 'constraints' && deductionSummary.exceedsTen
+                              ? 'text-warning'
+                              : 'text-foreground',
+                          ].join(' ')}
+                        >
+                          {row.value}
+                        </span>
+                      </a>
+                    </li>
+                  ))}
+                </ul>
+              </nav>
+
+              <p className="flex items-center justify-between text-xs">
+                <span className="text-muted">Payload</span>
+                <span
+                  className={[
+                    'font-mono tabular-nums',
+                    payloadOverLimit
+                      ? 'text-danger'
+                      : payloadNearLimit
+                        ? 'text-warning'
+                        : 'text-foreground',
+                  ].join(' ')}
+                >
+                  {formatBytes(payloadBytes)} / 8 MiB
+                </span>
+              </p>
 
               {deductionSummary.exceedsTen ? (
                 <p className="rounded-[4px] border border-warning/30 border-l-2 border-l-warning bg-warning-surface px-2.5 py-2 text-xs text-foreground">
@@ -576,12 +1141,33 @@ export default function TaLabNewPage() {
                 </p>
               ) : null}
 
+              {payloadOverLimit ? (
+                <p className="text-xs font-medium text-danger">
+                  The lab is over the 8 MiB request limit. Shorten or remove large test cases.
+                </p>
+              ) : null}
+
               <div className="flex flex-col gap-2 pt-1">
-                <Button type="submit" className="w-full" disabled={createLabMutation.isPending}>
+                {attentionCount > 0 ? (
+                  <p className="text-xs font-medium text-danger">
+                    {attentionCount} {attentionCount === 1 ? 'field needs' : 'fields need'}{' '}
+                    attention
+                  </p>
+                ) : null}
+                <Button
+                  type="submit"
+                  className="w-full"
+                  disabled={createLabMutation.isPending || payloadOverLimit}
+                >
                   {createLabMutation.isPending ? 'Creating lab…' : 'Create lab'}
                 </Button>
+                <p className="text-center text-[11px] text-muted">
+                  <kbd className="font-mono">Ctrl</kbd> + <kbd className="font-mono">Enter</kbd> to
+                  create
+                </p>
                 <Link
                   to={`/ta/classes/${classId}`}
+                  onClick={confirmLeave}
                   className="inline-flex h-9 items-center justify-center rounded-[5px] px-4 text-sm font-medium text-muted transition hover:bg-surface-muted hover:text-foreground"
                 >
                   Cancel
