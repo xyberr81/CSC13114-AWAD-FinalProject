@@ -207,9 +207,6 @@ export default function TaLabNewPage() {
           <Card>
             <CardHeader>
               <CardTitle>Problem statement</CardTitle>
-              <CardDescription>
-                Formats live as you type (Markdown shortcuts like ##, **bold**, `code`, and lists).
-              </CardDescription>
             </CardHeader>
             <CardContent className="space-y-4">
               <Field name="title" invalid={Boolean(fieldErrors.title)}>
