@@ -3,8 +3,7 @@ import { Link, useOutletContext } from 'react-router';
 import { $api } from '~/api/client';
 import { toApiProblemError } from '~/api/problem';
 import type { SessionUser } from '~/auth/session';
-import { Badge } from '~/components/ui/badge';
-import { Card, CardDescription, CardHeader, CardTitle } from '~/components/ui/card';
+import { Card, CardHeader, CardTitle } from '~/components/ui/card';
 import { EmptyState } from '~/components/ui/empty-state';
 import { PageHeader } from '~/components/ui/page-header';
 import { ProblemAlert } from '~/components/ui/problem-alert';
@@ -55,13 +54,12 @@ export default function DashboardPage() {
               <Card className="transition hover:-translate-y-0.5 hover:border-border-strong">
                 <CardHeader>
                   <div className="flex items-center justify-between gap-2">
-                    <Badge tone="primary" className="font-mono">
+                    <span className="font-mono text-xs font-medium text-foreground tabular-nums">
                       {cls.code}
-                    </Badge>
+                    </span>
                     <span className="font-mono text-xs text-muted tabular-nums">#{cls.id}</span>
                   </div>
                   <CardTitle className="pt-2">{cls.name}</CardTitle>
-                  <CardDescription>Labs &amp; constraint reviews</CardDescription>
                 </CardHeader>
               </Card>
             );
