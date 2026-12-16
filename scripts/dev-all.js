@@ -1,11 +1,57 @@
-// Starts @leetkob/api and @leetkob/web together and forwards Ctrl+C to both.
+// Bootstraps local Postgres (start, migrate, create-admin), then starts @leetkob/api and @leetkob/web.
 import { spawn } from 'node:child_process';
 import { createInterface } from 'node:readline';
+
+const skipBootstrap = process.argv.includes('--skip-bootstrap');
+
+const bootstrapSteps = [
+  { name: 'db', cmd: 'docker', args: ['compose', 'up', '-d', '--wait'] },
+  { name: 'migrate', cmd: 'npm', args: ['run', 'db:migrate'] },
+  { name: 'admin', cmd: 'npm', args: ['run', 'create-admin'] },
+  { name: 'seed', cmd: 'npm', args: ['run', 'seed:dev'] },
+];
 
 const services = [
   { name: 'api', args: ['run', 'dev', '-w', '@leetkob/api'] },
   { name: 'web', args: ['run', 'dev', '-w', '@leetkob/web'] },
 ];
+
+function pipePrefixed(stream, prefix, target) {
+  createInterface({ input: stream }).on('line', (line) => {
+    target.write(`${prefix}${line}\n`);
+  });
+}
+
+function runStep({ name, cmd, args }) {
+  return new Promise((resolve, reject) => {
+    const child = spawn(cmd, args, {
+      stdio: ['ignore', 'pipe', 'pipe'],
+      env: process.env,
+    });
+    const prefix = `[bootstrap:${name}] `;
+    pipePrefixed(child.stdout, prefix, process.stdout);
+    pipePrefixed(child.stderr, prefix, process.stderr);
+    child.on('error', reject);
+    child.on('exit', (code) => {
+      if (code === 0) {
+        resolve();
+      } else {
+        reject(new Error(`bootstrap step "${name}" failed with exit code ${code ?? 1}`));
+      }
+    });
+  });
+}
+
+if (!skipBootstrap) {
+  try {
+    for (const step of bootstrapSteps) {
+      await runStep(step);
+    }
+  } catch (err) {
+    process.stderr.write(`${err instanceof Error ? err.message : String(err)}\n`);
+    process.exit(1);
+  }
+}
 
 const children = [];
 let shuttingDown = false;
@@ -27,12 +73,8 @@ for (const svc of services) {
   children.push(child);
 
   const prefix = `[${svc.name}] `;
-  createInterface({ input: child.stdout }).on('line', (line) => {
-    process.stdout.write(`${prefix}${line}\n`);
-  });
-  createInterface({ input: child.stderr }).on('line', (line) => {
-    process.stderr.write(`${prefix}${line}\n`);
-  });
+  pipePrefixed(child.stdout, prefix, process.stdout);
+  pipePrefixed(child.stderr, prefix, process.stderr);
 
   child.on('exit', (code) => {
     if (!shuttingDown) shutdown(code ?? 0);

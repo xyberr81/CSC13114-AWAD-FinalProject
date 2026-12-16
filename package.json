@@ -19,6 +19,7 @@
     "build": "npm run build --workspaces --if-present",
     "start": "npm start -w @leetkob/api",
     "create-admin": "npm run create-admin -w @leetkob/api",
+    "seed:dev": "npm run seed:dev -w @leetkob/api",
     "prelint": "npm run typegen -w @leetkob/web",
     "lint": "eslint .",
     "format": "prettier --write .",
