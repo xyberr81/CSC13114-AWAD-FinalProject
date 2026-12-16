@@ -91,12 +91,13 @@ export function PublishDialog({
   return (
     <Dialog open={open} onOpenChange={handleOpenChange}>
       {reason ? (
-        <span id={reasonId} className="text-xs text-muted">
+        <span id={reasonId} className="sr-only">
           {reason}
         </span>
       ) : null}
       <DialogTrigger
         aria-describedby={reason ? reasonId : undefined}
+        title={reason ?? undefined}
         className={[
           'inline-flex h-9 cursor-pointer items-center justify-center gap-2 rounded-[5px] px-4 text-sm font-medium transition focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-warning',
           reason

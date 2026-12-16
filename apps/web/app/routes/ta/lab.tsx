@@ -16,7 +16,7 @@ import {
   ChevronRight,
   Search,
 } from 'lucide-react';
-import { useState, type FormEvent, type MouseEvent } from 'react';
+import { useEffect, useState, type FormEvent, type MouseEvent } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router';
 import { $api } from '~/api/client';
 import { toApiProblemError } from '~/api/problem';
@@ -197,6 +197,12 @@ export default function TaLabPage() {
   );
   const constraintFilter = searchParams.get('constraint') || 'all';
   const query = searchParams.get('q') ?? '';
+  const [searchInput, setSearchInput] = useState(query);
+  const [prevQuery, setPrevQuery] = useState(query);
+  if (query !== prevQuery) {
+    setPrevQuery(query);
+    setSearchInput(query);
+  }
   const page = parsePage(searchParams.get('page'));
   const isFiltered =
     status !== 'all' ||
@@ -218,6 +224,23 @@ export default function TaLabPage() {
       { replace: true },
     );
   }
+
+  useEffect(() => {
+    if (searchInput === query) return;
+    const timer = setTimeout(() => {
+      setSearchParams(
+        (prev) => {
+          const next = new URLSearchParams(prev);
+          if (searchInput === '') next.delete('q');
+          else next.set('q', searchInput);
+          next.delete('page');
+          return next;
+        },
+        { replace: true },
+      );
+    }, 200);
+    return () => clearTimeout(timer);
+  }, [searchInput, query, setSearchParams]);
 
   function setPage(nextPage: number) {
     updateParams({ page: nextPage > 1 ? String(nextPage) : null }, false);
@@ -282,7 +305,7 @@ export default function TaLabPage() {
 
   async function handleSearchSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    const trimmed = query.trim();
+    const trimmed = searchInput.trim();
     const idMatch = /^#?(\d+)$/.exec(trimmed);
     if (idMatch && Number(idMatch[1]) >= 1) {
       setLookupError(null);
@@ -291,6 +314,10 @@ export default function TaLabPage() {
     }
     if (trimmed.startsWith('#') || !trimmed) {
       setLookupError('Enter a numeric submission ID to open it.');
+      return;
+    }
+    if (searchInput !== query) {
+      updateParams({ q: searchInput });
     }
   }
 
@@ -334,7 +361,6 @@ export default function TaLabPage() {
           <div
             className={[
               'flex w-full flex-wrap items-center gap-2 sm:w-auto',
-              '[&>span]:basis-full sm:[&>span]:basis-auto',
               '[&>a]:min-h-10 [&>a]:flex-1 [&>a]:whitespace-nowrap sm:[&>a]:min-h-9 sm:[&>a]:flex-none',
               '[&>button]:min-h-10 [&>button]:flex-1 [&>button]:whitespace-nowrap sm:[&>button]:min-h-9 sm:[&>button]:flex-none',
               publishGate.status === 'open' || publishGate.status === 'pending'
@@ -473,9 +499,9 @@ export default function TaLabPage() {
                 aria-label="Open submission by ID"
                 aria-describedby="queue-search-hint"
                 placeholder="Email, or #ID + Enter"
-                value={query}
+                value={searchInput}
                 onValueChange={(value) => {
-                  updateParams({ q: value });
+                  setSearchInput(value);
                   setLookupError(null);
                 }}
                 className="h-8 min-w-0 flex-1 font-mono text-xs sm:w-56 sm:flex-none"
