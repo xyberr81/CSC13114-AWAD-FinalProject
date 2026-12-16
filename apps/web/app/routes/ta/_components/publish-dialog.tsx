@@ -15,15 +15,35 @@ import {
 } from '~/components/ui/dialog';
 import { ProblemAlert } from '~/components/ui/problem-alert';
 import { formatDateTime, type PublishGateState } from './domain';
+import { reviewQueueAllQueryKey } from './queue-loader';
 
 export interface PublishDialogProps {
   labId: string;
   labTitle: string;
   gate: PublishGateState;
+  /** Distinct submissions in the review queue, shown as an affected count. */
+  reviewedSubmissions?: number;
+  /** Queue verdicts that end as violations, i.e. deductions students will see. */
+  deductionsApplied?: number;
   onPublished?: () => void;
 }
 
-export function PublishDialog({ labId, labTitle, gate, onPublished }: PublishDialogProps) {
+function blockedReason(gate: PublishGateState): string | null {
+  if (gate.status === 'open') return 'Opens after deadline';
+  if (gate.status === 'pending') {
+    return `${gate.count} ${gate.count === 1 ? 'decision' : 'decisions'} pending`;
+  }
+  return null;
+}
+
+export function PublishDialog({
+  labId,
+  labTitle,
+  gate,
+  reviewedSubmissions,
+  deductionsApplied,
+  onPublished,
+}: PublishDialogProps) {
   const queryClient = useQueryClient();
   const [open, setOpen] = useState(false);
   const [problemError, setProblemError] = useState<ApiProblemError | null>(null);
@@ -46,6 +66,7 @@ export function PublishDialog({ labId, labTitle, gate, onPublished }: PublishDia
       await Promise.all([
         queryClient.invalidateQueries({ queryKey: ['get', '/v1/labs/{labId}'] }),
         queryClient.invalidateQueries({ queryKey: ['get', '/v1/labs/{labId}/review-queue'] }),
+        queryClient.invalidateQueries({ queryKey: reviewQueueAllQueryKey(labId) }),
       ]);
       onPublished?.();
       setOpen(false);
@@ -63,10 +84,27 @@ export function PublishDialog({ labId, labTitle, gate, onPublished }: PublishDia
     );
   }
 
+  const reason = blockedReason(gate);
+  const reasonId = `publish-blocked-reason-${labId}`;
+  const showCounts = reviewedSubmissions !== undefined && deductionsApplied !== undefined;
+
   return (
     <Dialog open={open} onOpenChange={handleOpenChange}>
-      <DialogTrigger className="inline-flex h-9 cursor-pointer items-center justify-center gap-2 rounded-[5px] bg-primary px-4 text-sm font-medium text-primary-foreground transition hover:opacity-90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-warning">
-        <Lock className="size-3.5" aria-hidden="true" />
+      {reason ? (
+        <span id={reasonId} className="text-xs text-muted">
+          {reason}
+        </span>
+      ) : null}
+      <DialogTrigger
+        aria-describedby={reason ? reasonId : undefined}
+        className={[
+          'inline-flex h-9 cursor-pointer items-center justify-center gap-2 rounded-[5px] px-4 text-sm font-medium transition focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-warning',
+          reason
+            ? 'border border-border-strong text-muted hover:bg-surface-muted hover:text-foreground'
+            : 'bg-primary text-primary-foreground hover:opacity-90',
+        ].join(' ')}
+      >
+        {reason ? <Lock className="size-3.5" aria-hidden="true" /> : null}
         Publish marks
       </DialogTrigger>
       <DialogBackdrop />
@@ -108,9 +146,23 @@ export function PublishDialog({ labId, labTitle, gate, onPublished }: PublishDia
             <DialogTitle>Publish marks</DialogTitle>
             <DialogDescription>
               Publish final marks for{' '}
-              <span className="font-medium text-foreground">{labTitle}</span>. Once published,
-              students can view their scores and deductions, and TA decisions are locked.
+              <span className="font-medium text-foreground">{labTitle}</span>.
             </DialogDescription>
+
+            {showCounts ? (
+              <p className="mt-4 font-mono text-xs text-foreground tabular-nums">
+                {reviewedSubmissions} {reviewedSubmissions === 1 ? 'submission' : 'submissions'} ·{' '}
+                {deductionsApplied} {deductionsApplied === 1 ? 'deduction' : 'deductions'} applied
+              </p>
+            ) : null}
+
+            <ul className="mt-3 list-disc space-y-1 pl-5 text-sm text-muted">
+              <li>Students will see their final score and applied deductions.</li>
+              <li>All TA decisions will be locked.</li>
+              <li className="font-medium text-foreground">
+                Publishing cannot be undone (there is no unpublish).
+              </li>
+            </ul>
 
             {problemError ? (
               <div className="mt-4">

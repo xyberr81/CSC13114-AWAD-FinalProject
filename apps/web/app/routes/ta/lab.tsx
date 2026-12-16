@@ -1,6 +1,24 @@
-import { ArrowLeft, CheckCircle2, ChevronLeft, ChevronRight, Search } from 'lucide-react';
-import { useState, type FormEvent } from 'react';
-import { Link, useNavigate, useParams } from 'react-router';
+import { Collapsible, CollapsiblePanel, CollapsibleTrigger } from '@ui-sdk/react/collapsible';
+import { Progress, ProgressIndicator, ProgressTrack } from '@ui-sdk/react/progress';
+import { SegmentedControl, SegmentedControlItem } from '@ui-sdk/react/segmented-control';
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@ui-sdk/react/select';
+import {
+  ArrowLeft,
+  ArrowRight,
+  CheckCircle2,
+  ChevronDown,
+  ChevronLeft,
+  ChevronRight,
+  Search,
+} from 'lucide-react';
+import { useState, type FormEvent, type MouseEvent } from 'react';
+import { Link, useNavigate, useParams, useSearchParams } from 'react-router';
 import { $api } from '~/api/client';
 import { toApiProblemError } from '~/api/problem';
 import { Badge } from '~/components/ui/badge';
@@ -20,48 +38,193 @@ import {
 } from '~/components/ui/table';
 import { Tabs, TabsList, TabsPanel, TabsTab } from '~/components/ui/tabs';
 import {
-  LAB_PHASE_META,
   UNSURE_REASON_LABEL,
-  deriveLabPhase,
   derivePublishGate,
+  effectiveVerdict,
   formatDateTime,
+  formatDeadlineRelative,
+  formatLineRanges,
+  formatRelativeTime,
+  normalizeVerdict,
 } from './_components/domain';
 import { MarkdownPreview } from './_components/markdown-preview';
 import { PublishDialog } from './_components/publish-dialog';
+import { useAllReviewQueue, type ReviewQueueItem } from './_components/queue-loader';
 import { VerdictBadge } from './_components/verdict-badge';
 
 const PAGE_SIZE = 20;
 
-function StatCard({
+type TabKey = 'queue' | 'details';
+type StatusFilter = 'all' | 'pending' | 'decided';
+type VerdictFilter = 'all' | 'violation' | 'unsure' | 'pass';
+
+const STATUS_OPTIONS: { value: StatusFilter; label: string }[] = [
+  { value: 'all', label: 'All' },
+  { value: 'pending', label: 'Pending' },
+  { value: 'decided', label: 'Decided' },
+];
+
+const VERDICT_OPTIONS: { value: VerdictFilter; label: string }[] = [
+  { value: 'all', label: 'All verdicts' },
+  { value: 'violation', label: 'Violation' },
+  { value: 'unsure', label: 'Unsure' },
+  { value: 'pass', label: 'Sampled pass' },
+];
+
+function pickEnum<T extends string>(raw: string | null, allowed: readonly T[], fallback: T): T {
+  return allowed.find((value) => value === raw) ?? fallback;
+}
+
+function parsePage(raw: string | null): number {
+  const n = raw && /^\d+$/.test(raw) ? Number(raw) : 1;
+  return n >= 1 ? n : 1;
+}
+
+function itemKey(item: ReviewQueueItem): string {
+  return `${item.submissionId}-${item.constraint?.code}`;
+}
+
+function queueReason(item: ReviewQueueItem): string {
+  const kind = normalizeVerdict(item.verdict);
+  if (kind === 'violation') return 'Violation';
+  if (kind === 'pass') return 'Sampled pass';
+  const reason = item.unsureReason
+    ? (UNSURE_REASON_LABEL[item.unsureReason] ?? item.unsureReason)
+    : null;
+  return reason ? `Unsure · ${reason}` : 'Unsure';
+}
+
+function evidencePreview(item: ReviewQueueItem): string {
+  // A decision with no lines (e.g. overruled to pass) still points at what the checker flagged.
+  const decided = effectiveVerdict(item).lines;
+  const lines = decided.length > 0 ? decided : effectiveVerdict({ ...item, decision: null }).lines;
+  const ranges = formatLineRanges(lines);
+  if (!ranges) return '';
+  return ranges
+    .split(', ')
+    .map((part) => `L${part}`)
+    .join(', ');
+}
+
+function matchesQuery(item: ReviewQueueItem, query: string): boolean {
+  const q = query.trim().toLowerCase();
+  if (!q) return true;
+  const idQuery = /^#?(\d+)$/.exec(q);
+  if (idQuery) return String(item.submissionId ?? '').includes(idQuery[1]!);
+  return (item.student?.email ?? '').toLowerCase().includes(q);
+}
+
+function FilterSelect({
   label,
   value,
-  note,
-  valueClassName = '',
+  options,
+  onChange,
 }: {
   label: string;
   value: string;
-  note?: string;
-  valueClassName?: string;
+  options: { value: string; label: string }[];
+  onChange: (value: string) => void;
 }) {
   return (
-    <div className="rounded-[6px] border border-border bg-surface px-4 py-3">
-      <p className="text-xs text-muted">{label}</p>
-      <p
-        className={['mt-1 font-mono text-lg font-semibold tabular-nums', valueClassName].join(' ')}
+    <Select<string> value={value} items={options} onValueChange={(next) => onChange(next ?? 'all')}>
+      <SelectTrigger
+        aria-label={label}
+        className="inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-[5px] border border-border-strong bg-background px-2.5 text-xs font-medium text-foreground transition hover:bg-surface-muted focus-visible:outline-2 focus-visible:outline-warning"
       >
-        {value}
-      </p>
-      {note ? <p className="mt-0.5 text-xs text-muted">{note}</p> : null}
-    </div>
+        <SelectValue />
+        <ChevronDown className="size-3.5 text-muted" aria-hidden="true" />
+      </SelectTrigger>
+      <SelectContent className="z-50 min-w-(--anchor-width) rounded-[6px] border border-border bg-surface p-1 text-xs shadow-lg">
+        {options.map((option) => (
+          <SelectItem
+            key={option.value}
+            value={option.value}
+            className="cursor-pointer rounded-[4px] px-2 py-1.5 text-foreground data-highlighted:bg-surface-muted data-selected:font-semibold"
+          >
+            {option.label}
+          </SelectItem>
+        ))}
+      </SelectContent>
+    </Select>
   );
+}
+
+interface ConstraintSummary {
+  code: string;
+  deduction?: number;
+  violations: number;
+  pending: number;
+}
+
+function summarizeConstraints(
+  constraints: { code?: string; deduction?: number }[],
+  items: ReviewQueueItem[],
+): ConstraintSummary[] {
+  const byCode = new Map<string, ConstraintSummary>();
+  for (const c of constraints) {
+    if (c.code)
+      byCode.set(c.code, { code: c.code, deduction: c.deduction, violations: 0, pending: 0 });
+  }
+  for (const item of items) {
+    const code = item.constraint?.code;
+    if (!code) continue;
+    const entry = byCode.get(code) ?? {
+      code,
+      deduction: item.constraint?.deduction,
+      violations: 0,
+      pending: 0,
+    };
+    if (effectiveVerdict(item).kind === 'violation') entry.violations += 1;
+    if (!item.decision) entry.pending += 1;
+    byCode.set(code, entry);
+  }
+  return [...byCode.values()];
 }
 
 export default function TaLabPage() {
   const { labId = '' } = useParams();
   const navigate = useNavigate();
-  const [page, setPage] = useState(1);
-  const [lookupId, setLookupId] = useState('');
+  const [searchParams, setSearchParams] = useSearchParams();
   const [lookupError, setLookupError] = useState<string | null>(null);
+
+  const tab = pickEnum<TabKey>(searchParams.get('tab'), ['queue', 'details'], 'queue');
+  const status = pickEnum<StatusFilter>(
+    searchParams.get('status'),
+    ['all', 'pending', 'decided'],
+    'all',
+  );
+  const verdictFilter = pickEnum<VerdictFilter>(
+    searchParams.get('verdict'),
+    ['all', 'violation', 'unsure', 'pass'],
+    'all',
+  );
+  const constraintFilter = searchParams.get('constraint') || 'all';
+  const query = searchParams.get('q') ?? '';
+  const page = parsePage(searchParams.get('page'));
+  const isFiltered =
+    status !== 'all' ||
+    verdictFilter !== 'all' ||
+    constraintFilter !== 'all' ||
+    query.trim() !== '';
+
+  function updateParams(updates: Record<string, string | null>, resetPage = true) {
+    setSearchParams(
+      (prev) => {
+        const next = new URLSearchParams(prev);
+        for (const [key, value] of Object.entries(updates)) {
+          if (value === null || value === '' || value === 'all') next.delete(key);
+          else next.set(key, value);
+        }
+        if (resetPage) next.delete('page');
+        return next;
+      },
+      { replace: true },
+    );
+  }
+
+  function setPage(nextPage: number) {
+    updateParams({ page: nextPage > 1 ? String(nextPage) : null }, false);
+  }
 
   const labQuery = $api.useQuery(
     'get',
@@ -70,7 +233,10 @@ export default function TaLabPage() {
     { enabled: Boolean(labId) },
   );
 
-  const queueQuery = $api.useQuery(
+  const allQueueQuery = useAllReviewQueue(labId);
+
+  // Unfiltered: page through the server so `total` and page counts stay authoritative.
+  const pageQuery = $api.useQuery(
     'get',
     '/v1/labs/{labId}/review-queue',
     {
@@ -79,32 +245,68 @@ export default function TaLabPage() {
         query: { page: String(page), pageSize: String(PAGE_SIZE) },
       },
     },
-    { enabled: Boolean(labId) },
+    { enabled: Boolean(labId) && !isFiltered },
   );
 
   const lab = labQuery.data;
-  const queue = queueQuery.data;
-  const phase = deriveLabPhase(lab?.deadline, lab?.publishedAt);
-  const phaseMeta = LAB_PHASE_META[phase];
-  const publishGate = derivePublishGate(lab, queue);
+  const allQueue = allQueueQuery.data;
+  const queueSummary = allQueue ?? pageQuery.data;
+  const publishGate = derivePublishGate(lab, queueSummary);
 
-  const total = queue?.total ?? 0;
-  const pending = queue?.pending ?? 0;
+  const total = queueSummary?.total ?? 0;
+  const pending = queueSummary?.pending ?? 0;
   const decided = Math.max(0, total - pending);
-  const pageSize = queue?.pageSize ?? PAGE_SIZE;
-  const totalPages = Math.max(1, Math.ceil(total / pageSize));
-  const items = queue?.items ?? [];
+  const progressPct = total > 0 ? Math.round((decided / total) * 100) : 0;
 
-  async function handleOpenSubmission(event: FormEvent<HTMLFormElement>) {
+  const allItems = allQueue?.items ?? [];
+  const firstPending = allItems.find((item) => !item.decision);
+  const constraintSummaries = summarizeConstraints(lab?.constraints ?? [], allItems);
+  const deductionsApplied = allItems.filter(
+    (item) => effectiveVerdict(item).kind === 'violation',
+  ).length;
+  const reviewedSubmissions = new Set(allItems.map((item) => item.submissionId)).size;
+
+  const filteredItems = allItems.filter(
+    (item) =>
+      (status === 'all' || (status === 'pending' ? !item.decision : Boolean(item.decision))) &&
+      (verdictFilter === 'all' || normalizeVerdict(item.verdict) === verdictFilter) &&
+      (constraintFilter === 'all' || item.constraint?.code === constraintFilter) &&
+      matchesQuery(item, query),
+  );
+
+  const listTotal = isFiltered ? filteredItems.length : (pageQuery.data?.total ?? total);
+  const pageSize = isFiltered ? PAGE_SIZE : (pageQuery.data?.pageSize ?? PAGE_SIZE);
+  const totalPages = Math.max(1, Math.ceil(listTotal / pageSize));
+  const items = isFiltered
+    ? filteredItems.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE)
+    : (pageQuery.data?.items ?? []);
+  const listQuery = isFiltered ? allQueueQuery : pageQuery;
+  const listError = isFiltered ? allQueueQuery.error : pageQuery.error;
+
+  async function handleSearchSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    const trimmed = lookupId.trim().replace(/^#/, '');
-    if (!/^\d+$/.test(trimmed) || Number(trimmed) < 1) {
-      setLookupError('Enter a numeric submission ID.');
+    const trimmed = query.trim();
+    const idMatch = /^#?(\d+)$/.exec(trimmed);
+    if (idMatch && Number(idMatch[1]) >= 1) {
+      setLookupError(null);
+      await navigate(`/ta/submissions/${idMatch[1]}`);
       return;
     }
-    setLookupError(null);
-    await navigate(`/ta/submissions/${trimmed}`);
+    if (trimmed.startsWith('#') || !trimmed) {
+      setLookupError('Enter a numeric submission ID to open it.');
+    }
   }
+
+  function handleRowClick(event: MouseEvent<HTMLTableRowElement>, submissionId?: number) {
+    if (submissionId === undefined) return;
+    if ((event.target as HTMLElement).closest('a, button')) return;
+    void navigate(`/ta/submissions/${submissionId}`);
+  }
+
+  const constraintOptions = [
+    { value: 'all', label: 'All constraints' },
+    ...constraintSummaries.map((c) => ({ value: c.code, label: c.code })),
+  ];
 
   return (
     <div className="space-y-6">
@@ -122,38 +324,94 @@ export default function TaLabPage() {
         title={lab?.title ?? `Lab #${labId}`}
         description={
           lab
-            ? `Due ${formatDateTime(lab.deadline)} · ${lab.constraints?.length ?? 0} ${
+            ? `${lab.constraints?.length ?? 0} ${
                 (lab.constraints?.length ?? 0) === 1 ? 'constraint' : 'constraints'
               }`
             : 'Loading lab details…'
         }
         actions={
           lab ? (
-            <PublishDialog
-              labId={labId}
-              labTitle={lab.title ?? `Lab #${labId}`}
-              gate={publishGate}
-            />
+            <>
+              <PublishDialog
+                labId={labId}
+                labTitle={lab.title ?? `Lab #${labId}`}
+                gate={publishGate}
+                reviewedSubmissions={allQueue ? reviewedSubmissions : undefined}
+                deductionsApplied={allQueue ? deductionsApplied : undefined}
+              />
+              {publishGate.status === 'pending' && firstPending?.submissionId !== undefined ? (
+                <Link
+                  to={`/ta/submissions/${firstPending.submissionId}`}
+                  className="inline-flex h-9 items-center justify-center gap-2 rounded-[5px] bg-primary px-4 text-sm font-medium text-primary-foreground transition hover:opacity-90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-warning"
+                >
+                  Review next pending
+                  <ArrowRight className="size-3.5" aria-hidden="true" />
+                </Link>
+              ) : null}
+            </>
           ) : null
         }
       />
 
-      <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-        <StatCard label="Queued verdicts" value={String(total)} />
-        <StatCard
-          label="Pending decisions"
-          value={String(pending)}
-          valueClassName={pending > 0 ? 'text-warning' : 'text-success'}
-        />
-        <StatCard label="Decided" value={String(decided)} />
-        <StatCard
-          label="Status"
-          value={phaseMeta.label}
-          note={queue?.provisional ? 'Provisional (before deadline)' : undefined}
-        />
-      </div>
+      {lab && queueSummary ? (
+        <div className="space-y-3">
+          <div className="flex flex-wrap items-center gap-x-6 gap-y-2 rounded-[6px] border border-border bg-surface px-4 py-3">
+            <Progress value={progressPct} aria-label="Decisions made" className="min-w-32 flex-1">
+              <ProgressTrack className="h-1.5 w-full overflow-hidden rounded-full bg-surface-muted">
+                <ProgressIndicator className="h-full bg-success transition-[width]" />
+              </ProgressTrack>
+            </Progress>
+            <p className="font-mono text-xs text-foreground tabular-nums">
+              {decided} of {total} decided · {pending} pending
+              {queueSummary.provisional ? <span className="text-muted"> · provisional</span> : null}
+            </p>
+            <p className="font-mono text-xs text-muted tabular-nums">
+              {formatDeadlineRelative(lab.deadline)} · {formatDateTime(lab.deadline)}
+            </p>
+          </div>
 
-      <Tabs defaultValue="queue">
+          {constraintSummaries.length > 0 ? (
+            <ul aria-label="Per-constraint summary" className="flex flex-wrap gap-x-5 gap-y-1.5">
+              {constraintSummaries.map((c) => {
+                const active = constraintFilter === c.code;
+                return (
+                  <li key={c.code}>
+                    <button
+                      type="button"
+                      aria-pressed={active}
+                      onClick={() =>
+                        updateParams({ tab: null, constraint: active ? null : c.code })
+                      }
+                      className={[
+                        'inline-flex cursor-pointer items-baseline gap-2 border-b py-0.5 font-mono text-xs tabular-nums transition focus-visible:outline-2 focus-visible:outline-warning',
+                        active
+                          ? 'border-foreground text-foreground'
+                          : 'border-transparent text-muted hover:text-foreground',
+                      ].join(' ')}
+                    >
+                      <span className="font-semibold text-foreground">{c.code}</span>
+                      {typeof c.deduction === 'number' ? (
+                        <span className="text-danger">-{c.deduction}</span>
+                      ) : null}
+                      <span>
+                        {c.violations} {c.violations === 1 ? 'violation' : 'violations'} ·{' '}
+                        {c.pending} pending
+                      </span>
+                    </button>
+                  </li>
+                );
+              })}
+            </ul>
+          ) : null}
+        </div>
+      ) : null}
+
+      <Tabs
+        value={tab}
+        onValueChange={(value: unknown) =>
+          updateParams({ tab: value === 'details' ? 'details' : null }, false)
+        }
+      >
         <TabsList aria-label="Lab sections">
           <TabsTab value="queue">
             Review queue{' '}
@@ -163,30 +421,97 @@ export default function TaLabPage() {
         </TabsList>
 
         <TabsPanel value="queue" className="space-y-4">
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <p className="text-xs text-muted">
-              Violations, unsure verdicts, and 10% sampled passes require a TA decision before
-              publish.
-            </p>
+          {lab?.constraints && lab.constraints.length > 0 ? (
+            <Collapsible className="rounded-[6px] border border-border bg-surface">
+              <CollapsibleTrigger className="group flex w-full cursor-pointer items-center justify-between gap-2 px-4 py-2.5 text-left text-sm font-medium text-foreground transition hover:bg-surface-muted/40 focus-visible:outline-2 focus-visible:outline-warning">
+                <span>
+                  Constraints{' '}
+                  <span className="ml-1 font-mono text-xs text-muted tabular-nums">
+                    {lab.constraints.length}
+                  </span>
+                </span>
+                <ChevronDown
+                  className="size-4 shrink-0 text-muted transition-transform group-data-open:rotate-180"
+                  aria-hidden="true"
+                />
+              </CollapsibleTrigger>
+              <CollapsiblePanel className="border-t border-border px-4 py-1">
+                <ul className="divide-y divide-border">
+                  {lab.constraints.map((c) => (
+                    <li
+                      key={c.code}
+                      className="flex flex-wrap items-baseline justify-between gap-3 py-2.5"
+                    >
+                      <div className="space-y-0.5">
+                        <code className="font-mono text-xs font-semibold text-foreground">
+                          {c.code}
+                        </code>
+                        <p className="text-xs text-muted">{c.text}</p>
+                      </div>
+                      <span className="font-mono text-xs font-medium text-danger tabular-nums">
+                        -{c.deduction} pts
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+              </CollapsiblePanel>
+            </Collapsible>
+          ) : null}
+
+          <div className="flex flex-wrap items-center gap-2">
+            <SegmentedControl<StatusFilter>
+              aria-label="Decision status"
+              value={status}
+              onValueChange={(value) => updateParams({ status: value ?? null })}
+              className="inline-flex rounded-[5px] border border-border-strong p-0.5"
+            >
+              {STATUS_OPTIONS.map((option) => (
+                <SegmentedControlItem
+                  key={option.value}
+                  value={option.value}
+                  className="h-7 cursor-pointer rounded-[4px] px-2.5 text-xs font-medium text-muted transition hover:text-foreground focus-visible:outline-2 focus-visible:outline-warning data-checked:bg-surface-muted data-checked:text-foreground"
+                >
+                  {option.label}
+                </SegmentedControlItem>
+              ))}
+            </SegmentedControl>
+            <FilterSelect
+              label="Checker verdict"
+              value={verdictFilter}
+              options={VERDICT_OPTIONS}
+              onChange={(value) => updateParams({ verdict: value })}
+            />
+            <FilterSelect
+              label="Constraint"
+              value={constraintFilter}
+              options={constraintOptions}
+              onChange={(value) => updateParams({ constraint: value })}
+            />
+            <span className="font-mono text-xs text-muted tabular-nums">
+              Showing {isFiltered ? filteredItems.length : total} of {total}
+            </span>
+
             <form
-              onSubmit={(e) => void handleOpenSubmission(e)}
-              className="flex items-center gap-2"
+              onSubmit={(e) => void handleSearchSubmit(e)}
+              className="ml-auto flex items-center gap-2"
               noValidate
             >
-              <label htmlFor="open-submission-id" className="sr-only">
-                Open submission by ID
-              </label>
               <Input
-                id="open-submission-id"
+                id="queue-search"
                 aria-label="Open submission by ID"
-                placeholder="Submission ID (e.g. 42)"
-                value={lookupId}
+                aria-describedby="queue-search-hint"
+                placeholder="Email, or #ID + Enter"
+                value={query}
                 onValueChange={(value) => {
-                  setLookupId(value);
+                  updateParams({ q: value });
                   setLookupError(null);
                 }}
-                className="h-8 w-44 font-mono text-xs"
+                className="h-8 w-56 font-mono text-xs"
               />
+              <span id="queue-search-hint" className="sr-only">
+                Filters the queue by student email or submission ID. Press Enter on an ID to open
+                that submission.
+              </span>
               <Button type="submit" variant="secondary" size="sm">
                 <Search className="size-3.5" aria-hidden="true" />
                 Open
@@ -198,9 +523,9 @@ export default function TaLabPage() {
             <p className="text-right text-xs font-medium text-danger">{lookupError}</p>
           ) : null}
 
-          {queueQuery.isError ? <ProblemAlert error={toApiProblemError(queueQuery.error)} /> : null}
+          {listError ? <ProblemAlert error={toApiProblemError(listError)} /> : null}
 
-          {queueQuery.isPending ? (
+          {listQuery.isPending ? (
             <div className="space-y-2">
               {[0, 1, 2].map((key) => (
                 <div
@@ -210,11 +535,19 @@ export default function TaLabPage() {
               ))}
             </div>
           ) : items.length === 0 ? (
-            <EmptyState
-              icon={<CheckCircle2 className="size-7" aria-hidden="true" />}
-              title="Review queue is empty"
-              description="No verdicts are waiting in the review queue for this lab."
-            />
+            isFiltered ? (
+              <EmptyState
+                icon={<Search className="size-7" aria-hidden="true" />}
+                title="No matching verdicts"
+                description="Change the filters or search to see more of the queue."
+              />
+            ) : (
+              <EmptyState
+                icon={<CheckCircle2 className="size-7" aria-hidden="true" />}
+                title="Review queue is empty"
+                description="No verdicts are waiting in the review queue for this lab."
+              />
+            )
           ) : (
             <>
               <Table>
@@ -223,25 +556,37 @@ export default function TaLabPage() {
                     <TableHeaderCell>Submission</TableHeaderCell>
                     <TableHeaderCell>Student</TableHeaderCell>
                     <TableHeaderCell>Constraint</TableHeaderCell>
-                    <TableHeaderCell>Checker</TableHeaderCell>
-                    <TableHeaderCell>TA decision</TableHeaderCell>
-                    <TableHeaderCell className="text-right">Submitted</TableHeaderCell>
+                    <TableHeaderCell>Verdict</TableHeaderCell>
+                    <TableHeaderCell>Reason</TableHeaderCell>
+                    <TableHeaderCell>Evidence</TableHeaderCell>
+                    <TableHeaderCell>Decided by</TableHeaderCell>
                   </TableRow>
                 </TableHead>
                 <TableBody>
                   {items.map((item) => {
-                    const unsureLabel = item.unsureReason
-                      ? (UNSURE_REASON_LABEL[item.unsureReason] ?? item.unsureReason)
-                      : null;
+                    const overridden =
+                      item.decision &&
+                      normalizeVerdict(item.decision.verdict) !== normalizeVerdict(item.verdict);
+                    const evidence = evidencePreview(item);
                     return (
-                      <TableRow key={`${item.submissionId}-${item.constraint?.code}`}>
-                        <TableCell>
+                      <TableRow
+                        key={itemKey(item)}
+                        data-overridden={overridden ? '' : undefined}
+                        onClick={(e) => handleRowClick(e, item.submissionId)}
+                        className="cursor-pointer"
+                      >
+                        <TableCell
+                          className={overridden ? 'border-l-2 border-l-warning' : undefined}
+                        >
                           <Link
                             to={`/ta/submissions/${item.submissionId}`}
                             className="font-mono font-medium text-foreground underline-offset-4 hover:underline"
                           >
                             #{item.submissionId}
                           </Link>
+                          <p className="mt-0.5 font-mono text-[11px] text-muted">
+                            {formatDateTime(item.submittedAt)}
+                          </p>
                         </TableCell>
                         <TableCell className="font-mono text-xs text-muted">
                           {item.student?.email ?? '—'}
@@ -259,23 +604,33 @@ export default function TaLabPage() {
                           </div>
                         </TableCell>
                         <TableCell>
-                          <div className="flex flex-wrap items-center gap-2">
+                          <div className="flex items-center gap-1.5">
                             <VerdictBadge verdict={item.verdict} />
-                            <span className="font-mono text-[11px] text-muted">
-                              {item.source}
-                              {unsureLabel ? ` · ${unsureLabel}` : ''}
-                            </span>
+                            {item.decision ? (
+                              <>
+                                <span className="text-xs text-muted" aria-label="decided as">
+                                  →
+                                </span>
+                                <VerdictBadge verdict={item.decision.verdict} />
+                              </>
+                            ) : null}
                           </div>
+                        </TableCell>
+                        <TableCell className="text-xs text-muted">{queueReason(item)}</TableCell>
+                        <TableCell className="font-mono text-xs text-muted">
+                          {evidence || '—'}
                         </TableCell>
                         <TableCell>
                           {item.decision ? (
-                            <VerdictBadge verdict={item.decision.verdict} />
+                            <div className="font-mono text-xs">
+                              <p className="text-foreground">{item.decision.by?.email ?? '—'}</p>
+                              <p className="text-[11px] text-muted">
+                                {formatRelativeTime(item.decision.at)}
+                              </p>
+                            </div>
                           ) : (
                             <Badge tone="warning">Pending</Badge>
                           )}
-                        </TableCell>
-                        <TableCell className="text-right font-mono text-xs text-muted">
-                          {formatDateTime(item.submittedAt)}
                         </TableCell>
                       </TableRow>
                     );
@@ -283,10 +638,10 @@ export default function TaLabPage() {
                 </TableBody>
               </Table>
 
-              {total > pageSize ? (
+              {listTotal > pageSize ? (
                 <div className="flex items-center justify-between border-t border-border pt-3 text-xs text-muted">
                   <span className="font-mono tabular-nums">
-                    Page {page} of {totalPages} ({total} total)
+                    Page {page} of {totalPages} ({listTotal} total)
                   </span>
                   <div className="flex items-center gap-2">
                     <Button
@@ -294,7 +649,7 @@ export default function TaLabPage() {
                       variant="secondary"
                       size="sm"
                       disabled={page <= 1}
-                      onClick={() => setPage((p) => Math.max(1, p - 1))}
+                      onClick={() => setPage(Math.max(1, page - 1))}
                     >
                       <ChevronLeft className="size-3.5" aria-hidden="true" />
                       Previous
@@ -304,7 +659,7 @@ export default function TaLabPage() {
                       variant="secondary"
                       size="sm"
                       disabled={page >= totalPages}
-                      onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
+                      onClick={() => setPage(Math.min(totalPages, page + 1))}
                     >
                       Next
                       <ChevronRight className="size-3.5" aria-hidden="true" />
