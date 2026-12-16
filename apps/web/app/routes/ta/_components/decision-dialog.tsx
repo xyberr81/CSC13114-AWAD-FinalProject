@@ -23,6 +23,8 @@ export interface DecisionDialogProps {
   triggerLabel: string;
   /** Filled `danger` when the checker already flags a violation; outline otherwise. */
   triggerVariant?: ButtonVariant;
+  /** Extra trigger classes, e.g. a soft tint on a card that is not selected. */
+  triggerClassName?: string;
   disabled?: boolean;
   onSuccess?: () => void;
   /** Controlled open state, e.g. for a keyboard shortcut. Omit both to let the trigger own it. */
@@ -37,6 +39,7 @@ export function DecisionDialog({
   initialLines,
   triggerLabel,
   triggerVariant = 'danger',
+  triggerClassName = '',
   disabled = false,
   onSuccess,
   open: controlledOpen,
@@ -105,7 +108,7 @@ export function DecisionDialog({
             type="button"
             variant={triggerVariant}
             size="sm"
-            className="min-h-9 flex-1 font-semibold"
+            className={['min-h-9 flex-1 font-semibold', triggerClassName].join(' ')}
           />
         }
       >

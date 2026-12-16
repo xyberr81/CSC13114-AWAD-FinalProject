@@ -27,6 +27,8 @@ export interface CodeViewerProps {
   activeConstraintCode?: string;
   /** Where the active verdict's evidence came from, e.g. `hard_rule` or `TA`. */
   calloutSource?: string;
+  /** The active constraint's rule text, shown in each inline callout instead of the flagged source. */
+  calloutRule?: string;
   callouts?: EvidenceCallout[];
   marks?: VerdictMark[];
   onSelectVerdict?: (code: string) => void;
@@ -100,6 +102,7 @@ export function CodeViewer({
   highlightVerdict = 'violation',
   activeConstraintCode,
   calloutSource,
+  calloutRule,
   callouts = [],
   marks = [],
   onSelectVerdict,
@@ -209,26 +212,34 @@ export function CodeViewer({
                 : lineMarks.length > 0
                   ? 'border-l-transparent bg-surface-muted/60'
                   : 'border-l-transparent';
+            // Evidence that only repeats the flagged line adds nothing under that same line.
+            const lineSource = text.trim();
+            const calloutNotes = lineCallouts
+              .map((callout) => callout.text.trim())
+              .filter((note) => note && note !== lineSource);
 
             return (
               <Fragment key={lineNumber}>
-                <div data-line={lineNumber} className={['flex border-l-2', rowClass].join(' ')}>
+                <div data-line={lineNumber} className={['flex border-l-[3px]', rowClass].join(' ')}>
                   <span className="flex w-3 shrink-0 items-stretch gap-px py-0.5 pl-0.5">
-                    {lineMarks.map((mark) => (
-                      <button
-                        key={mark.code}
-                        type="button"
-                        tabIndex={-1}
-                        title={mark.code}
-                        aria-label={`Show ${mark.code} (line ${lineNumber})`}
-                        onClick={() => onSelectVerdict?.(mark.code)}
-                        className={[
-                          'w-[3px] cursor-pointer rounded-full transition-opacity',
-                          TICK_CLASS[mark.kind],
-                          mark.code === activeConstraintCode ? 'opacity-100' : 'opacity-50',
-                        ].join(' ')}
-                      />
-                    ))}
+                    {lineMarks
+                      // On a highlighted line the row's own bar already marks the active verdict.
+                      .filter((mark) => !(isHighlighted && mark.code === activeConstraintCode))
+                      .map((mark) => (
+                        <button
+                          key={mark.code}
+                          type="button"
+                          tabIndex={-1}
+                          title={mark.code}
+                          aria-label={`Show ${mark.code} (line ${lineNumber})`}
+                          onClick={() => onSelectVerdict?.(mark.code)}
+                          className={[
+                            'w-[3px] cursor-pointer rounded-full transition-opacity',
+                            TICK_CLASS[mark.kind],
+                            mark.code === activeConstraintCode ? 'opacity-100' : 'opacity-50',
+                          ].join(' ')}
+                        />
+                      ))}
                   </span>
                   {interactive ? (
                     <button
@@ -259,25 +270,35 @@ export function CodeViewer({
                   )}
                   <code className="pr-4 whitespace-pre">{text || ' '}</code>
                 </div>
-                {lineCallouts.map((callout, idx) => (
+                {lineCallouts.length > 0 ? (
                   <div
-                    key={`callout-${lineNumber}-${idx}`}
                     className={[
-                      'my-1 mr-4 ml-13 border-l-[3px] bg-surface-muted px-3 py-1.5 font-mono text-xs leading-5 whitespace-normal',
+                      'border-l-[3px] py-1 pr-4 pl-[52px] font-sans text-xs leading-5 whitespace-normal',
+                      highlightGutter,
                       CALLOUT_BORDER[highlightVerdict],
                     ].join(' ')}
                   >
-                    {activeConstraintCode ? (
-                      <code className="mr-2 font-mono font-semibold text-foreground">
-                        {activeConstraintCode}
-                      </code>
-                    ) : null}
-                    <span className="text-foreground">{callout.text}</span>
-                    {calloutSource ? (
-                      <span className="ml-2 font-mono text-xs text-muted">{calloutSource}</span>
-                    ) : null}
+                    <div className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5 rounded-[4px] bg-surface/70 px-2.5 py-1.5">
+                      {activeConstraintCode ? (
+                        <code className="font-mono font-semibold text-foreground">
+                          {activeConstraintCode}
+                        </code>
+                      ) : null}
+                      {calloutRule ? <span className="text-foreground">{calloutRule}</span> : null}
+                      {calloutNotes.map((note, idx) => (
+                        <span key={idx} className="font-mono text-foreground">
+                          {note}
+                        </span>
+                      ))}
+                      {!calloutRule && calloutNotes.length === 0 && lineCallouts[0]?.text ? (
+                        <span className="font-mono text-foreground">{lineCallouts[0].text}</span>
+                      ) : null}
+                      {calloutSource ? (
+                        <span className="font-mono text-muted">{calloutSource}</span>
+                      ) : null}
+                    </div>
                   </div>
-                ))}
+                ) : null}
               </Fragment>
             );
           })}
