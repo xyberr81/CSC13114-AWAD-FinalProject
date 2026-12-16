@@ -12,6 +12,7 @@
     "build": "tsc -p tsconfig.build.json",
     "start": "node --env-file-if-exists=../../.env dist/server.js",
     "create-admin": "tsx --env-file-if-exists=../../.env src/create-admin.ts",
+    "seed:dev": "tsx --env-file-if-exists=../../.env src/seed-dev.ts",
     "typecheck": "tsc --noEmit",
     "test": "vitest run --project unit",
     "test:contract": "vitest run --project contract",

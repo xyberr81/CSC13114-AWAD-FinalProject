@@ -8,11 +8,7 @@ const bootstrapSteps = [
   { name: 'db', cmd: 'docker', args: ['compose', 'up', '-d', '--wait'] },
   { name: 'migrate', cmd: 'npm', args: ['run', 'db:migrate'] },
   { name: 'admin', cmd: 'npm', args: ['run', 'create-admin'] },
-  {
-    name: 'seed',
-    cmd: 'npx',
-    args: ['tsx', '--env-file-if-exists=.env', 'apps/api/src/seed-dev.ts'],
-  },
+  { name: 'seed', cmd: 'npm', args: ['run', 'seed:dev'] },
 ];
 
 const services = [
