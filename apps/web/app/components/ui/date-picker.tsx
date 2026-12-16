@@ -37,7 +37,7 @@ export function DatePicker({
   return (
     <UiDatePicker value={value} onValueChange={handleChange} disabled={disabled}>
       <div
-        className="flex items-center gap-1.5"
+        className="flex h-9 w-full items-center overflow-hidden rounded-[5px] border border-border-strong bg-background transition focus-within:border-warning"
         onKeyDown={(event) => {
           if (event.key === 'Enter') event.preventDefault();
         }}
@@ -45,11 +45,11 @@ export function DatePicker({
         <DatePickerInput
           aria-label={ariaLabel}
           placeholder={placeholder}
-          className="h-9 w-full rounded-[5px] border border-border-strong bg-background px-3 font-mono text-sm text-foreground placeholder:text-muted/60 transition focus-visible:border-warning focus-visible:outline-none data-invalid:border-danger disabled:cursor-not-allowed disabled:opacity-45"
+          className="h-full min-w-0 flex-1 bg-transparent px-3 font-mono text-sm text-foreground placeholder:text-muted/60 focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-45"
         />
         <DatePickerTrigger
           aria-label="Open calendar"
-          className="inline-flex size-9 shrink-0 cursor-pointer items-center justify-center rounded-[5px] border border-border-strong bg-background text-muted transition hover:bg-surface-muted hover:text-foreground focus-visible:outline-2 focus-visible:outline-warning disabled:pointer-events-none disabled:opacity-45"
+          className="inline-flex size-8 shrink-0 cursor-pointer items-center justify-center rounded-[4px] mr-0.5 text-muted transition hover:bg-surface-muted hover:text-foreground focus-visible:outline-2 focus-visible:outline-warning disabled:pointer-events-none disabled:opacity-45"
         >
           <CalendarIcon className="size-4" aria-hidden="true" />
         </DatePickerTrigger>

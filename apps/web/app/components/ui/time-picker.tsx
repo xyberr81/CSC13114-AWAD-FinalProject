@@ -45,7 +45,7 @@ export function TimePicker({
   return (
     <Popover>
       <div
-        className="flex items-center gap-1.5"
+        className="flex h-9 w-full items-center overflow-hidden rounded-[5px] border border-border-strong bg-background transition focus-within:border-warning"
         onKeyDown={(event) => {
           if (event.key === 'Enter') {
             event.preventDefault();
@@ -68,12 +68,12 @@ export function TimePicker({
           onBlur={() => {
             if (draft !== null) commitDraft(draft);
           }}
-          className="font-mono tabular-nums"
+          className="h-full min-w-0 flex-1 border-0 bg-transparent px-3 font-mono tabular-nums focus-visible:border-transparent"
         />
         <PopoverTrigger
           aria-label="Open time picker"
           disabled={disabled}
-          className="inline-flex size-9 shrink-0 cursor-pointer items-center justify-center rounded-[5px] border border-border-strong bg-background text-muted transition hover:bg-surface-muted hover:text-foreground focus-visible:outline-2 focus-visible:outline-warning disabled:pointer-events-none disabled:opacity-45"
+          className="mr-0.5 inline-flex size-8 shrink-0 cursor-pointer items-center justify-center rounded-[4px] text-muted transition hover:bg-surface-muted hover:text-foreground focus-visible:outline-2 focus-visible:outline-warning disabled:pointer-events-none disabled:opacity-45"
         >
           <Clock className="size-4" aria-hidden="true" />
         </PopoverTrigger>
