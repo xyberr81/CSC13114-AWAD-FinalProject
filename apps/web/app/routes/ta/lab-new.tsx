@@ -42,7 +42,6 @@ import {
 } from '~/components/ui/field';
 import { MarkdownEditor } from '~/components/ui/markdown-editor';
 import { NumberInput } from '~/components/ui/number-input';
-import { PageHeader } from '~/components/ui/page-header';
 import { ProblemAlert } from '~/components/ui/problem-alert';
 import { Tabs, TabsList, TabsPanel, TabsTab } from '~/components/ui/tabs';
 import { DeadlinePicker } from './_components/deadline-picker';
@@ -110,6 +109,8 @@ const SEGMENT_ITEM_CLASS =
 /** Field labels read at 13px here; `!` beats the shared FieldLabel's text-xs. */
 const LABEL_CLASS = 'text-[13px]!';
 const RAIL_CARD_HEADER = 'px-4 pt-4 pb-2';
+/** Section titles read at 17px; `!` beats the shared CardTitle's text-base. */
+const SECTION_TITLE_CLASS = 'text-[17px]! font-semibold';
 const FOCUSABLE = 'input:not([type="file"]), textarea, [contenteditable="true"], [tabindex="-1"]';
 
 function hasTestContent(test: { input: string; expectedOutput: string }): boolean {
@@ -489,6 +490,8 @@ export default function TaLabNewPage() {
   const payloadNearLimit = payloadBytes > PAYLOAD_WARN_BYTES;
 
   const deductionSummary = sumDeductions(constraints);
+  const populatedConstraints = constraints.filter((c) => c.code.trim() && c.text.trim());
+  const populatedDeductions = sumDeductions(populatedConstraints);
   const nextSuggestedCode = nextConstraintCode(constraints.map((c) => c.code));
   const hasAnyTestContent = tests.some(hasTestContent);
   const allCollapsed = tests.every((item) => item.collapsed);
@@ -522,7 +525,7 @@ export default function TaLabNewPage() {
     {
       section: 'constraints',
       label: 'Constraints',
-      value: `${constraints.length} ${constraints.length === 1 ? 'rule' : 'rules'} · −${deductionSummary.total} / 10 pts`,
+      value: `${populatedConstraints.length} ${populatedConstraints.length === 1 ? 'rule' : 'rules'} · −${populatedDeductions.total} / 10 pts`,
     },
     {
       section: 'tests',
@@ -536,7 +539,7 @@ export default function TaLabNewPage() {
   ];
 
   return (
-    <div className="space-y-6 pb-24 sm:pb-0">
+    <div className="space-y-6">
       <Link
         to={`/ta/classes/${classId}`}
         onClick={confirmLeave}
@@ -546,7 +549,9 @@ export default function TaLabNewPage() {
         Back to class
       </Link>
 
-      <PageHeader title="New lab" />
+      <div className="border-b border-border pb-4">
+        <h1 className="text-2xl font-semibold tracking-tight text-foreground">New lab</h1>
+      </div>
 
       {pendingDraft ? (
         <div className="flex flex-wrap items-center justify-between gap-3 rounded-[5px] border border-border bg-surface px-3.5 py-2.5 text-sm text-foreground">
@@ -566,7 +571,7 @@ export default function TaLabNewPage() {
         ref={formRef}
         onSubmit={(e) => void handleSubmit(e)}
         onKeyDown={handleFormKeyDown}
-        className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_20rem]"
+        className="grid gap-6 **:placeholder:text-muted/80! lg:grid-cols-[minmax(0,1fr)_20rem] [&_.bg-background]:bg-surface"
         noValidate
       >
         <div className="space-y-6">
@@ -574,35 +579,35 @@ export default function TaLabNewPage() {
 
           <Card id="section-statement" className="scroll-mt-20">
             <CardHeader>
-              <CardTitle>Problem statement</CardTitle>
+              <CardTitle className={SECTION_TITLE_CLASS}>Problem statement</CardTitle>
             </CardHeader>
-            <CardContent>
+            <CardContent className="space-y-4">
+              <Field name="title" invalid={Boolean(fieldErrors.title)}>
+                <FieldLabel className={LABEL_CLASS}>Title</FieldLabel>
+                <Input
+                  placeholder="Lab 02 — Merge Sort"
+                  value={title}
+                  onValueChange={setTitle}
+                  required
+                />
+                {fieldErrors.title ? <FieldError>{fieldErrors.title}</FieldError> : null}
+              </Field>
+
               <Tabs
                 value={statementTab}
                 onValueChange={(next) => setStatementTab(next as StatementTab)}
               >
-                <TabsList aria-label="Statement view">
+                <TabsList aria-label="Statement view" className="w-full border-b border-border">
                   <TabsTab value="write">Write</TabsTab>
                   <TabsTab value="preview">Preview as student</TabsTab>
                 </TabsList>
 
-                <TabsPanel value="write" keepMounted className="space-y-4">
-                  <Field name="title" invalid={Boolean(fieldErrors.title)}>
-                    <FieldLabel className={LABEL_CLASS}>Title</FieldLabel>
-                    <Input
-                      placeholder="Lab 02 — Merge Sort"
-                      value={title}
-                      onValueChange={setTitle}
-                      required
-                    />
-                    {fieldErrors.title ? <FieldError>{fieldErrors.title}</FieldError> : null}
-                  </Field>
-
+                <TabsPanel value="write" keepMounted className="pt-3">
                   <div className="flex flex-col gap-1.5">
                     <span id="statement-label" className="sr-only">
                       Problem statement (Markdown)
                     </span>
-                    <div className="[&_.ProseMirror]:min-h-[220px]">
+                    <div className="[&_.ProseMirror]:min-h-[160px] sm:[&_.ProseMirror]:min-h-[200px]">
                       <MarkdownEditor
                         ariaLabelledBy="statement-label"
                         value={statement}
@@ -617,7 +622,7 @@ export default function TaLabNewPage() {
                   </div>
                 </TabsPanel>
 
-                <TabsPanel value="preview">
+                <TabsPanel value="preview" className="pt-3">
                   <article className="space-y-4">
                     <div className="space-y-1">
                       <p className="text-base font-semibold tracking-tight text-foreground">
@@ -656,9 +661,9 @@ export default function TaLabNewPage() {
           <Card id="section-constraints" className="scroll-mt-20">
             <CardHeader className="flex-row flex-wrap items-center justify-between gap-3">
               <div className="flex items-baseline gap-2">
-                <CardTitle>Constraints</CardTitle>
+                <CardTitle className={SECTION_TITLE_CLASS}>Constraints</CardTitle>
                 <span className="font-mono text-xs text-muted tabular-nums">
-                  {constraints.length} / {LAB_LIMITS.constraintsMax}
+                  {populatedConstraints.length} / {LAB_LIMITS.constraintsMax}
                 </span>
               </div>
               <Button
@@ -689,7 +694,7 @@ export default function TaLabNewPage() {
                       <Field
                         name={`constraints-${idx}-code`}
                         invalid={Boolean(codeErr)}
-                        className="min-w-40 flex-1"
+                        className="w-full sm:w-auto sm:min-w-40 sm:flex-1"
                       >
                         <FieldLabel className={LABEL_CLASS}>Code</FieldLabel>
                         <Input
@@ -705,7 +710,7 @@ export default function TaLabNewPage() {
                       <Field
                         name={`constraints-${idx}-deduction`}
                         invalid={Boolean(deductionErr)}
-                        className="w-32"
+                        className="w-36"
                       >
                         <FieldLabel className={LABEL_CLASS}>Deduction</FieldLabel>
                         <NumberInput
@@ -723,12 +728,12 @@ export default function TaLabNewPage() {
                         {deductionErr ? <FieldError>{deductionErr}</FieldError> : null}
                       </Field>
 
-                      <div className="flex">
+                      <div className="ml-auto flex sm:ml-0">
                         <Button
                           type="button"
                           variant="ghost"
                           size="icon"
-                          className="min-h-9 min-w-9 sm:min-h-8 sm:min-w-8"
+                          className="min-h-10 min-w-10 sm:min-h-8 sm:min-w-8"
                           aria-label={`Move constraint ${idx + 1} up`}
                           disabled={idx === 0}
                           onClick={() => moveConstraint(idx, -1)}
@@ -739,7 +744,7 @@ export default function TaLabNewPage() {
                           type="button"
                           variant="ghost"
                           size="icon"
-                          className="min-h-9 min-w-9 sm:min-h-8 sm:min-w-8"
+                          className="min-h-10 min-w-10 sm:min-h-8 sm:min-w-8"
                           aria-label={`Move constraint ${idx + 1} down`}
                           disabled={idx === constraints.length - 1}
                           onClick={() => moveConstraint(idx, 1)}
@@ -750,7 +755,7 @@ export default function TaLabNewPage() {
                           type="button"
                           variant="ghost"
                           size="icon"
-                          className="min-h-9 min-w-9 sm:min-h-8 sm:min-w-8"
+                          className="min-h-10 min-w-10 sm:min-h-8 sm:min-w-8"
                           aria-label={`Remove constraint ${idx + 1}`}
                           disabled={constraints.length <= 1}
                           onClick={() => removeConstraint(item.id)}
@@ -787,7 +792,7 @@ export default function TaLabNewPage() {
           <Card id="section-tests" className="scroll-mt-20">
             <CardHeader className="flex-row flex-wrap items-center justify-between gap-3">
               <div className="flex items-baseline gap-2">
-                <CardTitle>Test cases</CardTitle>
+                <CardTitle className={SECTION_TITLE_CLASS}>Test cases</CardTitle>
                 <span
                   className={[
                     'font-mono text-xs tabular-nums',
@@ -842,15 +847,9 @@ export default function TaLabNewPage() {
               >
                 <div className="flex items-center gap-2.5">
                   <FileUp className="size-4 shrink-0 text-muted" aria-hidden="true" />
-                  <span>
-                    Drop test files or a folder to pair them by name:{' '}
-                    <code className="font-mono text-foreground">01.in</code> +{' '}
-                    <code className="font-mono text-foreground">01.out</code>/
-                    <code className="font-mono text-foreground">.ans</code>,{' '}
-                    <code className="font-mono text-foreground">input01.txt</code> +{' '}
-                    <code className="font-mono text-foreground">output01.txt</code>, or{' '}
-                    <code className="font-mono text-foreground">01</code> +{' '}
-                    <code className="font-mono text-foreground">01.a</code>.
+                  <span className="font-mono">
+                    <span className="text-foreground">01.in + 01.out</span> ·{' '}
+                    <span className="text-foreground">input01.txt + output01.txt</span>
                   </span>
                 </div>
                 <input
@@ -1046,7 +1045,7 @@ export default function TaLabNewPage() {
         <aside className="space-y-3 lg:sticky lg:top-16 lg:self-start">
           <Card id="section-deadline" className="scroll-mt-20">
             <div className={RAIL_CARD_HEADER}>
-              <CardTitle>Deadline</CardTitle>
+              <CardTitle className={SECTION_TITLE_CLASS}>Deadline</CardTitle>
             </div>
             <div className="px-4 pb-4">
               <DeadlinePicker
@@ -1113,7 +1112,7 @@ export default function TaLabNewPage() {
 
           <Card>
             <div className={RAIL_CARD_HEADER}>
-              <CardTitle>Summary</CardTitle>
+              <CardTitle className={SECTION_TITLE_CLASS}>Summary</CardTitle>
             </div>
             <div className="space-y-3 px-4 pb-4">
               <nav aria-label="Form sections">
@@ -1145,7 +1144,7 @@ export default function TaLabNewPage() {
                 </ul>
               </nav>
 
-              <p className="flex items-center justify-between text-xs">
+              <p className="flex items-center justify-between border-t border-border pt-2.5 text-xs">
                 <span className="text-muted">Payload</span>
                 <span
                   className={[
@@ -1179,28 +1178,31 @@ export default function TaLabNewPage() {
                 </p>
               ) : null}
 
-              <div className="fixed inset-x-0 bottom-0 z-20 flex items-center gap-2 border-t border-border bg-surface/95 px-4 py-3 backdrop-blur sm:static sm:z-auto sm:flex-wrap sm:border-0 sm:bg-transparent sm:p-0 sm:backdrop-blur-none">
-                <p className="mr-auto font-mono text-xs text-muted tabular-nums sm:hidden">
-                  {readyCount} of {sectionIds.length} ready
-                </p>
-                <Link
-                  to={`/ta/classes/${classId}`}
-                  onClick={confirmLeave}
-                  className="inline-flex h-9 items-center justify-center rounded-[5px] px-3 text-sm font-medium text-muted transition hover:bg-surface-muted hover:text-foreground sm:order-2"
-                >
-                  Cancel
-                </Link>
+              <p className="font-mono text-xs text-muted tabular-nums">
+                {readyCount} of {sectionIds.length} ready
+              </p>
+
+              <div className="space-y-2">
                 <Button
                   type="submit"
-                  className="sm:order-1 sm:flex-1"
+                  className="min-h-10 w-full sm:min-h-9"
                   disabled={createLabMutation.isPending || payloadOverLimit}
                 >
                   {createLabMutation.isPending ? 'Creating lab…' : 'Create lab'}
                 </Button>
-                <p className="hidden w-full text-center text-[11px] text-muted sm:order-3 sm:block">
-                  <kbd className="font-mono">Ctrl</kbd> + <kbd className="font-mono">Enter</kbd> to
-                  create
-                </p>
+                <div className="flex items-center justify-between gap-2">
+                  <Link
+                    to={`/ta/classes/${classId}`}
+                    onClick={confirmLeave}
+                    className="inline-flex min-h-10 items-center rounded-[5px] px-2 text-sm font-medium text-muted transition hover:bg-surface-muted hover:text-foreground sm:min-h-8"
+                  >
+                    Cancel
+                  </Link>
+                  <p className="hidden text-[11px] text-muted sm:block">
+                    <kbd className="font-mono">Ctrl</kbd> + <kbd className="font-mono">Enter</kbd>{' '}
+                    to create
+                  </p>
+                </div>
               </div>
             </div>
           </Card>

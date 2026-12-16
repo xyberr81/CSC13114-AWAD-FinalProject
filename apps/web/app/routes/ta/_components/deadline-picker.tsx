@@ -56,16 +56,25 @@ export function DeadlinePicker({ value, onChange, error }: DeadlinePickerProps) 
           onValueChange={(nextDate) => onChange(combineLocalDateTime(nextDate, time))}
         />
         <div className="flex flex-wrap gap-1.5 pt-1">
-          {DATE_PRESETS.map((preset) => (
-            <button
-              key={preset.label}
-              type="button"
-              onClick={() => onChange(defaultDeadlineLocal(preset.days))}
-              className="inline-flex min-h-[34px] cursor-pointer items-center rounded-[4px] border border-border-strong bg-background px-2.5 font-mono sm:min-h-[28px] sm:px-2 text-[11px] text-muted transition hover:bg-surface-muted hover:text-foreground"
-            >
-              {preset.label}
-            </button>
-          ))}
+          {DATE_PRESETS.map((preset) => {
+            const active = date !== null && date === defaultDeadlineLocal(preset.days).slice(0, 10);
+            return (
+              <button
+                key={preset.label}
+                type="button"
+                aria-pressed={active}
+                onClick={() => onChange(defaultDeadlineLocal(preset.days))}
+                className={[
+                  'inline-flex min-h-10 cursor-pointer items-center rounded-[4px] border px-2.5 font-mono text-[11px] transition sm:min-h-7 sm:px-2',
+                  active
+                    ? 'border-foreground bg-surface-muted font-medium text-foreground'
+                    : 'border-border-strong bg-background text-muted hover:bg-surface-muted hover:text-foreground',
+                ].join(' ')}
+              >
+                {preset.label}
+              </button>
+            );
+          })}
         </div>
         {error ? <FieldError>{error}</FieldError> : null}
       </Field>
@@ -92,7 +101,7 @@ export function DeadlinePicker({ value, onChange, error }: DeadlinePickerProps) 
                 onChange(combineLocalDateTime(date, preset));
               }}
               className={[
-                'inline-flex min-h-[34px] cursor-pointer items-center rounded-[4px] border px-2.5 font-mono text-[11px] transition sm:min-h-[28px] sm:px-2',
+                'inline-flex min-h-10 cursor-pointer items-center rounded-[4px] border px-2.5 font-mono text-[11px] transition sm:min-h-7 sm:px-2',
                 'disabled:cursor-not-allowed disabled:opacity-45',
                 date && time === preset
                   ? 'border-foreground bg-surface-muted font-medium text-foreground'
