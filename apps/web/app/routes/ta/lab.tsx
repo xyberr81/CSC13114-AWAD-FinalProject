@@ -108,16 +108,13 @@ export default function TaLabPage() {
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <Link
-          to={lab?.classId ? `/ta/classes/${lab.classId}` : '/'}
-          className="inline-flex items-center gap-1.5 text-sm text-muted transition-colors hover:text-foreground"
-        >
-          <ArrowLeft className="size-3.5" aria-hidden="true" />
-          {lab?.classId ? `Class #${lab.classId}` : 'Classes'}
-        </Link>
-        <Badge tone={phaseMeta.tone}>{phaseMeta.label}</Badge>
-      </div>
+      <Link
+        to={lab?.classId ? `/ta/classes/${lab.classId}` : '/'}
+        className="inline-flex items-center gap-1.5 text-sm text-muted transition-colors hover:text-foreground"
+      >
+        <ArrowLeft className="size-3.5" aria-hidden="true" />
+        {lab?.classId ? `Class #${lab.classId}` : 'Classes'}
+      </Link>
 
       {labQuery.isError ? <ProblemAlert error={toApiProblemError(labQuery.error)} /> : null}
 
@@ -125,7 +122,9 @@ export default function TaLabPage() {
         title={lab?.title ?? `Lab #${labId}`}
         description={
           lab
-            ? `Due ${formatDateTime(lab.deadline)} · ${lab.constraints?.length ?? 0} constraints`
+            ? `Due ${formatDateTime(lab.deadline)} · ${lab.constraints?.length ?? 0} ${
+                (lab.constraints?.length ?? 0) === 1 ? 'constraint' : 'constraints'
+              }`
             : 'Loading lab details…'
         }
         actions={

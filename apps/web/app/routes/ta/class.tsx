@@ -52,9 +52,7 @@ export default function TaClassPage() {
       <PageHeader
         title={currentClass?.name ?? `Class #${classId}`}
         description={
-          currentClass?.code
-            ? `${currentClass.code} · Manage labs and student enrollments.`
-            : 'Manage labs and student enrollments.'
+          labsQuery.isPending ? undefined : `${labs.length} ${labs.length === 1 ? 'lab' : 'labs'}`
         }
         actions={
           <>

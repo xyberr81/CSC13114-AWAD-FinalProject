@@ -15,7 +15,7 @@ function renderInline(text: string): ReactNode[] {
       nodes.push(
         <code
           key={match.index}
-          className="rounded-[3px] border border-border bg-surface-muted px-1 py-0.5 font-mono text-xs text-foreground"
+          className="rounded-[4px] border border-border bg-surface-muted px-1 py-0.5 font-mono text-xs text-foreground"
         >
           {token.slice(1, -1)}
         </code>,
@@ -116,7 +116,7 @@ export function MarkdownPreview({ source }: { source: string }) {
   const blocks = parseBlocks(source);
 
   return (
-    <div className="min-h-40 space-y-3 rounded-[5px] border border-border bg-background px-4 py-3 text-sm/relaxed text-foreground">
+    <div className="space-y-3 text-sm/relaxed text-foreground">
       {blocks.map((block, idx) => {
         if (block.type === 'heading') {
           const text = renderInline(block.lines[0] ?? '');

@@ -5,9 +5,8 @@ import { useRef, useState, type ChangeEvent, type DragEvent, type FormEvent } fr
 import { Link, useNavigate, useParams } from 'react-router';
 import { $api } from '~/api/client';
 import { toApiProblemError, type ApiProblemError } from '~/api/problem';
-import { Badge } from '~/components/ui/badge';
 import { Button } from '~/components/ui/button';
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '~/components/ui/card';
+import { Card, CardContent, CardHeader, CardTitle } from '~/components/ui/card';
 import { Field, FieldError, FieldLabel, Input, Textarea } from '~/components/ui/field';
 import { MarkdownEditor } from '~/components/ui/markdown-editor';
 import { NumberInput } from '~/components/ui/number-input';
@@ -191,10 +190,7 @@ export default function TaLabNewPage() {
         Back to class
       </Link>
 
-      <PageHeader
-        title="New lab"
-        description="Author the problem statement, constraint deductions, and hidden judge tests."
-      />
+      <PageHeader title="New lab" />
 
       <form
         onSubmit={(e) => void handleSubmit(e)}
@@ -240,19 +236,7 @@ export default function TaLabNewPage() {
 
           <Card>
             <CardHeader className="flex-row flex-wrap items-center justify-between gap-3">
-              <div className="space-y-1">
-                <div className="flex items-center gap-2">
-                  <CardTitle>Constraints</CardTitle>
-                  <Badge tone={deductionSummary.exceedsTen ? 'warning' : 'neutral'}>
-                    <span className="font-mono tabular-nums">
-                      {deductionSummary.total} / 10 pts
-                    </span>
-                  </Badge>
-                </div>
-                <CardDescription>
-                  Rules checked on Accepted submissions with integer deductions (0–10).
-                </CardDescription>
-              </div>
+              <CardTitle>Constraints</CardTitle>
               <Button type="button" variant="secondary" size="sm" onClick={addConstraint}>
                 <Plus className="size-3.5" aria-hidden="true" />
                 Add constraint
@@ -342,17 +326,7 @@ export default function TaLabNewPage() {
 
           <Card>
             <CardHeader className="flex-row flex-wrap items-center justify-between gap-3">
-              <div className="space-y-1">
-                <div className="flex items-center gap-2">
-                  <CardTitle>Test cases</CardTitle>
-                  <Badge tone="neutral">
-                    <span className="font-mono tabular-nums">{tests.length}</span>
-                  </Badge>
-                </div>
-                <CardDescription>
-                  Hidden stdin/stdout tests used by the sandbox judge.
-                </CardDescription>
-              </div>
+              <CardTitle>Test cases</CardTitle>
               <Button type="button" variant="secondary" size="sm" onClick={addTest}>
                 <Plus className="size-3.5" aria-hidden="true" />
                 Add test case

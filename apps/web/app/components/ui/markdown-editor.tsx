@@ -54,7 +54,7 @@ const EDITOR_PROSE_CLASSES = [
   '[&_ul]:my-1.5 [&_ul]:list-disc [&_ul]:pl-5 [&_ol]:my-1.5 [&_ol]:list-decimal [&_ol]:pl-5',
   '[&_li]:my-0.5',
   '[&_blockquote]:my-2 [&_blockquote]:border-l-2 [&_blockquote]:border-l-border-strong [&_blockquote]:pl-3 [&_blockquote]:text-muted',
-  '[&_code]:rounded-[3px] [&_code]:border [&_code]:border-border [&_code]:bg-surface-muted [&_code]:px-1 [&_code]:py-0.5 [&_code]:font-mono [&_code]:text-xs',
+  '[&_code]:rounded-[4px] [&_code]:border [&_code]:border-border [&_code]:bg-surface-muted [&_code]:px-1 [&_code]:py-0.5 [&_code]:font-mono [&_code]:text-xs',
   '[&_pre]:my-2 [&_pre]:overflow-x-auto [&_pre]:rounded-[5px] [&_pre]:border [&_pre]:border-border [&_pre]:bg-surface [&_pre]:p-3 [&_pre]:font-mono [&_pre]:text-xs [&_pre]:leading-5',
   '[&_pre_code]:border-0 [&_pre_code]:bg-transparent [&_pre_code]:p-0',
 ].join(' ');
