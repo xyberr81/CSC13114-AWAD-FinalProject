@@ -33,10 +33,10 @@ export default function TaClassPage() {
 
   return (
     <div className="space-y-6">
-      <div className="flex items-center gap-3 text-xs text-muted">
+      <div className="flex items-center gap-2 text-sm text-muted">
         <Link
           to="/"
-          className="inline-flex items-center gap-1.5 text-sm text-muted transition-colors hover:text-foreground"
+          className="inline-flex items-center gap-1.5 text-muted transition-colors hover:text-foreground"
         >
           <ArrowLeft className="size-3.5" aria-hidden="true" />
           Classes
@@ -44,9 +44,7 @@ export default function TaClassPage() {
         {currentClass?.code ? (
           <>
             <span aria-hidden="true">/</span>
-            <Badge tone="primary" className="font-mono">
-              {currentClass.code}
-            </Badge>
+            <span className="font-mono text-foreground">{currentClass.code}</span>
           </>
         ) : null}
       </div>
