@@ -8,6 +8,7 @@ import { Badge } from '~/components/ui/badge';
 import { Button } from '~/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '~/components/ui/card';
 import { Field, FieldError, FieldLabel, Input, Textarea } from '~/components/ui/field';
+import { NumberInput } from '~/components/ui/number-input';
 import { PageHeader } from '~/components/ui/page-header';
 import { ProblemAlert } from '~/components/ui/problem-alert';
 import { Tabs, TabsList, TabsPanel, TabsTab } from '~/components/ui/tabs';
@@ -65,8 +66,8 @@ export default function TaLabNewPage() {
   const [title, setTitle] = useState('');
   const [statement, setStatement] = useState('');
   const [deadline, setDeadline] = useState(() => defaultDeadlineLocal(7));
-  const [timeLimitMs, setTimeLimitMs] = useState('1000');
-  const [memoryLimitMb, setMemoryLimitMb] = useState('256');
+  const [timeLimitMs, setTimeLimitMs] = useState<number | null>(1000);
+  const [memoryLimitMb, setMemoryLimitMb] = useState<number | null>(256);
   const [constraints, setConstraints] = useState<ConstraintDraft[]>([
     { id: 'c-1', code: '', text: '', deduction: '2' },
   ]);
@@ -178,8 +179,8 @@ export default function TaLabNewPage() {
           title: title.trim(),
           statement,
           deadline: toRfc3339Local(deadline),
-          timeLimitMs: Number(timeLimitMs),
-          memoryLimitMb: Number(memoryLimitMb),
+          timeLimitMs: timeLimitMs ?? 1000,
+          memoryLimitMb: memoryLimitMb ?? 256,
           constraints: constraints.map((item) => ({
             code: item.code.trim(),
             text: item.text.trim(),
@@ -321,7 +322,7 @@ export default function TaLabNewPage() {
                 return (
                   <div
                     key={item.id}
-                    className="grid gap-3 rounded-[5px] border border-border bg-background/50 p-4 sm:grid-cols-[11rem_minmax(0,1fr)_6rem_auto]"
+                    className="grid gap-3 rounded-[5px] border border-border bg-background/50 p-4 sm:grid-cols-[11rem_minmax(0,1fr)_7.5rem_auto]"
                   >
                     <Field name={`constraints-${idx}-code`} invalid={Boolean(codeErr)}>
                       <FieldLabel>Code</FieldLabel>
@@ -348,14 +349,16 @@ export default function TaLabNewPage() {
 
                     <Field name={`constraints-${idx}-deduction`} invalid={Boolean(deductionErr)}>
                       <FieldLabel>Deduction</FieldLabel>
-                      <Input
-                        type="number"
+                      <NumberInput
                         min={0}
                         max={10}
                         step={1}
-                        className="font-mono"
-                        value={item.deduction}
-                        onValueChange={(value) => updateConstraint(item.id, { deduction: value })}
+                        value={item.deduction === '' ? null : Number(item.deduction)}
+                        onValueChange={(value) =>
+                          updateConstraint(item.id, {
+                            deduction: value === null ? '' : String(value),
+                          })
+                        }
                         required
                       />
                       {deductionErr ? <FieldError>{deductionErr}</FieldError> : null}
@@ -553,14 +556,12 @@ export default function TaLabNewPage() {
               <div className="grid grid-cols-2 gap-3">
                 <Field name="timeLimitMs" invalid={Boolean(fieldErrors.timeLimitMs)}>
                   <FieldLabel>Time (ms)</FieldLabel>
-                  <Input
-                    type="number"
+                  <NumberInput
                     min={1000}
                     max={5000}
-                    step={100}
+                    step={500}
                     value={timeLimitMs}
                     onValueChange={setTimeLimitMs}
-                    className="font-mono"
                   />
                   {fieldErrors.timeLimitMs ? (
                     <FieldError>{fieldErrors.timeLimitMs}</FieldError>
@@ -569,14 +570,12 @@ export default function TaLabNewPage() {
 
                 <Field name="memoryLimitMb" invalid={Boolean(fieldErrors.memoryLimitMb)}>
                   <FieldLabel>Memory (MB)</FieldLabel>
-                  <Input
-                    type="number"
+                  <NumberInput
                     min={64}
                     max={512}
-                    step={16}
+                    step={64}
                     value={memoryLimitMb}
                     onValueChange={setMemoryLimitMb}
-                    className="font-mono"
                   />
                   {fieldErrors.memoryLimitMb ? (
                     <FieldError>{fieldErrors.memoryLimitMb}</FieldError>
