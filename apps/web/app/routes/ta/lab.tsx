@@ -1,4 +1,3 @@
-import { Collapsible, CollapsiblePanel, CollapsibleTrigger } from '@ui-sdk/react/collapsible';
 import { Progress, ProgressIndicator, ProgressTrack } from '@ui-sdk/react/progress';
 import { SegmentedControl, SegmentedControlItem } from '@ui-sdk/react/segmented-control';
 import {
@@ -21,12 +20,10 @@ import { useState, type FormEvent, type MouseEvent } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router';
 import { $api } from '~/api/client';
 import { toApiProblemError } from '~/api/problem';
-import { Badge } from '~/components/ui/badge';
 import { Button } from '~/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '~/components/ui/card';
 import { EmptyState } from '~/components/ui/empty-state';
 import { Input } from '~/components/ui/field';
-import { PageHeader } from '~/components/ui/page-header';
 import { ProblemAlert } from '~/components/ui/problem-alert';
 import {
   Table,
@@ -129,10 +126,10 @@ function FilterSelect({
     <Select<string> value={value} items={options} onValueChange={(next) => onChange(next ?? 'all')}>
       <SelectTrigger
         aria-label={label}
-        className="inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-[5px] border border-border-strong bg-background px-2.5 text-xs font-medium text-foreground transition hover:bg-surface-muted focus-visible:outline-2 focus-visible:outline-warning"
+        className="inline-flex h-8 w-full cursor-pointer items-center justify-between gap-1.5 sm:w-auto sm:justify-start rounded-[5px] border border-border-strong bg-background px-2.5 text-xs font-medium text-foreground transition hover:bg-surface-muted focus-visible:outline-2 focus-visible:outline-warning"
       >
         <SelectValue />
-        <ChevronDown className="size-3.5 text-muted" aria-hidden="true" />
+        <ChevronDown className="size-3.5 shrink-0 text-muted" aria-hidden="true" />
       </SelectTrigger>
       <SelectContent className="z-50 min-w-(--anchor-width) rounded-[6px] border border-border bg-surface p-1 text-xs shadow-lg">
         {options.map((option) => (
@@ -320,38 +317,50 @@ export default function TaLabPage() {
 
       {labQuery.isError ? <ProblemAlert error={toApiProblemError(labQuery.error)} /> : null}
 
-      <PageHeader
-        title={lab?.title ?? `Lab #${labId}`}
-        description={
-          lab
-            ? `${lab.constraints?.length ?? 0} ${
-                (lab.constraints?.length ?? 0) === 1 ? 'constraint' : 'constraints'
-              }`
-            : 'Loading lab details…'
-        }
-        actions={
-          lab ? (
-            <>
-              <PublishDialog
-                labId={labId}
-                labTitle={lab.title ?? `Lab #${labId}`}
-                gate={publishGate}
-                reviewedSubmissions={allQueue ? reviewedSubmissions : undefined}
-                deductionsApplied={allQueue ? deductionsApplied : undefined}
-              />
-              {publishGate.status === 'pending' && firstPending?.submissionId !== undefined ? (
-                <Link
-                  to={`/ta/submissions/${firstPending.submissionId}`}
-                  className="inline-flex h-9 items-center justify-center gap-2 rounded-[5px] bg-primary px-4 text-sm font-medium text-primary-foreground transition hover:opacity-90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-warning"
-                >
-                  Review next pending
-                  <ArrowRight className="size-3.5" aria-hidden="true" />
-                </Link>
-              ) : null}
-            </>
-          ) : null
-        }
-      />
+      <div className="flex flex-col gap-4 border-b border-border pb-4 sm:flex-row sm:flex-wrap sm:items-end sm:justify-between">
+        <div className="space-y-1">
+          <h1 className="text-[22px] font-semibold tracking-tight text-foreground sm:text-2xl">
+            {lab?.title ?? `Lab #${labId}`}
+          </h1>
+          <p className="text-sm text-muted">
+            {lab
+              ? `${lab.constraints?.length ?? 0} ${
+                  (lab.constraints?.length ?? 0) === 1 ? 'constraint' : 'constraints'
+                }`
+              : 'Loading lab details…'}
+          </p>
+        </div>
+        {lab ? (
+          <div
+            className={[
+              'flex w-full flex-wrap items-center gap-2 sm:w-auto',
+              '[&>span]:basis-full sm:[&>span]:basis-auto',
+              '[&>a]:min-h-10 [&>a]:flex-1 [&>a]:whitespace-nowrap sm:[&>a]:min-h-9 sm:[&>a]:flex-none',
+              '[&>button]:min-h-10 [&>button]:flex-1 [&>button]:whitespace-nowrap sm:[&>button]:min-h-9 sm:[&>button]:flex-none',
+              publishGate.status === 'open' || publishGate.status === 'pending'
+                ? '[&>button]:opacity-70'
+                : '',
+            ].join(' ')}
+          >
+            <PublishDialog
+              labId={labId}
+              labTitle={lab.title ?? `Lab #${labId}`}
+              gate={publishGate}
+              reviewedSubmissions={allQueue ? reviewedSubmissions : undefined}
+              deductionsApplied={allQueue ? deductionsApplied : undefined}
+            />
+            {publishGate.status === 'pending' && firstPending?.submissionId !== undefined ? (
+              <Link
+                to={`/ta/submissions/${firstPending.submissionId}`}
+                className="inline-flex h-9 items-center justify-center gap-2 rounded-[5px] bg-primary px-4 text-sm font-medium text-primary-foreground transition hover:opacity-90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-warning"
+              >
+                Review next pending
+                <ArrowRight className="size-3.5" aria-hidden="true" />
+              </Link>
+            ) : null}
+          </div>
+        ) : null}
+      </div>
 
       {lab && queueSummary ? (
         <div className="space-y-3">
@@ -421,55 +430,18 @@ export default function TaLabPage() {
         </TabsList>
 
         <TabsPanel value="queue" className="space-y-4">
-          {lab?.constraints && lab.constraints.length > 0 ? (
-            <Collapsible className="rounded-[6px] border border-border bg-surface">
-              <CollapsibleTrigger className="group flex w-full cursor-pointer items-center justify-between gap-2 px-4 py-2.5 text-left text-sm font-medium text-foreground transition hover:bg-surface-muted/40 focus-visible:outline-2 focus-visible:outline-warning">
-                <span>
-                  Constraints{' '}
-                  <span className="ml-1 font-mono text-xs text-muted tabular-nums">
-                    {lab.constraints.length}
-                  </span>
-                </span>
-                <ChevronDown
-                  className="size-4 shrink-0 text-muted transition-transform group-data-open:rotate-180"
-                  aria-hidden="true"
-                />
-              </CollapsibleTrigger>
-              <CollapsiblePanel className="border-t border-border px-4 py-1">
-                <ul className="divide-y divide-border">
-                  {lab.constraints.map((c) => (
-                    <li
-                      key={c.code}
-                      className="flex flex-wrap items-baseline justify-between gap-3 py-2.5"
-                    >
-                      <div className="space-y-0.5">
-                        <code className="font-mono text-xs font-semibold text-foreground">
-                          {c.code}
-                        </code>
-                        <p className="text-xs text-muted">{c.text}</p>
-                      </div>
-                      <span className="font-mono text-xs font-medium text-danger tabular-nums">
-                        -{c.deduction} pts
-                      </span>
-                    </li>
-                  ))}
-                </ul>
-              </CollapsiblePanel>
-            </Collapsible>
-          ) : null}
-
-          <div className="flex flex-wrap items-center gap-2">
+          <div className="grid grid-cols-2 items-center gap-2 sm:flex sm:flex-wrap">
             <SegmentedControl<StatusFilter>
               aria-label="Decision status"
               value={status}
               onValueChange={(value) => updateParams({ status: value ?? null })}
-              className="inline-flex rounded-[5px] border border-border-strong p-0.5"
+              className="col-span-2 flex rounded-[5px] border border-border-strong p-0.5 sm:inline-flex"
             >
               {STATUS_OPTIONS.map((option) => (
                 <SegmentedControlItem
                   key={option.value}
                   value={option.value}
-                  className="h-7 cursor-pointer rounded-[4px] px-2.5 text-xs font-medium text-muted transition hover:text-foreground focus-visible:outline-2 focus-visible:outline-warning data-checked:bg-surface-muted data-checked:text-foreground"
+                  className="h-7 flex-1 cursor-pointer rounded-[4px] px-2.5 text-xs font-medium text-muted transition hover:text-foreground focus-visible:outline-2 focus-visible:outline-warning data-checked:bg-surface-muted data-checked:text-foreground"
                 >
                   {option.label}
                 </SegmentedControlItem>
@@ -487,13 +459,13 @@ export default function TaLabPage() {
               options={constraintOptions}
               onChange={(value) => updateParams({ constraint: value })}
             />
-            <span className="font-mono text-xs text-muted tabular-nums">
+            <span className="col-span-2 font-mono text-xs text-muted tabular-nums sm:col-span-1">
               Showing {isFiltered ? filteredItems.length : total} of {total}
             </span>
 
             <form
               onSubmit={(e) => void handleSearchSubmit(e)}
-              className="ml-auto flex items-center gap-2"
+              className="col-span-2 flex items-center gap-2 sm:ml-auto"
               noValidate
             >
               <Input
@@ -506,7 +478,7 @@ export default function TaLabPage() {
                   updateParams({ q: value });
                   setLookupError(null);
                 }}
-                className="h-8 w-56 font-mono text-xs"
+                className="h-8 min-w-0 flex-1 font-mono text-xs sm:w-56 sm:flex-none"
               />
               <span id="queue-search-hint" className="sr-only">
                 Filters the queue by student email or submission ID. Press Enter on an ID to open
@@ -550,8 +522,8 @@ export default function TaLabPage() {
             )
           ) : (
             <>
-              <Table>
-                <TableHead>
+              <Table className="max-md:block">
+                <TableHead className="max-md:hidden">
                   <TableRow className="hover:bg-transparent">
                     <TableHeaderCell>Submission</TableHeaderCell>
                     <TableHeaderCell>Student</TableHeaderCell>
@@ -562,7 +534,7 @@ export default function TaLabPage() {
                     <TableHeaderCell>Decided by</TableHeaderCell>
                   </TableRow>
                 </TableHead>
-                <TableBody>
+                <TableBody className="text-[13px] max-md:block">
                   {items.map((item) => {
                     const overridden =
                       item.decision &&
@@ -573,10 +545,18 @@ export default function TaLabPage() {
                         key={itemKey(item)}
                         data-overridden={overridden ? '' : undefined}
                         onClick={(e) => handleRowClick(e, item.submissionId)}
-                        className="cursor-pointer"
+                        className={[
+                          'cursor-pointer max-md:grid max-md:grid-cols-[minmax(0,1fr)_auto] max-md:gap-x-3 max-md:gap-y-2 max-md:p-3.5',
+                          overridden
+                            ? 'bg-warning-surface/40 max-md:border-l-[3px] max-md:border-l-warning'
+                            : '',
+                        ].join(' ')}
                       >
                         <TableCell
-                          className={overridden ? 'border-l-2 border-l-warning' : undefined}
+                          className={[
+                            'max-md:order-1 max-md:p-0',
+                            overridden ? 'md:border-l-[3px] md:border-l-warning' : '',
+                          ].join(' ')}
                         >
                           <Link
                             to={`/ta/submissions/${item.submissionId}`}
@@ -584,16 +564,16 @@ export default function TaLabPage() {
                           >
                             #{item.submissionId}
                           </Link>
-                          <p className="mt-0.5 font-mono text-[11px] text-muted">
+                          <p className="mt-0.5 font-mono text-xs text-muted">
                             {formatDateTime(item.submittedAt)}
                           </p>
                         </TableCell>
-                        <TableCell className="font-mono text-xs text-muted">
+                        <TableCell className="font-mono text-muted max-md:order-3 max-md:col-span-2 max-md:p-0 max-md:break-all">
                           {item.student?.email ?? '—'}
                         </TableCell>
-                        <TableCell>
+                        <TableCell className="max-md:order-4 max-md:p-0">
                           <div className="flex items-center gap-2">
-                            <code className="font-mono text-xs font-semibold text-foreground">
+                            <code className="font-mono font-semibold text-foreground">
                               {item.constraint?.code}
                             </code>
                             {typeof item.constraint?.deduction === 'number' ? (
@@ -603,8 +583,8 @@ export default function TaLabPage() {
                             ) : null}
                           </div>
                         </TableCell>
-                        <TableCell>
-                          <div className="flex items-center gap-1.5">
+                        <TableCell className="max-md:order-2 max-md:p-0">
+                          <div className="flex items-center gap-1.5 max-md:justify-end">
                             <VerdictBadge verdict={item.verdict} />
                             {item.decision ? (
                               <>
@@ -616,20 +596,20 @@ export default function TaLabPage() {
                             ) : null}
                           </div>
                         </TableCell>
-                        <TableCell className="text-xs text-muted">{queueReason(item)}</TableCell>
-                        <TableCell className="font-mono text-xs text-muted">
+                        <TableCell className="text-muted max-md:order-6 max-md:p-0">
+                          {queueReason(item)}
+                        </TableCell>
+                        <TableCell className="font-mono text-muted max-md:order-5 max-md:p-0 max-md:text-right">
                           {evidence || '—'}
                         </TableCell>
-                        <TableCell>
+                        <TableCell className="max-md:order-7 max-md:p-0 max-md:text-right">
                           {item.decision ? (
                             <div className="font-mono text-xs">
                               <p className="text-foreground">{item.decision.by?.email ?? '—'}</p>
-                              <p className="text-[11px] text-muted">
-                                {formatRelativeTime(item.decision.at)}
-                              </p>
+                              <p className="text-muted">{formatRelativeTime(item.decision.at)}</p>
                             </div>
                           ) : (
-                            <Badge tone="warning">Pending</Badge>
+                            <span className="font-mono text-xs text-muted">Pending</span>
                           )}
                         </TableCell>
                       </TableRow>
