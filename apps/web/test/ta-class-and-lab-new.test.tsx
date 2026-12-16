@@ -133,7 +133,7 @@ describe('TaLabNewPage', () => {
     renderTaRoute('/ta/classes/10/labs/new');
 
     await user.type(screen.getByLabelText('Title'), 'Lab 02 — Merge Sort');
-    await user.type(screen.getByLabelText('Problem statement'), 'Sort an array using merge sort.');
+    await user.type(screen.getByLabelText(/Problem statement/i), 'Sort an array using merge sort.');
     const deadlineInput = screen.getByLabelText('Deadline');
     await user.clear(deadlineInput);
     await user.type(deadlineInput, '2026-12-20{Enter}');
@@ -196,7 +196,7 @@ describe('TaLabNewPage', () => {
     renderTaRoute('/ta/classes/10/labs/new');
 
     await user.type(screen.getByLabelText('Title'), 'Lab 03');
-    await user.type(screen.getByLabelText('Problem statement'), 'Solve it.');
+    await user.type(screen.getByLabelText(/Problem statement/i), 'Solve it.');
     const deadlineInput = screen.getByLabelText('Deadline');
     await user.clear(deadlineInput);
     await user.type(deadlineInput, '2026-12-20{Enter}');
@@ -218,7 +218,7 @@ describe('TaLabNewPage', () => {
 
     renderTaRoute('/ta/classes/10/labs/new');
 
-    await user.type(screen.getByLabelText('Problem statement'), '## Input\nRead `n` integers.');
+    await user.type(screen.getByLabelText(/Problem statement/i), '## Input\nRead `n` integers.');
     await user.click(screen.getByRole('tab', { name: 'Preview' }));
     expect(screen.getByText('Input')).toBeInTheDocument();
     expect(screen.getByText('n')).toBeInTheDocument();

@@ -228,7 +228,7 @@ export default function TaLabNewPage() {
                 </TabsList>
                 <TabsPanel value="write">
                   <Field name="statement" invalid={Boolean(fieldErrors.statement)}>
-                    <FieldLabel>Problem statement</FieldLabel>
+                    <FieldLabel>Problem statement (Markdown)</FieldLabel>
                     <Textarea
                       placeholder="Read `n` integers and output them in non-decreasing order without calling `std::sort`."
                       value={statement}

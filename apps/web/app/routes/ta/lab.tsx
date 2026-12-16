@@ -26,6 +26,7 @@ import {
   derivePublishGate,
   formatDateTime,
 } from './_components/domain';
+import { MarkdownPreview } from './_components/markdown-preview';
 import { PublishDialog } from './_components/publish-dialog';
 import { VerdictBadge } from './_components/verdict-badge';
 
@@ -322,9 +323,11 @@ export default function TaLabPage() {
               <CardTitle>Problem statement</CardTitle>
             </CardHeader>
             <CardContent className="space-y-4">
-              <p className="whitespace-pre-wrap text-sm/relaxed text-foreground">
-                {lab?.statement ?? '—'}
-              </p>
+              {lab?.statement ? (
+                <MarkdownPreview source={lab.statement} />
+              ) : (
+                <p className="text-sm text-muted">—</p>
+              )}
               <div className="flex flex-wrap gap-4 border-t border-border pt-3 font-mono text-xs text-muted">
                 <span>Time limit: {lab?.timeLimitMs ?? '—'} ms</span>
                 <span>Memory limit: {lab?.memoryLimitMb ?? '—'} MB</span>
