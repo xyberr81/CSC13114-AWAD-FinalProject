@@ -1,16 +1,54 @@
 import { useQueryClient } from '@tanstack/react-query';
 import { ArrowLeft, ChevronLeft, ChevronRight, Lock } from 'lucide-react';
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router';
 import { $api } from '~/api/client';
 import { toApiProblemError, type ApiProblemError } from '~/api/problem';
 import { Badge } from '~/components/ui/badge';
 import { Button } from '~/components/ui/button';
+import {
+  Dialog,
+  DialogBackdrop,
+  DialogContent,
+  DialogDescription,
+  DialogTitle,
+} from '~/components/ui/dialog';
 import { ProblemAlert } from '~/components/ui/problem-alert';
-import { CodeViewer } from './_components/code-viewer';
+import { CodeViewer, type ScrollRequest } from './_components/code-viewer';
 import { DecisionDialog } from './_components/decision-dialog';
-import { UNSURE_REASON_LABEL, effectiveVerdict, formatDateTime } from './_components/domain';
+import {
+  UNSURE_REASON_LABEL,
+  VERDICT_META,
+  effectiveVerdict,
+  formatDateTime,
+  formatLineRanges,
+  normalizeVerdict,
+} from './_components/domain';
+import { reviewQueueAllQueryKey, useAllReviewQueue } from './_components/queue-loader';
 import { VerdictBadge } from './_components/verdict-badge';
+
+const SHORTCUTS: { keys: string[]; label: string }[] = [
+  { keys: ['j', '↓'], label: 'Next verdict' },
+  { keys: ['k', '↑'], label: 'Previous verdict' },
+  { keys: ['p'], label: 'Mark selected verdict as pass' },
+  { keys: ['v'], label: 'Record a violation for the selected verdict' },
+  { keys: ['['], label: 'Previous submission in queue' },
+  { keys: [']'], label: 'Next submission in queue' },
+  { keys: ['n'], label: 'Next undecided submission' },
+  { keys: ['Esc'], label: 'Clear selected lines' },
+  { keys: ['?'], label: 'Show or hide this list' },
+];
+
+function isTypingTarget(target: EventTarget | null): boolean {
+  if (!(target instanceof Element)) return false;
+  return Boolean(
+    target.closest('input, textarea, select, [contenteditable=""], [contenteditable="true"]'),
+  );
+}
+
+function isInsideDialog(target: EventTarget | null): boolean {
+  return target instanceof Element && Boolean(target.closest('[role="dialog"]'));
+}
 
 export default function TaSubmissionReviewPage() {
   const { submissionId = '' } = useParams();
@@ -21,6 +59,9 @@ export default function TaSubmissionReviewPage() {
   const [draftLines, setDraftLines] = useState<number[]>([]);
   const [passError, setPassError] = useState<ApiProblemError | null>(null);
   const [pendingPassCode, setPendingPassCode] = useState<string | null>(null);
+  const [violationCode, setViolationCode] = useState<string | null>(null);
+  const [helpOpen, setHelpOpen] = useState(false);
+  const [scrollRequest, setScrollRequest] = useState<ScrollRequest | null>(null);
 
   const reviewQuery = $api.useQuery(
     'get',
@@ -39,12 +80,7 @@ export default function TaSubmissionReviewPage() {
     { enabled: Boolean(labId) },
   );
 
-  const queueQuery = $api.useQuery(
-    'get',
-    '/v1/labs/{labId}/review-queue',
-    { params: { path: { labId }, query: { page: '1', pageSize: '100' } } },
-    { enabled: Boolean(labId) },
-  );
+  const queueQuery = useAllReviewQueue(labId);
 
   const passMutation = $api.useMutation(
     'put',
@@ -65,42 +101,114 @@ export default function TaSubmissionReviewPage() {
   const code = review?.code ?? '';
   const lineCount = code ? code.split('\n').length : 1;
   const isPublished = Boolean(labQuery.data?.publishedAt);
+  const currentSubmissionNum = Number(submissionId);
 
-  const queueSubmissionIds = useMemo(() => {
-    const seen = new Set<number>();
+  const queueItems = useMemo(() => queueQuery.data?.items ?? [], [queueQuery.data?.items]);
+
+  const { queueSubmissionIds, undecidedSubmissionIds, inQueueCodes } = useMemo(() => {
     const ids: number[] = [];
-    for (const item of queueQuery.data?.items ?? []) {
-      if (typeof item.submissionId === 'number' && !seen.has(item.submissionId)) {
-        seen.add(item.submissionId);
-        ids.push(item.submissionId);
+    const undecided = new Set<number>();
+    const codes = new Set<string>();
+    for (const item of queueItems) {
+      if (typeof item.submissionId !== 'number') continue;
+      if (!ids.includes(item.submissionId)) ids.push(item.submissionId);
+      if (item.decision == null) undecided.add(item.submissionId);
+      if (item.submissionId === currentSubmissionNum && item.constraint?.code) {
+        codes.add(item.constraint.code);
       }
     }
-    return ids;
-  }, [queueQuery.data?.items]);
+    return { queueSubmissionIds: ids, undecidedSubmissionIds: undecided, inQueueCodes: codes };
+  }, [queueItems, currentSubmissionNum]);
 
-  const currentSubmissionNum = Number(submissionId);
   const queueIndex = queueSubmissionIds.indexOf(currentSubmissionNum);
-  const prevSubmissionId = queueIndex > 0 ? queueSubmissionIds[queueIndex - 1] : null;
+  const prevSubmissionId = queueIndex > 0 ? queueSubmissionIds[queueIndex - 1]! : null;
   const nextSubmissionId =
     queueIndex >= 0 && queueIndex < queueSubmissionIds.length - 1
-      ? queueSubmissionIds[queueIndex + 1]
+      ? queueSubmissionIds[queueIndex + 1]!
       : null;
+
+  // The first undecided submission after this one in queue order, wrapping around.
+  const nextUndecidedSubmissionId = useMemo(() => {
+    const n = queueSubmissionIds.length;
+    for (let step = 1; step <= n; step++) {
+      const id = queueSubmissionIds[(queueIndex + step + n) % n]!;
+      if (id !== currentSubmissionNum && undecidedSubmissionIds.has(id)) return id;
+    }
+    return null;
+  }, [queueSubmissionIds, queueIndex, currentSubmissionNum, undecidedSubmissionIds]);
+
+  /** A verdict still gates Publish when it has no TA decision and sits in the queue (or the queue lists no codes). */
+  function needsDecision(item: (typeof verdicts)[number]): boolean {
+    const codeName = item.constraint?.code ?? '';
+    return item.decision == null && (inQueueCodes.size === 0 || inQueueCodes.has(codeName));
+  }
+
+  const queuedVerdicts =
+    inQueueCodes.size > 0
+      ? verdicts.filter((v) => inQueueCodes.has(v.constraint?.code ?? ''))
+      : verdicts;
+  const decidedCount = queuedVerdicts.filter((v) => v.decision != null).length;
+
+  const marks = verdicts
+    .map((item) => {
+      const effective = effectiveVerdict(item);
+      return { code: item.constraint?.code ?? '', kind: effective.kind, lines: effective.lines };
+    })
+    .filter((mark) => mark.code && mark.lines.length > 0);
+
+  const activeEvidence =
+    (activeVerdict?.decision ? activeVerdict.decision.evidence : activeVerdict?.evidence) ?? [];
+  const callouts = activeEvidence
+    .filter((ev): ev is { line: number; text?: string } => typeof ev.line === 'number')
+    .map((ev) => ({ line: ev.line, text: ev.text ?? '' }));
+  const calloutSource = activeVerdict?.decision
+    ? `TA · ${activeVerdict.decision.by?.email ?? 'decision'}`
+    : (activeVerdict?.source ?? 'checker');
 
   function selectVerdict(codeName: string) {
     setSelectedConstraint(codeName);
     setDraftLines([]);
   }
 
-  function toggleDraftLine(line: number) {
-    setDraftLines((prev) =>
-      prev.includes(line) ? prev.filter((n) => n !== line) : [...prev, line].sort((a, b) => a - b),
-    );
+  function scrollToLine(line: number) {
+    setScrollRequest((prev) => ({ line, seq: (prev?.seq ?? 0) + 1 }));
+  }
+
+  function moveSelection(delta: 1 | -1) {
+    if (verdicts.length === 0) return;
+    const index = verdicts.findIndex((v) => v.constraint?.code === activeCode);
+    const next = verdicts[(index + delta + verdicts.length) % verdicts.length];
+    if (next?.constraint?.code) selectVerdict(next.constraint.code);
+  }
+
+  /** After a decision on `savedCode`, select the next verdict that still needs one, if any. */
+  function advanceAfterDecision(savedCode: string) {
+    const start = verdicts.findIndex((v) => v.constraint?.code === savedCode);
+    for (let step = 1; step < verdicts.length; step++) {
+      const candidate = verdicts[(start + step) % verdicts.length]!;
+      const candidateCode = candidate.constraint?.code;
+      if (candidateCode && candidateCode !== savedCode && needsDecision(candidate)) {
+        selectVerdict(candidateCode);
+        return;
+      }
+    }
+    setDraftLines([]);
+  }
+
+  function goToSubmission(id: number | null) {
+    if (id === null) return;
+    setDraftLines([]);
+    setSelectedConstraint(null);
+    setViolationCode(null);
+    setPassError(null);
+    void navigate(`/ta/submissions/${id}`);
   }
 
   async function invalidateReviewQueries() {
     await Promise.all([
       queryClient.invalidateQueries({ queryKey: ['get', '/v1/submissions/{submissionId}/review'] }),
       queryClient.invalidateQueries({ queryKey: ['get', '/v1/labs/{labId}/review-queue'] }),
+      queryClient.invalidateQueries({ queryKey: reviewQueueAllQueryKey(labId) }),
     ]);
   }
 
@@ -112,7 +220,7 @@ export default function TaSubmissionReviewPage() {
         params: { path: { submissionId, constraintCode } },
         body: { verdict: 'pass' },
       });
-      setDraftLines([]);
+      advanceAfterDecision(constraintCode);
       await invalidateReviewQueries();
     } catch (err) {
       setPassError(toApiProblemError(err, 409));
@@ -120,6 +228,71 @@ export default function TaSubmissionReviewPage() {
       setPendingPassCode(null);
     }
   }
+
+  function handleKeyDown(event: KeyboardEvent) {
+    if (event.defaultPrevented || event.ctrlKey || event.metaKey || event.altKey) return;
+    if (isTypingTarget(event.target)) return;
+
+    if (event.key === '?') {
+      if (violationCode !== null) return;
+      event.preventDefault();
+      setHelpOpen((open) => !open);
+      return;
+    }
+    if (helpOpen || violationCode !== null || isInsideDialog(event.target)) return;
+
+    const canDecide = !isPublished && Boolean(review) && activeCode !== null;
+    switch (event.key) {
+      case 'j':
+      case 'ArrowDown':
+        if (verdicts.length === 0) return;
+        event.preventDefault();
+        moveSelection(1);
+        return;
+      case 'k':
+      case 'ArrowUp':
+        if (verdicts.length === 0) return;
+        event.preventDefault();
+        moveSelection(-1);
+        return;
+      case 'p':
+        if (!canDecide || passMutation.isPending) return;
+        event.preventDefault();
+        void handlePassDecision(activeCode);
+        return;
+      case 'v':
+        if (!canDecide) return;
+        event.preventDefault();
+        setViolationCode(activeCode);
+        return;
+      case '[':
+        event.preventDefault();
+        goToSubmission(prevSubmissionId);
+        return;
+      case ']':
+        event.preventDefault();
+        goToSubmission(nextSubmissionId);
+        return;
+      case 'n':
+        event.preventDefault();
+        goToSubmission(nextUndecidedSubmissionId);
+        return;
+      case 'Escape':
+        if (draftLines.length > 0) setDraftLines([]);
+        return;
+    }
+  }
+
+  // Keep the listener stable while it always sees the latest render's state.
+  const keyHandlerRef = useRef(handleKeyDown);
+  useEffect(() => {
+    keyHandlerRef.current = handleKeyDown;
+  });
+  useEffect(() => {
+    const listener = (event: KeyboardEvent) => keyHandlerRef.current(event);
+    window.addEventListener('keydown', listener);
+    return () => window.removeEventListener('keydown', listener);
+  }, []);
 
   return (
     <div className="space-y-5">
@@ -132,45 +305,60 @@ export default function TaSubmissionReviewPage() {
           {labQuery.data?.title ?? (labId ? `Lab #${labId}` : 'Back')}
         </Link>
 
-        {queueIndex >= 0 ? (
-          <div className="flex items-center gap-2">
+        <div className="flex items-center gap-2">
+          {queueIndex >= 0 ? (
+            <>
+              <Button
+                type="button"
+                variant="ghost"
+                size="icon"
+                aria-label="Previous submission"
+                aria-keyshortcuts="["
+                disabled={prevSubmissionId === null}
+                onClick={() => goToSubmission(prevSubmissionId)}
+              >
+                <ChevronLeft className="size-4" aria-hidden="true" />
+              </Button>
+              <span className="font-mono text-xs text-muted tabular-nums">
+                {queueIndex + 1} / {queueSubmissionIds.length} in queue
+              </span>
+              <Button
+                type="button"
+                variant="ghost"
+                size="icon"
+                aria-label="Next submission"
+                aria-keyshortcuts="]"
+                disabled={nextSubmissionId === null}
+                onClick={() => goToSubmission(nextSubmissionId)}
+              >
+                <ChevronRight className="size-4" aria-hidden="true" />
+              </Button>
+            </>
+          ) : null}
+          {queueSubmissionIds.length > 0 ? (
             <Button
               type="button"
-              variant="ghost"
+              variant="primary"
               size="sm"
-              aria-label="Previous submission"
-              disabled={prevSubmissionId === null}
-              onClick={() => {
-                if (prevSubmissionId !== null) {
-                  setDraftLines([]);
-                  setSelectedConstraint(null);
-                  void navigate(`/ta/submissions/${prevSubmissionId}`);
-                }
-              }}
+              aria-keyshortcuts="n"
+              disabled={nextUndecidedSubmissionId === null}
+              onClick={() => goToSubmission(nextUndecidedSubmissionId)}
             >
-              <ChevronLeft className="size-4" aria-hidden="true" />
+              Next undecided
             </Button>
-            <span className="font-mono text-xs text-muted tabular-nums">
-              {queueIndex + 1} / {queueSubmissionIds.length} in queue
-            </span>
-            <Button
-              type="button"
-              variant="ghost"
-              size="sm"
-              aria-label="Next submission"
-              disabled={nextSubmissionId === null}
-              onClick={() => {
-                if (nextSubmissionId !== null) {
-                  setDraftLines([]);
-                  setSelectedConstraint(null);
-                  void navigate(`/ta/submissions/${nextSubmissionId}`);
-                }
-              }}
-            >
-              <ChevronRight className="size-4" aria-hidden="true" />
-            </Button>
-          </div>
-        ) : null}
+          ) : null}
+          <Button
+            type="button"
+            variant="ghost"
+            size="icon"
+            aria-label="Keyboard shortcuts"
+            aria-keyshortcuts="?"
+            className="font-mono"
+            onClick={() => setHelpOpen(true)}
+          >
+            ?
+          </Button>
+        </div>
       </div>
 
       {reviewQuery.isError ? <ProblemAlert error={toApiProblemError(reviewQuery.error)} /> : null}
@@ -178,7 +366,14 @@ export default function TaSubmissionReviewPage() {
 
       <div className="flex flex-wrap items-end justify-between gap-4 border-b border-border pb-4">
         <div className="space-y-1">
-          <h1 className="font-mono text-xl font-semibold tracking-tight">#{submissionId}</h1>
+          <div className="flex items-baseline gap-3">
+            <h1 className="font-mono text-xl font-semibold tracking-tight">#{submissionId}</h1>
+            {queuedVerdicts.length > 0 ? (
+              <span className="font-mono text-xs text-muted tabular-nums">
+                {decidedCount} of {queuedVerdicts.length} decided
+              </span>
+            ) : null}
+          </div>
           <p className="text-sm text-muted">
             {review ? (
               <>
@@ -218,12 +413,20 @@ export default function TaSubmissionReviewPage() {
             highlightedLines={activeEffective?.lines ?? []}
             highlightVerdict={activeEffective?.kind ?? 'pass'}
             activeConstraintCode={activeCode ?? undefined}
+            callouts={callouts}
+            calloutSource={calloutSource}
+            marks={marks}
+            onSelectVerdict={selectVerdict}
             selectable={!isPublished}
             selectedLines={draftLines}
-            onToggleLine={toggleDraftLine}
+            onSelectionChange={setDraftLines}
+            scrollRequest={scrollRequest}
           />
 
-          <aside aria-label="Verdicts" className="space-y-3">
+          <aside
+            aria-label="Verdicts"
+            className="space-y-3 lg:sticky lg:top-6 lg:max-h-[calc(100vh-3rem)] lg:self-start lg:overflow-y-auto"
+          >
             {verdicts.length === 0 ? (
               <div className="rounded-[6px] border border-border bg-surface p-4 text-sm text-muted">
                 No constraint verdicts recorded for this submission.
@@ -239,6 +442,11 @@ export default function TaSubmissionReviewPage() {
                 const initialViolationLines =
                   selected && draftLines.length > 0 ? draftLines : effective.lines;
                 const isPassingThis = pendingPassCode === codeName && passMutation.isPending;
+                const inQueue = inQueueCodes.has(codeName) && item.decision == null;
+                const checkerKind = normalizeVerdict(item.verdict);
+                const taKind = item.decision ? normalizeVerdict(item.decision.verdict) : null;
+                const overridden = taKind !== null && taKind !== checkerKind;
+                const decisionLines = effective.decidedByTa ? effective.lines : [];
 
                 return (
                   <div
@@ -251,23 +459,26 @@ export default function TaSubmissionReviewPage() {
                     <button
                       type="button"
                       onClick={() => selectVerdict(codeName)}
-                      aria-pressed={selected}
-                      className="flex w-full cursor-pointer flex-col gap-2 p-4 text-left focus-visible:outline-2 focus-visible:outline-warning"
+                      aria-current={selected ? 'true' : undefined}
+                      className="flex w-full cursor-pointer items-center justify-between gap-2 rounded-t-[6px] px-4 pt-4 pb-2 text-left focus-visible:outline-2 focus-visible:outline-warning"
                     >
-                      <div className="flex items-center justify-between gap-2">
-                        <div className="flex items-center gap-2">
-                          <code className="font-mono text-xs font-semibold text-foreground">
-                            {codeName}
-                          </code>
-                          {typeof item.constraint?.deduction === 'number' ? (
-                            <span className="font-mono text-[11px] text-muted">
-                              -{item.constraint.deduction}
-                            </span>
-                          ) : null}
-                        </div>
+                      <span className="flex items-center gap-2">
+                        <code className="font-mono text-xs font-semibold text-foreground">
+                          {codeName}
+                        </code>
+                        {typeof item.constraint?.deduction === 'number' ? (
+                          <span className="font-mono text-[11px] text-muted">
+                            −{item.constraint.deduction}
+                          </span>
+                        ) : null}
+                      </span>
+                      <span className="flex items-center gap-1.5">
+                        {inQueue ? <Badge tone="neutral">In queue</Badge> : null}
                         <VerdictBadge verdict={item.verdict} />
-                      </div>
+                      </span>
+                    </button>
 
+                    <div className="space-y-2 px-4 pb-4">
                       {item.constraint?.text ? (
                         <p className="text-xs text-muted">{item.constraint.text}</p>
                       ) : null}
@@ -282,7 +493,17 @@ export default function TaSubmissionReviewPage() {
                           {item.evidence.map((ev, idx) => (
                             <li key={`${ev.line ?? idx}-${idx}`}>
                               {typeof ev.line === 'number' ? (
-                                <span className="font-mono text-foreground">L{ev.line}: </span>
+                                <button
+                                  type="button"
+                                  aria-label={`Show line ${ev.line}`}
+                                  onClick={() => {
+                                    selectVerdict(codeName);
+                                    scrollToLine(ev.line!);
+                                  }}
+                                  className="mr-1 cursor-pointer font-mono text-foreground underline decoration-border-strong underline-offset-2 hover:decoration-foreground focus-visible:outline-2 focus-visible:outline-warning"
+                                >
+                                  L{ev.line}
+                                </button>
                               ) : null}
                               <span>{ev.text ?? ''}</span>
                             </li>
@@ -291,18 +512,25 @@ export default function TaSubmissionReviewPage() {
                       ) : null}
 
                       {item.decision ? (
-                        <div className="mt-1 space-y-1 rounded-[4px] border border-border bg-surface-muted/50 px-2.5 py-2 text-xs">
-                          <div className="flex items-center justify-between gap-2">
-                            <span className="font-medium text-foreground">TA decision</span>
-                            <VerdictBadge verdict={item.decision.verdict} />
-                          </div>
-                          {item.decision.evidence && item.decision.evidence.length > 0 ? (
+                        <div className="space-y-1 border-t border-border pt-2 text-xs">
+                          {overridden && taKind ? (
+                            <p className="font-medium text-foreground">
+                              Checker: {VERDICT_META[checkerKind].label} → TA:{' '}
+                              {VERDICT_META[taKind].label}
+                              {taKind === 'violation' &&
+                              typeof item.constraint?.deduction === 'number'
+                                ? ` (−${item.constraint.deduction})`
+                                : ''}
+                            </p>
+                          ) : (
+                            <div className="flex items-center justify-between gap-2">
+                              <span className="font-medium text-foreground">TA decision</span>
+                              <VerdictBadge verdict={item.decision.verdict} />
+                            </div>
+                          )}
+                          {decisionLines.length > 0 ? (
                             <p className="font-mono text-[11px] text-muted">
-                              Lines:{' '}
-                              {item.decision.evidence
-                                .map((e) => e.line)
-                                .filter((n): n is number => typeof n === 'number')
-                                .join(', ')}
+                              Lines {formatLineRanges(decisionLines)}
                             </p>
                           ) : null}
                           <p className="font-mono text-[11px] text-muted">
@@ -310,7 +538,7 @@ export default function TaSubmissionReviewPage() {
                           </p>
                         </div>
                       ) : null}
-                    </button>
+                    </div>
 
                     {!isPublished ? (
                       <div className="flex gap-2 border-t border-border p-3">
@@ -336,8 +564,10 @@ export default function TaSubmissionReviewPage() {
                           triggerLabel={
                             item.verdict === 'violation' ? 'Confirm violation' : 'Mark violation'
                           }
+                          open={violationCode === codeName}
+                          onOpenChange={(open) => setViolationCode(open ? codeName : null)}
                           onSuccess={() => {
-                            setDraftLines([]);
+                            advanceAfterDecision(codeName);
                             void invalidateReviewQueries();
                           }}
                         />
@@ -350,6 +580,31 @@ export default function TaSubmissionReviewPage() {
           </aside>
         </div>
       ) : null}
+
+      <Dialog open={helpOpen} onOpenChange={setHelpOpen}>
+        <DialogBackdrop />
+        <DialogContent>
+          <DialogTitle>Keyboard shortcuts</DialogTitle>
+          <DialogDescription>Shortcuts pause while you type in a field.</DialogDescription>
+          <dl className="mt-4 grid grid-cols-[auto_1fr] gap-x-4 gap-y-2 text-sm">
+            {SHORTCUTS.map((shortcut) => (
+              <div key={shortcut.label} className="contents">
+                <dt className="flex gap-1">
+                  {shortcut.keys.map((key) => (
+                    <kbd
+                      key={key}
+                      className="rounded-[4px] border border-border-strong bg-background px-1.5 font-mono text-xs text-foreground"
+                    >
+                      {key}
+                    </kbd>
+                  ))}
+                </dt>
+                <dd className="text-muted">{shortcut.label}</dd>
+              </div>
+            ))}
+          </dl>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }

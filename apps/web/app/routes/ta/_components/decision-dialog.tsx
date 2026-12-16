@@ -13,7 +13,7 @@ import {
 } from '~/components/ui/dialog';
 import { Field, FieldDescription, FieldError, FieldLabel, Input } from '~/components/ui/field';
 import { ProblemAlert } from '~/components/ui/problem-alert';
-import { parseLineNumbers } from './domain';
+import { formatLineRanges, parseLineNumbers } from './domain';
 
 export interface DecisionDialogProps {
   submissionId: string;
@@ -23,6 +23,9 @@ export interface DecisionDialogProps {
   triggerLabel: string;
   disabled?: boolean;
   onSuccess?: () => void;
+  /** Controlled open state, e.g. for a keyboard shortcut. Omit both to let the trigger own it. */
+  open?: boolean;
+  onOpenChange?: (open: boolean) => void;
 }
 
 export function DecisionDialog({
@@ -33,8 +36,11 @@ export function DecisionDialog({
   triggerLabel,
   disabled = false,
   onSuccess,
+  open: controlledOpen,
+  onOpenChange,
 }: DecisionDialogProps) {
-  const [open, setOpen] = useState(false);
+  const [uncontrolledOpen, setUncontrolledOpen] = useState(false);
+  const open = controlledOpen ?? uncontrolledOpen;
   const [linesInput, setLinesInput] = useState('');
   const [validationError, setValidationError] = useState<string | null>(null);
   const [problemError, setProblemError] = useState<ApiProblemError | null>(null);
@@ -44,13 +50,20 @@ export function DecisionDialog({
     '/v1/submissions/{submissionId}/verdicts/{constraintCode}/decision',
   );
 
-  function handleOpenChange(next: boolean) {
-    setOpen(next);
-    if (next) {
+  // Reset the form whenever the dialog opens, whether the trigger or the parent opened it.
+  const [wasOpen, setWasOpen] = useState(open);
+  if (open !== wasOpen) {
+    setWasOpen(open);
+    if (open) {
       setLinesInput(initialLines.join(', '));
       setValidationError(null);
       setProblemError(null);
     }
+  }
+
+  function setOpen(next: boolean) {
+    if (controlledOpen === undefined) setUncontrolledOpen(next);
+    onOpenChange?.(next);
   }
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
@@ -77,13 +90,14 @@ export function DecisionDialog({
   }
 
   const fieldErrors = problemError?.fieldErrors() ?? {};
+  const preview = parseLineNumbers(linesInput, maxLine);
   const linesError = validationError ?? fieldErrors.lines ?? null;
 
   return (
-    <Dialog open={open} onOpenChange={handleOpenChange}>
+    <Dialog open={open} onOpenChange={setOpen}>
       <DialogTrigger
         disabled={disabled}
-        className="inline-flex h-8 flex-1 cursor-pointer items-center justify-center rounded-[5px] bg-danger px-3 text-xs font-medium text-danger-foreground transition hover:opacity-90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-warning disabled:pointer-events-none disabled:opacity-45"
+        render={<Button type="button" variant="danger" size="sm" className="flex-1" />}
       >
         {triggerLabel}
       </DialogTrigger>
@@ -111,6 +125,7 @@ export function DecisionDialog({
               required
             />
             <FieldDescription>
+              {preview.ok ? `Lines ${formatLineRanges(preview.lines)}. ` : ''}
               Comma- or space-separated integers between 1 and {maxLine}.
             </FieldDescription>
             {linesError ? <FieldError>{linesError}</FieldError> : null}
