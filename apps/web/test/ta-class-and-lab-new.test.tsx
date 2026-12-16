@@ -213,7 +213,7 @@ describe('TaLabNewPage', () => {
     expect(screen.getAllByText('Duplicate constraint code.').length).toBeGreaterThanOrEqual(1);
   });
 
-  it('previews Markdown statements, applies constraint presets, and pairs uploaded .in/.out files', async () => {
+  it('previews Markdown statements, pairs uploaded .in/.out files, and opens date/time pickers', async () => {
     const user = userEvent.setup();
 
     renderTaRoute('/ta/classes/10/labs/new');
@@ -222,9 +222,6 @@ describe('TaLabNewPage', () => {
     await user.click(screen.getByRole('tab', { name: 'Preview' }));
     expect(screen.getByText('Input')).toBeInTheDocument();
     expect(screen.getByText('n')).toBeInTheDocument();
-
-    await user.click(screen.getByRole('button', { name: /\+ NO_STD_SORT/i }));
-    expect(screen.getByDisplayValue('NO_STD_SORT')).toBeInTheDocument();
 
     const fileInput = screen.getByLabelText('Import .in and .out test files');
     const f1In = new File(['3\n3 1 2\n'], '01.in', { type: 'text/plain' });

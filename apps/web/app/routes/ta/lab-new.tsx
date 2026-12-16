@@ -37,19 +37,6 @@ interface TestDraft {
   collapsed?: boolean;
 }
 
-const CONSTRAINT_PRESETS = [
-  {
-    code: 'NO_STD_SORT',
-    text: 'Do not call std::sort or std::stable_sort.',
-    deduction: '3',
-  },
-  {
-    code: 'NO_GLOBALS',
-    text: 'Do not use mutable global variables or arrays.',
-    deduction: '2',
-  },
-] as const;
-
 function lineSummary(text: string): string {
   if (!text) return 'empty';
   const count = text.split('\n').length;
@@ -89,20 +76,6 @@ export default function TaLabNewPage() {
 
   function addConstraint() {
     setConstraints((prev) => [...prev, { id: makeId('c'), code: '', text: '', deduction: '1' }]);
-  }
-
-  function applyConstraintPreset(preset: (typeof CONSTRAINT_PRESETS)[number]) {
-    setConstraints((prev) => {
-      const hasBlankOnly =
-        prev.length === 1 && prev[0]!.code.trim() === '' && prev[0]!.text.trim() === '';
-      const entry: ConstraintDraft = {
-        id: hasBlankOnly ? prev[0]!.id : makeId('c'),
-        code: preset.code,
-        text: preset.text,
-        deduction: preset.deduction,
-      };
-      return hasBlankOnly ? [entry] : [...prev, entry];
-    });
   }
 
   function removeConstraint(id: string) {
@@ -297,20 +270,6 @@ export default function TaLabNewPage() {
               </Button>
             </CardHeader>
             <CardContent className="space-y-4">
-              <div className="flex flex-wrap items-center gap-2">
-                <span className="text-xs text-muted">Quick add:</span>
-                {CONSTRAINT_PRESETS.map((preset) => (
-                  <button
-                    key={preset.code}
-                    type="button"
-                    onClick={() => applyConstraintPreset(preset)}
-                    className="cursor-pointer rounded-[4px] border border-border-strong bg-background px-2 py-1 font-mono text-xs text-foreground transition hover:bg-surface-muted"
-                  >
-                    + {preset.code} (-{preset.deduction})
-                  </button>
-                ))}
-              </div>
-
               {fieldErrors.constraints ? (
                 <p className="text-xs font-medium text-danger">{fieldErrors.constraints}</p>
               ) : null}
