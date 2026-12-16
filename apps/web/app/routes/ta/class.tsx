@@ -1,5 +1,5 @@
 import { useQueries } from '@tanstack/react-query';
-import { ArrowLeft, FlaskConical, Plus, SearchX } from 'lucide-react';
+import { ArrowLeft, ChevronRight, FlaskConical, Plus, SearchX } from 'lucide-react';
 import type { MouseEvent } from 'react';
 import { Link, useNavigate, useParams } from 'react-router';
 import { $api } from '~/api/client';
@@ -8,14 +8,7 @@ import { Badge } from '~/components/ui/badge';
 import { EmptyState } from '~/components/ui/empty-state';
 import { PageHeader } from '~/components/ui/page-header';
 import { ProblemAlert } from '~/components/ui/problem-alert';
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeaderCell,
-  TableRow,
-} from '~/components/ui/table';
+import { Table, TableBody, TableHead, TableHeaderCell, TableRow } from '~/components/ui/table';
 import {
   LAB_PHASE_META,
   deriveLabPhase,
@@ -65,18 +58,33 @@ function describeLabs(rows: LabRow[]): string {
 const NEW_LAB_LINK_CLASS =
   'inline-flex h-9 items-center justify-center gap-2 rounded-[5px] bg-primary px-4 text-sm font-medium text-primary-foreground transition hover:opacity-90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-warning';
 
+/*
+ * One DOM tree for every width: below `sm` each <tr> becomes a three-line grid
+ * (title + chevron, deadline, status + review); from `sm` up it is a table row again.
+ */
+const ROW_CLASS =
+  'grid min-h-[56px] grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-1.5 border-l-[3px] px-4 py-3.5 sm:table-row sm:h-14 sm:p-0';
+const CELL_CLASS = 'block min-w-0 sm:table-cell sm:px-4 sm:py-3 sm:align-middle';
+const TITLE_CELL_CLASS = `${CELL_CLASS} col-start-1 row-start-1`;
+const DEADLINE_CELL_CLASS = `${CELL_CLASS} col-span-2 row-start-2`;
+const STATUS_CELL_CLASS = `${CELL_CLASS} col-start-1 row-start-3`;
+const REVIEW_CELL_CLASS = `${CELL_CLASS} col-start-2 row-start-3 justify-self-end sm:text-left`;
+const CHEVRON_CELL_CLASS = `${CELL_CLASS} col-start-2 row-start-1 sm:pl-0 sm:pr-4`;
+
 function ReviewCell({ review }: { review: ReviewState }) {
   switch (review.kind) {
     case 'pending':
-      return <span className="font-medium text-warning">{review.count} to review</span>;
+      return (
+        <span className="text-[13px] font-semibold text-warning">{review.count} to review</span>
+      );
     case 'ready':
-      return <span className="font-medium text-success">Ready to publish</span>;
+      return <span className="text-[13px] font-medium text-success">Ready to publish</span>;
     case 'loading':
       return (
         <span className="inline-block h-3 w-16 animate-pulse rounded-[3px] bg-surface-muted" />
       );
     case 'none':
-      return <span className="text-muted">—</span>;
+      return null;
   }
 }
 
@@ -84,19 +92,20 @@ function SkeletonRows() {
   return (
     <>
       {[0, 1, 2].map((key) => (
-        <TableRow key={key} className="hover:bg-transparent">
-          <TableCell>
+        <TableRow key={key} className={`${ROW_CLASS} border-l-transparent hover:bg-transparent`}>
+          <td className={TITLE_CELL_CLASS}>
             <span className="block h-3.5 w-40 animate-pulse rounded-[3px] bg-surface-muted" />
-          </TableCell>
-          <TableCell>
+          </td>
+          <td className={DEADLINE_CELL_CLASS}>
             <span className="block h-3 w-32 animate-pulse rounded-[3px] bg-surface-muted" />
-          </TableCell>
-          <TableCell>
+          </td>
+          <td className={STATUS_CELL_CLASS}>
             <span className="block h-5 w-16 animate-pulse rounded-[4px] bg-surface-muted" />
-          </TableCell>
-          <TableCell>
+          </td>
+          <td className={REVIEW_CELL_CLASS}>
             <span className="block h-3 w-20 animate-pulse rounded-[3px] bg-surface-muted" />
-          </TableCell>
+          </td>
+          <td className={CHEVRON_CELL_CLASS} aria-hidden="true" />
         </TableRow>
       ))}
     </>
@@ -253,16 +262,20 @@ export default function TaClassPage() {
           }
         />
       ) : labsQuery.isError ? null : (
-        <Table aria-busy={labsQuery.isPending || undefined}>
-          <TableHead>
+        <Table
+          aria-busy={labsQuery.isPending || undefined}
+          className="block sm:table sm:table-fixed"
+        >
+          <TableHead className="hidden sm:table-header-group">
             <TableRow className="hover:bg-transparent">
-              <TableHeaderCell>Lab</TableHeaderCell>
-              <TableHeaderCell>Deadline ({timeZone})</TableHeaderCell>
-              <TableHeaderCell>Status</TableHeaderCell>
-              <TableHeaderCell>Review</TableHeaderCell>
+              <TableHeaderCell className="border-l-[3px] border-l-transparent">Lab</TableHeaderCell>
+              <TableHeaderCell className="w-[220px]">Deadline ({timeZone})</TableHeaderCell>
+              <TableHeaderCell className="w-[110px]">Status</TableHeaderCell>
+              <TableHeaderCell className="w-[150px]">Review</TableHeaderCell>
+              <TableHeaderCell className="w-9" aria-hidden="true" />
             </TableRow>
           </TableHead>
-          <TableBody>
+          <TableBody className="block sm:table-row-group">
             {labsQuery.isPending ? (
               <SkeletonRows />
             ) : (
@@ -270,32 +283,46 @@ export default function TaClassPage() {
                 const meta = LAB_PHASE_META[row.phase];
                 const relative =
                   row.phase === 'published' ? '' : formatDeadlineRelative(row.deadline);
+                const needsReview = row.review.kind === 'pending';
                 return (
                   <TableRow
                     key={row.id}
-                    className="cursor-pointer"
+                    className={`${ROW_CLASS} cursor-pointer ${
+                      needsReview
+                        ? 'border-l-warning bg-warning-surface/40'
+                        : 'border-l-transparent'
+                    }`}
                     onClick={(event) => handleRowClick(event, row.id)}
                   >
-                    <TableCell>
+                    <td className={TITLE_CELL_CLASS}>
                       <Link
                         to={`/ta/labs/${row.id}`}
-                        className="font-medium text-foreground underline-offset-4 hover:underline"
+                        className="text-[15px] font-semibold text-foreground underline-offset-4 hover:underline sm:text-sm"
                       >
                         {row.title}
                       </Link>
-                    </TableCell>
-                    <TableCell>
-                      <div className="font-mono text-xs text-foreground">
-                        {formatDateTime(row.deadline)}
+                    </td>
+                    <td className={DEADLINE_CELL_CLASS}>
+                      <div className="flex flex-wrap items-baseline gap-x-2 sm:block">
+                        <span className="whitespace-nowrap font-mono text-xs tabular-nums text-foreground sm:block">
+                          {formatDateTime(row.deadline)}
+                        </span>
+                        {relative ? (
+                          <span className="whitespace-nowrap text-xs text-muted sm:block">
+                            {relative}
+                          </span>
+                        ) : null}
                       </div>
-                      {relative ? <div className="text-xs text-muted">{relative}</div> : null}
-                    </TableCell>
-                    <TableCell>
+                    </td>
+                    <td className={STATUS_CELL_CLASS}>
                       <Badge tone={meta.tone}>{meta.label}</Badge>
-                    </TableCell>
-                    <TableCell className="text-xs">
+                    </td>
+                    <td className={REVIEW_CELL_CLASS}>
                       <ReviewCell review={row.review} />
-                    </TableCell>
+                    </td>
+                    <td className={CHEVRON_CELL_CLASS} aria-hidden="true">
+                      <ChevronRight className="h-4 w-4 text-muted" />
+                    </td>
                   </TableRow>
                 );
               })
