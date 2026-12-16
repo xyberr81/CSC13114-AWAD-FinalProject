@@ -6,7 +6,6 @@ import { $api } from '~/api/client';
 import { toApiProblemError } from '~/api/problem';
 import { Badge } from '~/components/ui/badge';
 import { EmptyState } from '~/components/ui/empty-state';
-import { PageHeader } from '~/components/ui/page-header';
 import { ProblemAlert } from '~/components/ui/problem-alert';
 import { Table, TableBody, TableHead, TableHeaderCell, TableRow } from '~/components/ui/table';
 import {
@@ -61,15 +60,28 @@ const NEW_LAB_LINK_CLASS =
 /*
  * One DOM tree for every width: below `sm` each <tr> becomes a three-line grid
  * (title + chevron, deadline, status + review); from `sm` up it is a table row again.
+ * Below `sm` the chevron lives inside the title cell so it sits flush right on every row.
  */
 const ROW_CLASS =
-  'grid min-h-[56px] grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-1.5 border-l-[3px] px-4 py-3.5 sm:table-row sm:h-14 sm:p-0';
+  'grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-1.5 border-l-[3px] px-3.5 py-3 sm:table-row sm:h-16 sm:p-0';
 const CELL_CLASS = 'block min-w-0 sm:table-cell sm:px-4 sm:py-3 sm:align-middle';
-const TITLE_CELL_CLASS = `${CELL_CLASS} col-start-1 row-start-1`;
+const TITLE_CELL_CLASS = `${CELL_CLASS} col-span-2 row-start-1`;
 const DEADLINE_CELL_CLASS = `${CELL_CLASS} col-span-2 row-start-2`;
 const STATUS_CELL_CLASS = `${CELL_CLASS} col-start-1 row-start-3`;
 const REVIEW_CELL_CLASS = `${CELL_CLASS} col-start-2 row-start-3 justify-self-end sm:text-left`;
-const CHEVRON_CELL_CLASS = `${CELL_CLASS} col-start-2 row-start-1 sm:pl-0 sm:pr-4`;
+const CHEVRON_CELL_CLASS = 'hidden sm:table-cell sm:py-3 sm:pr-4 sm:align-middle';
+
+const TITLE_LINK_CLASS: Record<LabPhase, string> = {
+  open: 'font-semibold text-foreground',
+  closed: 'font-semibold text-foreground',
+  published: 'font-medium text-muted',
+};
+
+const ROW_ACCENT_CLASS: Record<LabPhase, string> = {
+  open: 'border-l-primary/50',
+  closed: 'border-l-transparent',
+  published: 'border-l-transparent',
+};
 
 function ReviewCell({ review }: { review: ReviewState }) {
   switch (review.kind) {
@@ -84,7 +96,11 @@ function ReviewCell({ review }: { review: ReviewState }) {
         <span className="inline-block h-3 w-16 animate-pulse rounded-[3px] bg-surface-muted" />
       );
     case 'none':
-      return null;
+      return (
+        <span aria-hidden="true" className="hidden font-mono text-[13px] text-muted/70 sm:inline">
+          —
+        </span>
+      );
   }
 }
 
@@ -228,24 +244,26 @@ export default function TaClassPage() {
         ) : null}
       </div>
 
-      <PageHeader
-        title={currentClass?.name ?? 'Class'}
-        description={description}
-        actions={
-          <>
-            <EnrollStudentDialog
-              classId={classId}
-              classLabel={
-                currentClass ? `${currentClass.code ?? ''} · ${currentClass.name ?? ''}` : undefined
-              }
-            />
-            <Link to={`/ta/classes/${classId}/labs/new`} className={NEW_LAB_LINK_CLASS}>
-              <Plus className="size-3.5" aria-hidden="true" />
-              New lab
-            </Link>
-          </>
-        }
-      />
+      <div className="flex flex-col gap-3 border-b border-border pb-4 sm:flex-row sm:items-end sm:justify-between sm:gap-4">
+        <div className="min-w-0 space-y-1">
+          <h1 className="text-xl font-semibold tracking-tight text-foreground sm:text-2xl">
+            {currentClass?.name ?? 'Class'}
+          </h1>
+          {description ? <p className="text-sm text-muted">{description}</p> : null}
+        </div>
+        <div className="grid grid-cols-2 gap-2.5 max-sm:[&>*]:h-10 sm:flex sm:shrink-0 sm:items-center sm:gap-2">
+          <EnrollStudentDialog
+            classId={classId}
+            classLabel={
+              currentClass ? `${currentClass.code ?? ''} · ${currentClass.name ?? ''}` : undefined
+            }
+          />
+          <Link to={`/ta/classes/${classId}/labs/new`} className={NEW_LAB_LINK_CLASS}>
+            <Plus className="size-3.5" aria-hidden="true" />
+            New lab
+          </Link>
+        </div>
+      </div>
 
       {labsQuery.isError ? <ProblemAlert error={toApiProblemError(labsQuery.error)} /> : null}
 
@@ -290,22 +308,29 @@ export default function TaClassPage() {
                     className={`${ROW_CLASS} cursor-pointer ${
                       needsReview
                         ? 'border-l-warning bg-warning-surface/40'
-                        : 'border-l-transparent'
+                        : ROW_ACCENT_CLASS[row.phase]
                     }`}
                     onClick={(event) => handleRowClick(event, row.id)}
                   >
                     <td className={TITLE_CELL_CLASS}>
-                      <Link
-                        to={`/ta/labs/${row.id}`}
-                        className="text-[15px] font-semibold text-foreground underline-offset-4 hover:underline sm:text-sm"
-                      >
-                        {row.title}
-                      </Link>
+                      <div className="flex w-full items-start justify-between gap-3 sm:block">
+                        <Link
+                          to={`/ta/labs/${row.id}`}
+                          className={`min-w-0 flex-1 text-[15px] underline-offset-4 hover:underline sm:text-sm ${TITLE_LINK_CLASS[row.phase]}`}
+                        >
+                          {row.title}
+                        </Link>
+                        <ChevronRight
+                          className="mt-0.5 h-4 w-4 shrink-0 text-muted sm:hidden"
+                          aria-hidden="true"
+                        />
+                      </div>
                     </td>
                     <td className={DEADLINE_CELL_CLASS}>
                       <div className="flex flex-wrap items-baseline gap-x-2 sm:block">
                         <span className="whitespace-nowrap font-mono text-xs tabular-nums text-foreground sm:block">
                           {formatDateTime(row.deadline)}
+                          <span className="ml-1.5 text-muted sm:hidden">{timeZone}</span>
                         </span>
                         {relative ? (
                           <span className="whitespace-nowrap text-xs text-muted sm:block">
