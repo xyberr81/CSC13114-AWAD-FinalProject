@@ -504,15 +504,22 @@ export default function TaLabNewPage() {
         <aside className="space-y-4 lg:sticky lg:top-20 lg:self-start">
           <Card>
             <CardHeader>
-              <CardTitle>Schedule &amp; limits</CardTitle>
+              <CardTitle>Deadline</CardTitle>
             </CardHeader>
-            <CardContent className="space-y-4">
+            <CardContent>
               <DeadlinePicker
                 value={deadline}
                 onChange={setDeadline}
                 error={fieldErrors.deadline}
               />
+            </CardContent>
+          </Card>
 
+          <Card>
+            <CardHeader>
+              <CardTitle>Runtime limits</CardTitle>
+            </CardHeader>
+            <CardContent>
               <div className="grid grid-cols-2 gap-3">
                 <Field name="timeLimitMs" invalid={Boolean(fieldErrors.timeLimitMs)}>
                   <FieldLabel>Time (ms)</FieldLabel>

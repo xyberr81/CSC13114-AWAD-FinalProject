@@ -35,7 +35,7 @@ export function DeadlinePicker({ value, onChange, error }: DeadlinePickerProps) 
   return (
     <div className="space-y-3">
       <Field name="deadline" invalid={Boolean(error)}>
-        <FieldLabel>Deadline</FieldLabel>
+        <FieldLabel>Date</FieldLabel>
         <DatePicker
           value={date}
           onValueChange={(nextDate) => onChange(combineLocalDateTime(nextDate, time))}
@@ -56,7 +56,7 @@ export function DeadlinePicker({ value, onChange, error }: DeadlinePickerProps) 
       </Field>
 
       <Field name="deadlineTime">
-        <FieldLabel>Time (local)</FieldLabel>
+        <FieldLabel>Time</FieldLabel>
         <TimePicker
           ariaLabel="Deadline time"
           value={time}

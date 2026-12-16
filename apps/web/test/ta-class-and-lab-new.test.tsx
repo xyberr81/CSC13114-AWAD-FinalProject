@@ -136,7 +136,7 @@ describe('TaLabNewPage', () => {
     const statementBox = await screen.findByRole('textbox', { name: /Problem statement/i });
     await user.click(statementBox);
     await user.paste('Sort an array using merge sort.');
-    const deadlineInput = screen.getByLabelText('Deadline');
+    const deadlineInput = screen.getByLabelText('Date');
     await user.clear(deadlineInput);
     await user.type(deadlineInput, '2026-12-20{Enter}');
 
@@ -201,7 +201,7 @@ describe('TaLabNewPage', () => {
     const statementBox = await screen.findByRole('textbox', { name: /Problem statement/i });
     await user.click(statementBox);
     await user.paste('Solve it.');
-    const deadlineInput = screen.getByLabelText('Deadline');
+    const deadlineInput = screen.getByLabelText('Date');
     await user.clear(deadlineInput);
     await user.type(deadlineInput, '2026-12-20{Enter}');
     await user.click(screen.getByRole('button', { name: /Add constraint/i }));
