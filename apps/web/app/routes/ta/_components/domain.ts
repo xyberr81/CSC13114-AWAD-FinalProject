@@ -176,6 +176,76 @@ export function formatDateTime(iso?: string): string {
   }).format(date);
 }
 
+export function getLocalTimeZoneLabel(date: Date = new Date()): string {
+  try {
+    const parts = new Intl.DateTimeFormat(undefined, { timeZoneName: 'short' }).formatToParts(date);
+    const tz = parts.find((part) => part.type === 'timeZoneName')?.value;
+    if (tz) return tz;
+  } catch {
+    // Fallback to numeric offset below
+  }
+  const offsetMinutes = -date.getTimezoneOffset();
+  const sign = offsetMinutes >= 0 ? '+' : '-';
+  const abs = Math.abs(offsetMinutes);
+  const hours = Math.floor(abs / 60);
+  const mins = abs % 60;
+  return mins === 0 ? `GMT${sign}${hours}` : `GMT${sign}${hours}:${String(mins).padStart(2, '0')}`;
+}
+
+function formatDurationShort(absMs: number): string {
+  const minutes = Math.round(absMs / 60_000);
+  if (minutes < 1) return 'now';
+  if (minutes < 60) return `${minutes}m`;
+  const hours = Math.round(absMs / 3_600_000);
+  if (hours < 24) return `${hours}h`;
+  const days = Math.round(absMs / 86_400_000);
+  if (days < 30) return `${days}d`;
+  const months = Math.round(days / 30);
+  return `${months}mo`;
+}
+
+export function formatRelativeTime(iso?: string, now: number = Date.now()): string {
+  if (!iso) return '—';
+  const target = Date.parse(iso);
+  if (Number.isNaN(target)) return '';
+  const diff = target - now;
+  const short = formatDurationShort(Math.abs(diff));
+  if (short === 'now') return 'just now';
+  return diff >= 0 ? `in ${short}` : `${short} ago`;
+}
+
+export function formatDeadlineRelative(iso?: string, now: number = Date.now()): string {
+  if (!iso) return '';
+  const target = Date.parse(iso);
+  if (Number.isNaN(target)) return '';
+  const diff = target - now;
+  const short = formatDurationShort(Math.abs(diff));
+  if (short === 'now') return diff >= 0 ? 'due now' : 'just closed';
+  return diff >= 0 ? `due in ${short}` : `closed ${short} ago`;
+}
+
+export function formatLineRanges(lines: number[]): string {
+  const sorted = [...new Set(lines.filter((n) => Number.isInteger(n) && n > 0))].sort(
+    (a, b) => a - b,
+  );
+  if (sorted.length === 0) return '';
+  const parts: string[] = [];
+  let start = sorted[0]!;
+  let prev = sorted[0]!;
+  for (let i = 1; i < sorted.length; i++) {
+    const curr = sorted[i]!;
+    if (curr === prev + 1) {
+      prev = curr;
+    } else {
+      parts.push(start === prev ? String(start) : `${start}–${prev}`);
+      start = curr;
+      prev = curr;
+    }
+  }
+  parts.push(start === prev ? String(start) : `${start}–${prev}`);
+  return parts.join(', ');
+}
+
 export function toRfc3339Local(localDateTime: string): string {
   const trimmed = localDateTime.trim();
   const match = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})(?::(\d{2}))?$/.exec(trimmed);
