@@ -1,4 +1,5 @@
 import { useQueryClient } from '@tanstack/react-query';
+import { Collapsible, CollapsiblePanel, CollapsibleTrigger } from '@ui-sdk/react/collapsible';
 import { ArrowLeft, ChevronDown, ChevronRight, FileUp, Plus, Trash2 } from 'lucide-react';
 import { useRef, useState, type ChangeEvent, type DragEvent, type FormEvent } from 'react';
 import { Link, useNavigate, useParams } from 'react-router';
@@ -516,40 +517,55 @@ export default function TaLabNewPage() {
           </Card>
 
           <Card>
-            <CardHeader>
-              <CardTitle>Runtime limits</CardTitle>
-            </CardHeader>
-            <CardContent>
-              <div className="grid grid-cols-2 gap-3">
-                <Field name="timeLimitMs" invalid={Boolean(fieldErrors.timeLimitMs)}>
-                  <FieldLabel>Time (ms)</FieldLabel>
-                  <NumberInput
-                    min={1000}
-                    max={5000}
-                    step={500}
-                    value={timeLimitMs}
-                    onValueChange={setTimeLimitMs}
-                  />
-                  {fieldErrors.timeLimitMs ? (
-                    <FieldError>{fieldErrors.timeLimitMs}</FieldError>
-                  ) : null}
-                </Field>
+            <Collapsible
+              defaultOpen={Boolean(fieldErrors.timeLimitMs || fieldErrors.memoryLimitMb)}
+            >
+              <CollapsibleTrigger className="group flex w-full cursor-pointer items-center justify-between gap-2 px-5 py-3.5 text-left transition hover:bg-surface-muted/40 focus-visible:outline-2 focus-visible:outline-warning">
+                <div className="space-y-0.5">
+                  <p className="text-sm font-semibold tracking-tight text-foreground">
+                    Runtime limits
+                  </p>
+                  <p className="font-mono text-xs text-muted tabular-nums">
+                    {timeLimitMs ?? 1000} ms · {memoryLimitMb ?? 256} MB
+                  </p>
+                </div>
+                <ChevronDown
+                  className="size-4 shrink-0 text-muted transition-transform group-data-open:rotate-180"
+                  aria-hidden="true"
+                />
+              </CollapsibleTrigger>
+              <CollapsiblePanel className="border-t border-border px-5 py-4">
+                <div className="grid grid-cols-2 gap-3">
+                  <Field name="timeLimitMs" invalid={Boolean(fieldErrors.timeLimitMs)}>
+                    <FieldLabel>Time (ms)</FieldLabel>
+                    <NumberInput
+                      min={1000}
+                      max={5000}
+                      step={500}
+                      value={timeLimitMs}
+                      onValueChange={setTimeLimitMs}
+                    />
+                    {fieldErrors.timeLimitMs ? (
+                      <FieldError>{fieldErrors.timeLimitMs}</FieldError>
+                    ) : null}
+                  </Field>
 
-                <Field name="memoryLimitMb" invalid={Boolean(fieldErrors.memoryLimitMb)}>
-                  <FieldLabel>Memory (MB)</FieldLabel>
-                  <NumberInput
-                    min={64}
-                    max={512}
-                    step={64}
-                    value={memoryLimitMb}
-                    onValueChange={setMemoryLimitMb}
-                  />
-                  {fieldErrors.memoryLimitMb ? (
-                    <FieldError>{fieldErrors.memoryLimitMb}</FieldError>
-                  ) : null}
-                </Field>
-              </div>
-            </CardContent>
+                  <Field name="memoryLimitMb" invalid={Boolean(fieldErrors.memoryLimitMb)}>
+                    <FieldLabel>Memory (MB)</FieldLabel>
+                    <NumberInput
+                      min={64}
+                      max={512}
+                      step={64}
+                      value={memoryLimitMb}
+                      onValueChange={setMemoryLimitMb}
+                    />
+                    {fieldErrors.memoryLimitMb ? (
+                      <FieldError>{fieldErrors.memoryLimitMb}</FieldError>
+                    ) : null}
+                  </Field>
+                </div>
+              </CollapsiblePanel>
+            </Collapsible>
           </Card>
 
           <Card>

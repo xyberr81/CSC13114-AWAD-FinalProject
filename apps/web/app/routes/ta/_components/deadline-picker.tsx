@@ -29,8 +29,25 @@ function combineLocalDateTime(date: string | null, time: string): string {
   return `${date}T${cleanTime}`;
 }
 
+function localTimeZoneLabel(): string {
+  try {
+    const part = new Intl.DateTimeFormat(undefined, { timeZoneName: 'short' })
+      .formatToParts(new Date())
+      .find((entry) => entry.type === 'timeZoneName')?.value;
+    if (part) return part;
+  } catch {
+    // Fallback below.
+  }
+  const offsetMinutes = -new Date().getTimezoneOffset();
+  const sign = offsetMinutes >= 0 ? '+' : '-';
+  const hours = Math.floor(Math.abs(offsetMinutes) / 60);
+  const mins = Math.abs(offsetMinutes) % 60;
+  return mins === 0 ? `UTC${sign}${hours}` : `UTC${sign}${hours}:${String(mins).padStart(2, '0')}`;
+}
+
 export function DeadlinePicker({ value, onChange, error }: DeadlinePickerProps) {
   const { date, time } = splitLocalDateTime(value);
+  const tzLabel = localTimeZoneLabel();
 
   return (
     <div className="space-y-3">
@@ -56,7 +73,7 @@ export function DeadlinePicker({ value, onChange, error }: DeadlinePickerProps) 
       </Field>
 
       <Field name="deadlineTime">
-        <FieldLabel>Time</FieldLabel>
+        <FieldLabel>Time ({tzLabel})</FieldLabel>
         <TimePicker
           ariaLabel="Deadline time"
           value={time}
