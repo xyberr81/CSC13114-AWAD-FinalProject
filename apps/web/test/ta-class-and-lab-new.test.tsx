@@ -134,7 +134,9 @@ describe('TaLabNewPage', () => {
 
     await user.type(screen.getByLabelText('Title'), 'Lab 02 — Merge Sort');
     await user.type(screen.getByLabelText('Problem statement'), 'Sort an array using merge sort.');
-    await user.type(screen.getByLabelText('Deadline'), '2026-12-20T23:59');
+    const deadlineInput = screen.getByLabelText('Deadline');
+    await user.clear(deadlineInput);
+    await user.type(deadlineInput, '2026-12-20{Enter}');
 
     await user.click(screen.getByRole('button', { name: /Add constraint/i }));
     const codeInputs = screen.getAllByLabelText('Code');
@@ -195,7 +197,9 @@ describe('TaLabNewPage', () => {
 
     await user.type(screen.getByLabelText('Title'), 'Lab 03');
     await user.type(screen.getByLabelText('Problem statement'), 'Solve it.');
-    await user.type(screen.getByLabelText('Deadline'), '2026-12-20T23:59');
+    const deadlineInput = screen.getByLabelText('Deadline');
+    await user.clear(deadlineInput);
+    await user.type(deadlineInput, '2026-12-20{Enter}');
     await user.click(screen.getByRole('button', { name: /Add constraint/i }));
 
     const codeInputs = screen.getAllByLabelText('Code');
@@ -207,5 +211,38 @@ describe('TaLabNewPage', () => {
     const alert = await screen.findByRole('alert');
     expect(alert).toHaveTextContent('Validation failed');
     expect(screen.getAllByText('Duplicate constraint code.').length).toBeGreaterThanOrEqual(1);
+  });
+
+  it('previews Markdown statements, applies constraint presets, and pairs uploaded .in/.out files', async () => {
+    const user = userEvent.setup();
+
+    renderTaRoute('/ta/classes/10/labs/new');
+
+    await user.type(screen.getByLabelText('Problem statement'), '## Input\nRead `n` integers.');
+    await user.click(screen.getByRole('tab', { name: 'Preview' }));
+    expect(screen.getByText('Input')).toBeInTheDocument();
+    expect(screen.getByText('n')).toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: /\+ NO_STD_SORT/i }));
+    expect(screen.getByDisplayValue('NO_STD_SORT')).toBeInTheDocument();
+
+    const fileInput = screen.getByLabelText('Import .in and .out test files');
+    const f1In = new File(['3\n3 1 2\n'], '01.in', { type: 'text/plain' });
+    const f1Out = new File(['1 2 3\n'], '01.out', { type: 'text/plain' });
+    const f2In = new File(['1\n9\n'], '02.in', { type: 'text/plain' });
+    Object.defineProperty(f1In, 'text', { value: () => Promise.resolve('3\n3 1 2\n') });
+    Object.defineProperty(f1Out, 'text', { value: () => Promise.resolve('1 2 3\n') });
+    Object.defineProperty(f2In, 'text', { value: () => Promise.resolve('1\n9\n') });
+
+    await user.upload(fileInput, [f1In, f1Out, f2In]);
+
+    await screen.findByText(/Unmatched: 02\.in/i);
+    expect(screen.getByLabelText('Input #1')).toHaveValue('3\n3 1 2\n');
+    expect(screen.getByLabelText('Expected output #1')).toHaveValue('1 2 3\n');
+
+    await user.click(screen.getByRole('button', { name: 'Open calendar' }));
+    expect(screen.getByRole('grid')).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: '18:00' }));
+    expect(screen.getByLabelText('Deadline time')).toHaveValue('18:00');
   });
 });
