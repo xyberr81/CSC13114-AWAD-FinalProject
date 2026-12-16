@@ -65,6 +65,7 @@ import {
   parseStoredLabDraft,
   readDroppedFiles,
   sumDeductions,
+  testReadiness,
   textStats,
   validateLabDraft,
   type LabDraftValues,
@@ -106,6 +107,9 @@ const COLLAPSE_IMPORT_ABOVE = 3;
 const LEAVE_MESSAGE = 'Leave this page? Your draft stays saved in this browser.';
 const SEGMENT_ITEM_CLASS =
   'h-6 cursor-pointer rounded-[4px] px-2 text-xs font-medium text-muted transition hover:text-foreground focus-visible:outline-2 focus-visible:outline-warning data-checked:bg-surface-muted data-checked:text-foreground';
+/** Field labels read at 13px here; `!` beats the shared FieldLabel's text-xs. */
+const LABEL_CLASS = 'text-[13px]!';
+const RAIL_CARD_HEADER = 'px-4 pt-4 pb-2';
 const FOCUSABLE = 'input:not([type="file"]), textarea, [contenteditable="true"], [tabindex="-1"]';
 
 function hasTestContent(test: { input: string; expectedOutput: string }): boolean {
@@ -491,12 +495,24 @@ export default function TaLabNewPage() {
   const deadlineRelative = formatDeadlineRelative(toRfc3339Local(deadline));
   const limitsHaveErrors = Boolean(fieldErrors.timeLimitMs || fieldErrors.memoryLimitMb);
 
+  const testsReadiness = testReadiness(tests);
+  if (testsReadiness.filled === 0) sectionIncomplete.add('tests');
+  const sectionIds: SectionId[] = ['statement', 'constraints', 'tests', 'deadline'];
+  const readyCount = sectionIds.filter(
+    (section) => !sectionErrors.has(section) && !sectionIncomplete.has(section),
+  ).length;
+
   function SectionStatus({ section }: { section: SectionId }) {
     if (sectionErrors.has(section)) {
       return <CircleAlert className="size-3.5 text-danger" aria-label="Needs attention" />;
     }
     if (sectionIncomplete.has(section)) {
-      return <CircleDashed className="size-3.5 text-muted" aria-label="Incomplete" />;
+      return (
+        <CircleDashed
+          className={['size-3.5', section === 'tests' ? 'text-warning' : 'text-muted'].join(' ')}
+          aria-label="Incomplete"
+        />
+      );
     }
     return <CircleCheck className="size-3.5 text-success" aria-label="Ready" />;
   }
@@ -506,14 +522,21 @@ export default function TaLabNewPage() {
     {
       section: 'constraints',
       label: 'Constraints',
-      value: `${constraints.length} · ${deductionSummary.total} / 10 pts`,
+      value: `${constraints.length} ${constraints.length === 1 ? 'rule' : 'rules'} · −${deductionSummary.total} / 10 pts`,
     },
-    { section: 'tests', label: 'Test cases', value: `${tests.length} / ${LAB_LIMITS.testsMax}` },
+    {
+      section: 'tests',
+      label: 'Test cases',
+      value:
+        testsReadiness.empty > 0
+          ? `${testsReadiness.empty} empty`
+          : `${tests.length} / ${LAB_LIMITS.testsMax}`,
+    },
     { section: 'deadline', label: 'Deadline', value: deadlineRelative || 'Not set' },
   ];
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-6 pb-24 sm:pb-0">
       <Link
         to={`/ta/classes/${classId}`}
         onClick={confirmLeave}
@@ -565,7 +588,7 @@ export default function TaLabNewPage() {
 
                 <TabsPanel value="write" keepMounted className="space-y-4">
                   <Field name="title" invalid={Boolean(fieldErrors.title)}>
-                    <FieldLabel>Title</FieldLabel>
+                    <FieldLabel className={LABEL_CLASS}>Title</FieldLabel>
                     <Input
                       placeholder="Lab 02 — Merge Sort"
                       value={title}
@@ -576,16 +599,18 @@ export default function TaLabNewPage() {
                   </Field>
 
                   <div className="flex flex-col gap-1.5">
-                    <span id="statement-label" className="text-xs font-medium text-foreground">
+                    <span id="statement-label" className="sr-only">
                       Problem statement (Markdown)
                     </span>
-                    <MarkdownEditor
-                      ariaLabelledBy="statement-label"
-                      value={statement}
-                      onValueChange={setStatement}
-                      invalid={Boolean(fieldErrors.statement)}
-                      placeholder="Write the problem statement. Type ## for headings, `code` for inline code, or - for lists…"
-                    />
+                    <div className="[&_.ProseMirror]:min-h-[220px]">
+                      <MarkdownEditor
+                        ariaLabelledBy="statement-label"
+                        value={statement}
+                        onValueChange={setStatement}
+                        invalid={Boolean(fieldErrors.statement)}
+                        placeholder="Write the problem statement. Type ## for headings, `code` for inline code, or - for lists…"
+                      />
+                    </div>
                     {fieldErrors.statement ? (
                       <p className="text-xs font-medium text-danger">{fieldErrors.statement}</p>
                     ) : null}
@@ -647,9 +672,9 @@ export default function TaLabNewPage() {
                 Add constraint
               </Button>
             </CardHeader>
-            <CardContent className="space-y-4">
+            <CardContent className="divide-y divide-border">
               {fieldErrors.constraints ? (
-                <p data-invalid="" tabIndex={-1} className="text-xs font-medium text-danger">
+                <p data-invalid="" tabIndex={-1} className="pb-3 text-xs font-medium text-danger">
                   {fieldErrors.constraints}
                 </p>
               ) : null}
@@ -659,17 +684,14 @@ export default function TaLabNewPage() {
                 const textErr = fieldErrors[`constraints/${idx}/text`];
                 const deductionErr = fieldErrors[`constraints/${idx}/deduction`];
                 return (
-                  <div
-                    key={item.id}
-                    className="space-y-3 rounded-[5px] border border-border bg-background/50 p-4"
-                  >
+                  <div key={item.id} className="space-y-3 py-4 first:pt-0 last:pb-0">
                     <div className="flex flex-wrap items-end gap-3">
                       <Field
                         name={`constraints-${idx}-code`}
                         invalid={Boolean(codeErr)}
                         className="min-w-40 flex-1"
                       >
-                        <FieldLabel>Code</FieldLabel>
+                        <FieldLabel className={LABEL_CLASS}>Code</FieldLabel>
                         <Input
                           className="font-mono"
                           placeholder={idx === 0 ? 'NO_STD_SORT' : nextSuggestedCode}
@@ -685,7 +707,7 @@ export default function TaLabNewPage() {
                         invalid={Boolean(deductionErr)}
                         className="w-32"
                       >
-                        <FieldLabel>Deduction</FieldLabel>
+                        <FieldLabel className={LABEL_CLASS}>Deduction</FieldLabel>
                         <NumberInput
                           min={0}
                           max={10}
@@ -706,6 +728,7 @@ export default function TaLabNewPage() {
                           type="button"
                           variant="ghost"
                           size="icon"
+                          className="min-h-9 min-w-9 sm:min-h-8 sm:min-w-8"
                           aria-label={`Move constraint ${idx + 1} up`}
                           disabled={idx === 0}
                           onClick={() => moveConstraint(idx, -1)}
@@ -716,6 +739,7 @@ export default function TaLabNewPage() {
                           type="button"
                           variant="ghost"
                           size="icon"
+                          className="min-h-9 min-w-9 sm:min-h-8 sm:min-w-8"
                           aria-label={`Move constraint ${idx + 1} down`}
                           disabled={idx === constraints.length - 1}
                           onClick={() => moveConstraint(idx, 1)}
@@ -726,6 +750,7 @@ export default function TaLabNewPage() {
                           type="button"
                           variant="ghost"
                           size="icon"
+                          className="min-h-9 min-w-9 sm:min-h-8 sm:min-w-8"
                           aria-label={`Remove constraint ${idx + 1}`}
                           disabled={constraints.length <= 1}
                           onClick={() => removeConstraint(item.id)}
@@ -736,7 +761,7 @@ export default function TaLabNewPage() {
                     </div>
 
                     <Field name={`constraints-${idx}-text`} invalid={Boolean(textErr)}>
-                      <FieldLabel>Description</FieldLabel>
+                      <FieldLabel className={LABEL_CLASS}>Description</FieldLabel>
                       <Textarea
                         placeholder="Do not call std::sort or std::stable_sort."
                         value={item.text}
@@ -919,35 +944,32 @@ export default function TaLabNewPage() {
                 </p>
               ) : null}
 
-              <div className="space-y-3">
+              <div className="divide-y divide-border border-t border-border">
                 {tests.map((item, idx) => {
                   const inputErr = fieldErrors[`tests/${idx}/input`];
                   const outputErr = fieldErrors[`tests/${idx}/expectedOutput`];
                   const isCollapsed = Boolean(item.collapsed) && !inputErr && !outputErr;
                   const warnings = expectedOutputWarnings(item.expectedOutput);
                   return (
-                    <div
-                      key={item.id}
-                      className="rounded-[5px] border border-border bg-background/50"
-                    >
-                      <div className="flex flex-wrap items-center justify-between gap-2 px-3 py-2">
-                        <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1">
-                          <button
-                            type="button"
-                            aria-expanded={!isCollapsed}
-                            onClick={() => updateTest(item.id, { collapsed: !isCollapsed })}
-                            className="inline-flex cursor-pointer items-center gap-1.5 text-xs font-medium text-foreground hover:text-foreground/80"
-                          >
-                            {isCollapsed ? (
-                              <ChevronRight className="size-3.5 text-muted" aria-hidden="true" />
-                            ) : (
-                              <ChevronDown className="size-3.5 text-muted" aria-hidden="true" />
-                            )}
-                            <span className="font-mono">
-                              Test #{idx + 1}
-                              {item.label ? ` · ${item.label}` : ''}
-                            </span>
-                          </button>
+                    <div key={item.id}>
+                      <div className="flex flex-wrap items-center gap-x-3 gap-y-0.5 py-2">
+                        <button
+                          type="button"
+                          aria-expanded={!isCollapsed}
+                          onClick={() => updateTest(item.id, { collapsed: !isCollapsed })}
+                          className="order-1 inline-flex min-h-9 cursor-pointer items-center gap-1.5 text-xs font-medium text-foreground hover:text-foreground/80 sm:min-h-8"
+                        >
+                          {isCollapsed ? (
+                            <ChevronRight className="size-3.5 text-muted" aria-hidden="true" />
+                          ) : (
+                            <ChevronDown className="size-3.5 text-muted" aria-hidden="true" />
+                          )}
+                          <span className="font-mono">
+                            Test #{idx + 1}
+                            {item.label ? ` · ${item.label}` : ''}
+                          </span>
+                        </button>
+                        <div className="order-3 flex basis-full flex-wrap gap-x-3 gap-y-0.5 pb-1 sm:order-2 sm:min-w-0 sm:flex-1 sm:basis-auto sm:pb-0">
                           <span className="font-mono text-[11px] text-muted tabular-nums">
                             in {describeText(item.input)} · out {describeText(item.expectedOutput)}
                           </span>
@@ -957,11 +979,12 @@ export default function TaLabNewPage() {
                             </span>
                           ) : null}
                         </div>
-                        <div className="flex items-center gap-1">
+                        <div className="order-2 ml-auto flex items-center gap-1 sm:order-3">
                           <Button
                             type="button"
                             variant="ghost"
                             size="sm"
+                            className="min-h-9 sm:min-h-8"
                             aria-label={`Copy as example (test ${idx + 1})`}
                             onClick={() => copyTestAsExample(idx)}
                           >
@@ -971,6 +994,7 @@ export default function TaLabNewPage() {
                             type="button"
                             variant="ghost"
                             size="icon"
+                            className="min-h-9 min-w-9 sm:min-h-8 sm:min-w-8"
                             aria-label={`Remove test case ${idx + 1}`}
                             disabled={tests.length <= 1}
                             onClick={() => removeTest(item.id)}
@@ -981,9 +1005,9 @@ export default function TaLabNewPage() {
                       </div>
 
                       {!isCollapsed ? (
-                        <div className="grid gap-3 border-t border-border p-4 sm:grid-cols-2">
+                        <div className="grid gap-3 pb-4 sm:grid-cols-2">
                           <Field name={`tests-${idx}-input`} invalid={Boolean(inputErr)}>
-                            <FieldLabel>Input #{idx + 1}</FieldLabel>
+                            <FieldLabel className={LABEL_CLASS}>Input #{idx + 1}</FieldLabel>
                             <Textarea
                               className="min-h-20 max-h-64 resize-y font-mono text-xs [field-sizing:content]"
                               placeholder={'3\n3 1 2'}
@@ -995,7 +1019,9 @@ export default function TaLabNewPage() {
                           </Field>
 
                           <Field name={`tests-${idx}-expectedOutput`} invalid={Boolean(outputErr)}>
-                            <FieldLabel>Expected output #{idx + 1}</FieldLabel>
+                            <FieldLabel className={LABEL_CLASS}>
+                              Expected output #{idx + 1}
+                            </FieldLabel>
                             <Textarea
                               className="min-h-20 max-h-64 resize-y font-mono text-xs [field-sizing:content]"
                               placeholder="1 2 3"
@@ -1017,18 +1043,18 @@ export default function TaLabNewPage() {
           </Card>
         </div>
 
-        <aside className="space-y-4 lg:sticky lg:top-20 lg:self-start">
+        <aside className="space-y-3 lg:sticky lg:top-16 lg:self-start">
           <Card id="section-deadline" className="scroll-mt-20">
-            <CardHeader>
+            <div className={RAIL_CARD_HEADER}>
               <CardTitle>Deadline</CardTitle>
-            </CardHeader>
-            <CardContent>
+            </div>
+            <div className="px-4 pb-4">
               <DeadlinePicker
                 value={deadline}
                 onChange={setDeadline}
                 error={fieldErrors.deadline}
               />
-            </CardContent>
+            </div>
           </Card>
 
           <Card>
@@ -1036,7 +1062,7 @@ export default function TaLabNewPage() {
               open={limitsOpen || limitsHaveErrors}
               onOpenChange={(next) => setLimitsOpen(next)}
             >
-              <CollapsibleTrigger className="group flex w-full cursor-pointer items-center justify-between gap-2 px-5 py-3.5 text-left transition hover:bg-surface-muted/40 focus-visible:outline-2 focus-visible:outline-warning">
+              <CollapsibleTrigger className="group flex w-full cursor-pointer items-center justify-between gap-2 px-4 py-3 text-left transition hover:bg-surface-muted/40 focus-visible:outline-2 focus-visible:outline-warning">
                 <div className="space-y-0.5">
                   <p className="text-sm font-semibold tracking-tight text-foreground">
                     Runtime limits
@@ -1051,10 +1077,10 @@ export default function TaLabNewPage() {
                   aria-hidden="true"
                 />
               </CollapsibleTrigger>
-              <CollapsiblePanel className="border-t border-border px-5 py-4">
+              <CollapsiblePanel className="border-t border-border p-4">
                 <div className="grid grid-cols-2 gap-3">
                   <Field name="timeLimitMs" invalid={Boolean(fieldErrors.timeLimitMs)}>
-                    <FieldLabel>Time (ms)</FieldLabel>
+                    <FieldLabel className={LABEL_CLASS}>Time (ms)</FieldLabel>
                     <NumberInput
                       min={LAB_LIMITS.timeLimitMs.min}
                       max={LAB_LIMITS.timeLimitMs.max}
@@ -1068,7 +1094,7 @@ export default function TaLabNewPage() {
                   </Field>
 
                   <Field name="memoryLimitMb" invalid={Boolean(fieldErrors.memoryLimitMb)}>
-                    <FieldLabel>Memory (MB)</FieldLabel>
+                    <FieldLabel className={LABEL_CLASS}>Memory (MB)</FieldLabel>
                     <NumberInput
                       min={LAB_LIMITS.memoryLimitMb.min}
                       max={LAB_LIMITS.memoryLimitMb.max}
@@ -1086,10 +1112,10 @@ export default function TaLabNewPage() {
           </Card>
 
           <Card>
-            <CardHeader>
+            <div className={RAIL_CARD_HEADER}>
               <CardTitle>Summary</CardTitle>
-            </CardHeader>
-            <CardContent className="space-y-4">
+            </div>
+            <div className="space-y-3 px-4 pb-4">
               <nav aria-label="Form sections">
                 <ul className="-mx-2 space-y-0.5 text-xs">
                   {summaryRows.map((row) => (
@@ -1147,33 +1173,36 @@ export default function TaLabNewPage() {
                 </p>
               ) : null}
 
-              <div className="flex flex-col gap-2 pt-1">
-                {attentionCount > 0 ? (
-                  <p className="text-xs font-medium text-danger">
-                    {attentionCount} {attentionCount === 1 ? 'field needs' : 'fields need'}{' '}
-                    attention
-                  </p>
-                ) : null}
-                <Button
-                  type="submit"
-                  className="w-full"
-                  disabled={createLabMutation.isPending || payloadOverLimit}
-                >
-                  {createLabMutation.isPending ? 'Creating lab…' : 'Create lab'}
-                </Button>
-                <p className="text-center text-[11px] text-muted">
-                  <kbd className="font-mono">Ctrl</kbd> + <kbd className="font-mono">Enter</kbd> to
-                  create
+              {attentionCount > 0 ? (
+                <p className="text-xs font-medium text-danger">
+                  {attentionCount} {attentionCount === 1 ? 'field needs' : 'fields need'} attention
+                </p>
+              ) : null}
+
+              <div className="fixed inset-x-0 bottom-0 z-20 flex items-center gap-2 border-t border-border bg-surface/95 px-4 py-3 backdrop-blur sm:static sm:z-auto sm:flex-wrap sm:border-0 sm:bg-transparent sm:p-0 sm:backdrop-blur-none">
+                <p className="mr-auto font-mono text-xs text-muted tabular-nums sm:hidden">
+                  {readyCount} of {sectionIds.length} ready
                 </p>
                 <Link
                   to={`/ta/classes/${classId}`}
                   onClick={confirmLeave}
-                  className="inline-flex h-9 items-center justify-center rounded-[5px] px-4 text-sm font-medium text-muted transition hover:bg-surface-muted hover:text-foreground"
+                  className="inline-flex h-9 items-center justify-center rounded-[5px] px-3 text-sm font-medium text-muted transition hover:bg-surface-muted hover:text-foreground sm:order-2"
                 >
                   Cancel
                 </Link>
+                <Button
+                  type="submit"
+                  className="sm:order-1 sm:flex-1"
+                  disabled={createLabMutation.isPending || payloadOverLimit}
+                >
+                  {createLabMutation.isPending ? 'Creating lab…' : 'Create lab'}
+                </Button>
+                <p className="hidden w-full text-center text-[11px] text-muted sm:order-3 sm:block">
+                  <kbd className="font-mono">Ctrl</kbd> + <kbd className="font-mono">Enter</kbd> to
+                  create
+                </p>
               </div>
-            </CardContent>
+            </div>
           </Card>
         </aside>
       </form>

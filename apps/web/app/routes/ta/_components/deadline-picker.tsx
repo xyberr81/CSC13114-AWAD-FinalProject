@@ -50,7 +50,7 @@ export function DeadlinePicker({ value, onChange, error }: DeadlinePickerProps) 
   return (
     <div className="space-y-3">
       <Field name="deadline" invalid={Boolean(error)}>
-        <FieldLabel>Date</FieldLabel>
+        <FieldLabel className="text-[13px]!">Date</FieldLabel>
         <DatePicker
           value={date}
           onValueChange={(nextDate) => onChange(combineLocalDateTime(nextDate, time))}
@@ -61,7 +61,7 @@ export function DeadlinePicker({ value, onChange, error }: DeadlinePickerProps) 
               key={preset.label}
               type="button"
               onClick={() => onChange(defaultDeadlineLocal(preset.days))}
-              className="cursor-pointer rounded-[4px] border border-border-strong bg-background px-2 py-0.5 font-mono text-[11px] text-muted transition hover:bg-surface-muted hover:text-foreground"
+              className="inline-flex min-h-[34px] cursor-pointer items-center rounded-[4px] border border-border-strong bg-background px-2.5 font-mono sm:min-h-[28px] sm:px-2 text-[11px] text-muted transition hover:bg-surface-muted hover:text-foreground"
             >
               {preset.label}
             </button>
@@ -71,7 +71,7 @@ export function DeadlinePicker({ value, onChange, error }: DeadlinePickerProps) 
       </Field>
 
       <Field name="deadlineTime">
-        <FieldLabel>Time ({tzLabel})</FieldLabel>
+        <FieldLabel className="text-[13px]!">Time ({tzLabel})</FieldLabel>
         <TimePicker
           ariaLabel="Deadline time"
           value={time}
@@ -92,7 +92,7 @@ export function DeadlinePicker({ value, onChange, error }: DeadlinePickerProps) 
                 onChange(combineLocalDateTime(date, preset));
               }}
               className={[
-                'cursor-pointer rounded-[4px] border px-2 py-0.5 font-mono text-[11px] transition',
+                'inline-flex min-h-[34px] cursor-pointer items-center rounded-[4px] border px-2.5 font-mono text-[11px] transition sm:min-h-[28px] sm:px-2',
                 'disabled:cursor-not-allowed disabled:opacity-45',
                 date && time === preset
                   ? 'border-foreground bg-surface-muted font-medium text-foreground'

@@ -128,6 +128,15 @@ export function sumDeductions(constraints: ReadonlyArray<{ deduction: string }>)
   return { total, exceedsTen: total > 10 };
 }
 
+/** A test counts as filled when both its input and expected output have non-blank text. */
+export function testReadiness(tests: ReadonlyArray<{ input: string; expectedOutput: string }>): {
+  filled: number;
+  empty: number;
+} {
+  const filled = tests.filter((t) => t.input.trim() !== '' && t.expectedOutput.trim() !== '');
+  return { filled: filled.length, empty: tests.length - filled.length };
+}
+
 // Limits from contract §4.1 (POST /v1/classes/{classId}/labs).
 export const LAB_LIMITS = {
   titleMax: 200,
