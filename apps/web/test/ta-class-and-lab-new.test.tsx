@@ -242,7 +242,12 @@ describe('TaLabNewPage', () => {
 
     await user.click(screen.getByRole('button', { name: 'Open calendar' }));
     expect(screen.getByRole('grid')).toBeInTheDocument();
-    await user.click(screen.getByRole('button', { name: '18:00' }));
-    expect(screen.getByLabelText('Deadline time')).toHaveValue('18:00');
+    await user.keyboard('{Escape}');
+
+    await user.click(screen.getByRole('button', { name: 'Open time picker' }));
+    expect(screen.getByText('Select time')).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: '14' }));
+    await user.click(screen.getByRole('button', { name: '30' }));
+    expect(screen.getByLabelText('Deadline time')).toHaveValue('14:30');
   });
 });
