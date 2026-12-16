@@ -74,9 +74,20 @@ export function nextSelection(
   return [...set].sort((a, b) => a - b);
 }
 
-function scrollLineIntoView(container: HTMLElement | null, line: number) {
+/**
+ * Scrolls a line into view. With `keepPage`, only the code panel's own scroll position may move:
+ * the page stays where the reader left it, so opening a submission never drags the sticky
+ * header over the breadcrumb.
+ */
+function scrollLineIntoView(container: HTMLElement | null, line: number, keepPage = false) {
   const row = container?.querySelector<HTMLElement>(`[data-line="${line}"]`);
   if (!row || typeof row.scrollIntoView !== 'function') return;
+  if (keepPage) {
+    const { scrollX, scrollY } = window;
+    row.scrollIntoView({ block: 'nearest', inline: 'nearest', behavior: 'auto' });
+    if (window.scrollX !== scrollX || window.scrollY !== scrollY) window.scrollTo(scrollX, scrollY);
+    return;
+  }
   const reduce =
     typeof window.matchMedia === 'function' &&
     window.matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -107,12 +118,16 @@ export function CodeViewer({
   const anchorRef = useRef<number | null>(null);
   const firstHighlighted = highlightedLines.length > 0 ? Math.min(...highlightedLines) : null;
 
-  // Scroll when the active verdict changes, not when its evidence refetches.
+  // Scroll when the active verdict changes, not when its evidence refetches. The first verdict
+  // shown on mount must not move the page, only a verdict the reader picks may.
   const scrolledForCode = useRef<string | undefined>(undefined);
   useEffect(() => {
     if (activeConstraintCode === scrolledForCode.current) return;
+    const initial = scrolledForCode.current === undefined;
     scrolledForCode.current = activeConstraintCode;
-    if (firstHighlighted !== null) scrollLineIntoView(containerRef.current, firstHighlighted);
+    if (firstHighlighted !== null) {
+      scrollLineIntoView(containerRef.current, firstHighlighted, initial);
+    }
   }, [activeConstraintCode, firstHighlighted]);
 
   useEffect(() => {
@@ -150,115 +165,128 @@ export function CodeViewer({
       aria-label="Source code"
       className="overflow-hidden rounded-[6px] border border-border bg-surface"
     >
-      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border px-4 py-2 text-xs text-muted">
-        <span className="font-mono">
+      <div className="flex min-h-9 items-center justify-between gap-3 border-b border-border px-4 py-1.5 text-xs whitespace-nowrap text-muted">
+        <span className="shrink-0 font-mono">
           C++ · {lines.length} {lines.length === 1 ? 'line' : 'lines'}
         </span>
-        <div className="flex items-center gap-3">
+        <div className="flex min-w-0 items-center gap-3">
           {interactive ? (
-            <span className="font-mono" aria-live="polite">
-              {selectedLines.length > 0
-                ? `Lines ${formatLineRanges(selectedLines)}`
-                : 'Click line numbers to select evidence, Shift+click for a range'}
+            <span
+              className={[
+                'font-mono',
+                selectedLines.length > 0 ? 'font-semibold text-danger' : '',
+              ].join(' ')}
+              aria-live="polite"
+              title="Click line numbers to select evidence, Shift+click for a range"
+            >
+              {selectedLines.length > 0 ? `Lines ${formatLineRanges(selectedLines)}` : null}
             </span>
           ) : null}
           {activeConstraintCode ? (
-            <span>
+            <span className="truncate">
               Evidence for <code className="font-mono text-foreground">{activeConstraintCode}</code>
             </span>
           ) : null}
         </div>
       </div>
 
-      <pre
-        ref={containerRef}
-        className="overflow-x-auto py-2 font-mono text-[13px] leading-6 [font-variant-ligatures:none]"
-      >
-        {lines.map((text, index) => {
-          const lineNumber = index + 1;
-          const isSelected = selectedSet.has(lineNumber);
-          const isHighlighted = highlightedSet.has(lineNumber);
-          const lineMarks = marksByLine.get(lineNumber) ?? [];
-          const lineCallouts = calloutsByLine.get(lineNumber) ?? [];
+      <div className="relative">
+        <pre
+          ref={containerRef}
+          className="overflow-x-auto py-2 font-mono text-[13px] leading-6 [font-variant-ligatures:none]"
+        >
+          {lines.map((text, index) => {
+            const lineNumber = index + 1;
+            const isSelected = selectedSet.has(lineNumber);
+            const isHighlighted = highlightedSet.has(lineNumber);
+            const lineMarks = marksByLine.get(lineNumber) ?? [];
+            const lineCallouts = calloutsByLine.get(lineNumber) ?? [];
 
-          const rowClass = isSelected
-            ? 'border-l-danger bg-danger-surface'
-            : isHighlighted
-              ? highlightGutter
-              : 'border-l-transparent';
+            const rowClass = isSelected
+              ? 'border-l-danger bg-danger-surface'
+              : isHighlighted
+                ? highlightGutter
+                : lineMarks.length > 0
+                  ? 'border-l-transparent bg-surface-muted/60'
+                  : 'border-l-transparent';
 
-          return (
-            <Fragment key={lineNumber}>
-              <div data-line={lineNumber} className={['flex border-l-2', rowClass].join(' ')}>
-                <span className="flex w-2 shrink-0 items-stretch gap-px py-0.5 pl-0.5">
-                  {lineMarks.map((mark) => (
+            return (
+              <Fragment key={lineNumber}>
+                <div data-line={lineNumber} className={['flex border-l-2', rowClass].join(' ')}>
+                  <span className="flex w-3 shrink-0 items-stretch gap-px py-0.5 pl-0.5">
+                    {lineMarks.map((mark) => (
+                      <button
+                        key={mark.code}
+                        type="button"
+                        tabIndex={-1}
+                        title={mark.code}
+                        aria-label={`Show ${mark.code} (line ${lineNumber})`}
+                        onClick={() => onSelectVerdict?.(mark.code)}
+                        className={[
+                          'w-[3px] cursor-pointer rounded-full transition-opacity',
+                          TICK_CLASS[mark.kind],
+                          mark.code === activeConstraintCode ? 'opacity-100' : 'opacity-50',
+                        ].join(' ')}
+                      />
+                    ))}
+                  </span>
+                  {interactive ? (
                     <button
-                      key={mark.code}
                       type="button"
-                      tabIndex={-1}
-                      title={mark.code}
-                      aria-label={`Show ${mark.code} (line ${lineNumber})`}
-                      onClick={() => onSelectVerdict?.(mark.code)}
+                      onClick={(event) => handleGutterClick(event, lineNumber)}
+                      aria-pressed={isSelected}
+                      aria-label={`Toggle line ${lineNumber}`}
                       className={[
-                        'w-0.5 cursor-pointer rounded-full transition-opacity',
-                        TICK_CLASS[mark.kind],
-                        mark.code === activeConstraintCode ? 'opacity-100' : 'opacity-50',
+                        'group relative w-10 shrink-0 cursor-pointer pr-4 text-right select-none tabular-nums transition-colors',
+                        'hover:text-foreground focus-visible:outline-2 focus-visible:outline-warning',
+                        isSelected ? 'font-semibold text-danger' : 'text-muted/70',
                       ].join(' ')}
-                    />
-                  ))}
-                </span>
-                {interactive ? (
-                  <button
-                    type="button"
-                    onClick={(event) => handleGutterClick(event, lineNumber)}
-                    aria-pressed={isSelected}
-                    aria-label={`Toggle line ${lineNumber}`}
+                    >
+                      {isSelected ? null : (
+                        <span
+                          aria-hidden="true"
+                          className="absolute left-0 text-muted opacity-0 transition-opacity group-hover:opacity-100 group-focus-visible:opacity-100"
+                        >
+                          +
+                        </span>
+                      )}
+                      {lineNumber}
+                    </button>
+                  ) : (
+                    <span className="w-10 shrink-0 pr-4 text-right text-muted/70 select-none tabular-nums">
+                      {lineNumber}
+                    </span>
+                  )}
+                  <code className="pr-4 whitespace-pre">{text || ' '}</code>
+                </div>
+                {lineCallouts.map((callout, idx) => (
+                  <div
+                    key={`callout-${lineNumber}-${idx}`}
                     className={[
-                      'group relative w-10 shrink-0 cursor-pointer pr-4 text-right select-none tabular-nums transition-colors',
-                      'hover:text-foreground focus-visible:outline-2 focus-visible:outline-warning',
-                      isSelected ? 'font-semibold text-danger' : 'text-muted/70',
+                      'my-1 mr-4 ml-13 border-l-[3px] bg-surface-muted px-3 py-1.5 font-mono text-xs leading-5 whitespace-normal',
+                      CALLOUT_BORDER[highlightVerdict],
                     ].join(' ')}
                   >
-                    {isSelected ? null : (
-                      <span
-                        aria-hidden="true"
-                        className="absolute left-0 text-muted opacity-0 transition-opacity group-hover:opacity-100 group-focus-visible:opacity-100"
-                      >
-                        +
-                      </span>
-                    )}
-                    {lineNumber}
-                  </button>
-                ) : (
-                  <span className="w-10 shrink-0 pr-4 text-right text-muted/70 select-none tabular-nums">
-                    {lineNumber}
-                  </span>
-                )}
-                <code className="pr-4 whitespace-pre">{text || ' '}</code>
-              </div>
-              {lineCallouts.map((callout, idx) => (
-                <div
-                  key={`callout-${lineNumber}-${idx}`}
-                  className={[
-                    'my-1 mr-4 ml-12 border-l-2 bg-surface-muted px-3 py-1.5 font-sans text-xs leading-5 whitespace-normal',
-                    CALLOUT_BORDER[highlightVerdict],
-                  ].join(' ')}
-                >
-                  {activeConstraintCode ? (
-                    <code className="mr-2 font-mono font-semibold text-foreground">
-                      {activeConstraintCode}
-                    </code>
-                  ) : null}
-                  <span className="text-foreground">{callout.text}</span>
-                  {calloutSource ? (
-                    <span className="ml-2 font-mono text-[11px] text-muted">{calloutSource}</span>
-                  ) : null}
-                </div>
-              ))}
-            </Fragment>
-          );
-        })}
-      </pre>
+                    {activeConstraintCode ? (
+                      <code className="mr-2 font-mono font-semibold text-foreground">
+                        {activeConstraintCode}
+                      </code>
+                    ) : null}
+                    <span className="text-foreground">{callout.text}</span>
+                    {calloutSource ? (
+                      <span className="ml-2 font-mono text-xs text-muted">{calloutSource}</span>
+                    ) : null}
+                  </div>
+                ))}
+              </Fragment>
+            );
+          })}
+        </pre>
+        <span
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-y-0 right-0 w-6 bg-linear-to-l from-surface to-transparent lg:hidden"
+        />
+      </div>
     </section>
   );
 }

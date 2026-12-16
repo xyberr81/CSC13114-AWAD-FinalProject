@@ -1,7 +1,7 @@
 import { useState, type FormEvent } from 'react';
 import { $api } from '~/api/client';
 import { toApiProblemError, type ApiProblemError } from '~/api/problem';
-import { Button } from '~/components/ui/button';
+import { Button, type ButtonVariant } from '~/components/ui/button';
 import {
   Dialog,
   DialogBackdrop,
@@ -21,6 +21,8 @@ export interface DecisionDialogProps {
   maxLine: number;
   initialLines: number[];
   triggerLabel: string;
+  /** Filled `danger` when the checker already flags a violation; outline otherwise. */
+  triggerVariant?: ButtonVariant;
   disabled?: boolean;
   onSuccess?: () => void;
   /** Controlled open state, e.g. for a keyboard shortcut. Omit both to let the trigger own it. */
@@ -34,6 +36,7 @@ export function DecisionDialog({
   maxLine,
   initialLines,
   triggerLabel,
+  triggerVariant = 'danger',
   disabled = false,
   onSuccess,
   open: controlledOpen,
@@ -97,7 +100,14 @@ export function DecisionDialog({
     <Dialog open={open} onOpenChange={setOpen}>
       <DialogTrigger
         disabled={disabled}
-        render={<Button type="button" variant="danger" size="sm" className="flex-1" />}
+        render={
+          <Button
+            type="button"
+            variant={triggerVariant}
+            size="sm"
+            className="min-h-9 flex-1 font-semibold"
+          />
+        }
       >
         {triggerLabel}
       </DialogTrigger>

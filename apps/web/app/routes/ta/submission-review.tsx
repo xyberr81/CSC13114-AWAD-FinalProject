@@ -23,9 +23,23 @@ import {
   formatDateTime,
   formatLineRanges,
   normalizeVerdict,
+  type VerdictKind,
 } from './_components/domain';
 import { reviewQueueAllQueryKey, useAllReviewQueue } from './_components/queue-loader';
 import { VerdictBadge } from './_components/verdict-badge';
+
+/** Left edge of the selected verdict card, in the tone of its effective verdict. */
+const ACTIVE_CARD_EDGE: Record<VerdictKind, string> = {
+  pass: 'border-l-success',
+  violation: 'border-l-danger',
+  unsure: 'border-l-warning',
+};
+
+const JUMP_DOT: Record<VerdictKind, string> = {
+  pass: 'bg-success',
+  violation: 'bg-danger',
+  unsure: 'bg-warning',
+};
 
 const SHORTCUTS: { keys: string[]; label: string }[] = [
   { keys: ['j', '↓'], label: 'Next verdict' },
@@ -35,6 +49,8 @@ const SHORTCUTS: { keys: string[]; label: string }[] = [
   { keys: ['['], label: 'Previous submission in queue' },
   { keys: [']'], label: 'Next submission in queue' },
   { keys: ['n'], label: 'Next undecided submission' },
+  { keys: ['Click'], label: 'Select an evidence line by its number' },
+  { keys: ['Shift', 'Click'], label: 'Select a range of evidence lines' },
   { keys: ['Esc'], label: 'Clear selected lines' },
   { keys: ['?'], label: 'Show or hide this list' },
 ];
@@ -296,22 +312,25 @@ export default function TaSubmissionReviewPage() {
 
   return (
     <div className="space-y-5">
-      <div className="flex flex-wrap items-center justify-between gap-3">
+      <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between sm:gap-3">
         <Link
           to={labId ? `/ta/labs/${labId}` : '/'}
-          className="inline-flex items-center gap-1.5 text-sm text-muted transition-colors hover:text-foreground"
+          className="inline-flex min-h-9 min-w-0 items-center gap-1.5 text-sm text-muted transition-colors hover:text-foreground"
         >
-          <ArrowLeft className="size-3.5" aria-hidden="true" />
-          {labQuery.data?.title ?? (labId ? `Lab #${labId}` : 'Back')}
+          <ArrowLeft className="size-3.5 shrink-0" aria-hidden="true" />
+          <span className="truncate">
+            {labQuery.data?.title ?? (labId ? `Lab #${labId}` : 'Back')}
+          </span>
         </Link>
 
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-1.5 sm:gap-2">
           {queueIndex >= 0 ? (
             <>
               <Button
                 type="button"
                 variant="ghost"
                 size="icon"
+                className="size-9"
                 aria-label="Previous submission"
                 aria-keyshortcuts="["
                 disabled={prevSubmissionId === null}
@@ -319,13 +338,14 @@ export default function TaSubmissionReviewPage() {
               >
                 <ChevronLeft className="size-4" aria-hidden="true" />
               </Button>
-              <span className="font-mono text-xs text-muted tabular-nums">
+              <span className="font-mono text-xs whitespace-nowrap text-muted tabular-nums">
                 {queueIndex + 1} / {queueSubmissionIds.length} in queue
               </span>
               <Button
                 type="button"
                 variant="ghost"
                 size="icon"
+                className="size-9"
                 aria-label="Next submission"
                 aria-keyshortcuts="]"
                 disabled={nextSubmissionId === null}
@@ -340,6 +360,7 @@ export default function TaSubmissionReviewPage() {
               type="button"
               variant="primary"
               size="sm"
+              className="ml-auto min-h-9 font-semibold sm:ml-0"
               aria-keyshortcuts="n"
               disabled={nextUndecidedSubmissionId === null}
               onClick={() => goToSubmission(nextUndecidedSubmissionId)}
@@ -353,7 +374,7 @@ export default function TaSubmissionReviewPage() {
             size="icon"
             aria-label="Keyboard shortcuts"
             aria-keyshortcuts="?"
-            className="font-mono"
+            className="size-9 font-mono"
             onClick={() => setHelpOpen(true)}
           >
             ?
@@ -408,24 +429,65 @@ export default function TaSubmissionReviewPage() {
         </div>
       ) : review ? (
         <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_22rem]">
-          <CodeViewer
-            code={code}
-            highlightedLines={activeEffective?.lines ?? []}
-            highlightVerdict={activeEffective?.kind ?? 'pass'}
-            activeConstraintCode={activeCode ?? undefined}
-            callouts={callouts}
-            calloutSource={calloutSource}
-            marks={marks}
-            onSelectVerdict={selectVerdict}
-            selectable={!isPublished}
-            selectedLines={draftLines}
-            onSelectionChange={setDraftLines}
-            scrollRequest={scrollRequest}
-          />
+          <div className="min-w-0 space-y-3">
+            {verdicts.length > 0 ? (
+              <nav
+                aria-label="Jump to verdict"
+                className="-mx-1 flex gap-1.5 overflow-x-auto px-1 pb-1 lg:hidden"
+              >
+                {verdicts.map((item) => {
+                  const codeName = item.constraint?.code ?? '';
+                  const effective = effectiveVerdict(item);
+                  const selected = codeName === activeCode;
+                  return (
+                    <button
+                      key={codeName}
+                      type="button"
+                      aria-label={`Jump to ${codeName}: ${VERDICT_META[effective.kind].label}`}
+                      aria-current={selected ? 'true' : undefined}
+                      onClick={() => {
+                        selectVerdict(codeName);
+                        const first =
+                          effective.lines.length > 0 ? Math.min(...effective.lines) : null;
+                        if (first !== null) scrollToLine(first);
+                      }}
+                      className={[
+                        'inline-flex min-h-9 shrink-0 cursor-pointer items-center gap-1.5 rounded-[5px] border px-2.5 font-mono text-xs transition-colors',
+                        'focus-visible:outline-2 focus-visible:outline-warning',
+                        selected
+                          ? 'border-border-strong bg-surface text-foreground'
+                          : 'border-border bg-transparent text-muted hover:text-foreground',
+                      ].join(' ')}
+                    >
+                      <span
+                        aria-hidden="true"
+                        className={['size-2 rounded-full', JUMP_DOT[effective.kind]].join(' ')}
+                      />
+                      {codeName}
+                    </button>
+                  );
+                })}
+              </nav>
+            ) : null}
+            <CodeViewer
+              code={code}
+              highlightedLines={activeEffective?.lines ?? []}
+              highlightVerdict={activeEffective?.kind ?? 'pass'}
+              activeConstraintCode={activeCode ?? undefined}
+              callouts={callouts}
+              calloutSource={calloutSource}
+              marks={marks}
+              onSelectVerdict={selectVerdict}
+              selectable={!isPublished}
+              selectedLines={draftLines}
+              onSelectionChange={setDraftLines}
+              scrollRequest={scrollRequest}
+            />
+          </div>
 
           <aside
             aria-label="Verdicts"
-            className="space-y-3 lg:sticky lg:top-6 lg:max-h-[calc(100vh-3rem)] lg:self-start lg:overflow-y-auto"
+            className="space-y-3 lg:sticky lg:top-16 lg:max-h-[calc(100vh-5rem)] lg:self-start lg:overflow-y-auto"
           >
             {verdicts.length === 0 ? (
               <div className="rounded-[6px] border border-border bg-surface p-4 text-sm text-muted">
@@ -453,7 +515,9 @@ export default function TaSubmissionReviewPage() {
                     key={codeName}
                     className={[
                       'rounded-[6px] border bg-surface transition',
-                      selected ? 'border-border-strong' : 'border-border',
+                      selected
+                        ? `border-l-[3px] border-border-strong ${ACTIVE_CARD_EDGE[effective.kind]}`
+                        : 'border-border',
                     ].join(' ')}
                   >
                     <button
@@ -467,29 +531,31 @@ export default function TaSubmissionReviewPage() {
                           {codeName}
                         </code>
                         {typeof item.constraint?.deduction === 'number' ? (
-                          <span className="font-mono text-[11px] text-muted">
+                          <span className="font-mono text-xs text-muted tabular-nums">
                             −{item.constraint.deduction}
                           </span>
                         ) : null}
                       </span>
                       <span className="flex items-center gap-1.5">
-                        {inQueue ? <Badge tone="neutral">In queue</Badge> : null}
+                        {inQueue ? (
+                          <span className="font-mono text-xs text-muted">In queue</span>
+                        ) : null}
                         <VerdictBadge verdict={item.verdict} />
                       </span>
                     </button>
 
                     <div className="space-y-2 px-4 pb-4">
                       {item.constraint?.text ? (
-                        <p className="text-xs text-muted">{item.constraint.text}</p>
+                        <p className="text-[13px] leading-5 text-muted">{item.constraint.text}</p>
                       ) : null}
 
-                      <p className="font-mono text-[11px] text-muted/80">
+                      <p className="font-mono text-xs text-muted/80">
                         {item.source ?? 'checker'}
                         {unsureLabel ? ` · ${unsureLabel}` : ''}
                       </p>
 
                       {item.evidence && item.evidence.length > 0 ? (
-                        <ul className="space-y-1 border-l-2 border-l-border-strong pl-2.5 text-xs text-muted">
+                        <ul className="space-y-1 border-l-2 border-l-border-strong pl-2.5 font-mono text-xs leading-5 text-muted">
                           {item.evidence.map((ev, idx) => (
                             <li key={`${ev.line ?? idx}-${idx}`}>
                               {typeof ev.line === 'number' ? (
@@ -512,7 +578,7 @@ export default function TaSubmissionReviewPage() {
                       ) : null}
 
                       {item.decision ? (
-                        <div className="space-y-1 border-t border-border pt-2 text-xs">
+                        <div className="space-y-1 border-t border-border pt-2 text-[13px]">
                           {overridden && taKind ? (
                             <p className="font-medium text-foreground">
                               Checker: {VERDICT_META[checkerKind].label} → TA:{' '}
@@ -529,11 +595,11 @@ export default function TaSubmissionReviewPage() {
                             </div>
                           )}
                           {decisionLines.length > 0 ? (
-                            <p className="font-mono text-[11px] text-muted">
+                            <p className="font-mono text-xs text-muted">
                               Lines {formatLineRanges(decisionLines)}
                             </p>
                           ) : null}
-                          <p className="font-mono text-[11px] text-muted">
+                          <p className="font-mono text-xs text-muted">
                             {item.decision.by?.email ?? 'TA'} · {formatDateTime(item.decision.at)}
                           </p>
                         </div>
@@ -544,9 +610,9 @@ export default function TaSubmissionReviewPage() {
                       <div className="flex gap-2 border-t border-border p-3">
                         <Button
                           type="button"
-                          variant="secondary"
+                          variant={checkerKind === 'pass' ? 'primary' : 'secondary'}
                           size="sm"
-                          className="flex-1"
+                          className="min-h-9 flex-1 font-semibold"
                           disabled={isPassingThis}
                           onClick={() => void handlePassDecision(codeName)}
                         >
@@ -564,6 +630,7 @@ export default function TaSubmissionReviewPage() {
                           triggerLabel={
                             item.verdict === 'violation' ? 'Confirm violation' : 'Mark violation'
                           }
+                          triggerVariant={checkerKind === 'violation' ? 'danger' : 'secondary'}
                           open={violationCode === codeName}
                           onOpenChange={(open) => setViolationCode(open ? codeName : null)}
                           onSuccess={() => {
