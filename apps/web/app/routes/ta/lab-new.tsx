@@ -183,7 +183,8 @@ export default function TaLabNewPage() {
                 <FieldLabel>Time limit (ms)</FieldLabel>
                 <Input
                   type="number"
-                  min={100}
+                  min={1000}
+                  max={5000}
                   step={100}
                   value={timeLimitMs}
                   onValueChange={setTimeLimitMs}
@@ -198,7 +199,8 @@ export default function TaLabNewPage() {
                 <FieldLabel>Memory limit (MB)</FieldLabel>
                 <Input
                   type="number"
-                  min={16}
+                  min={64}
+                  max={512}
                   step={16}
                   value={memoryLimitMb}
                   onValueChange={setMemoryLimitMb}
@@ -267,7 +269,7 @@ export default function TaLabNewPage() {
                       type="number"
                       min={0}
                       max={10}
-                      step={0.5}
+                      step={1}
                       className="font-mono"
                       value={item.deduction}
                       onValueChange={(value) => updateConstraint(item.id, { deduction: value })}

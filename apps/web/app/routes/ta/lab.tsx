@@ -165,7 +165,8 @@ export default function TaLabPage() {
         <TabsPanel value="queue" className="space-y-4">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <p className="text-xs text-muted">
-              Verdicts flagged as violation or unsure appear here for TA confirmation.
+              Violations, unsure verdicts, and 10% sampled passes require a TA decision before
+              publish.
             </p>
             <form
               onSubmit={(e) => void handleOpenSubmission(e)}
@@ -212,7 +213,7 @@ export default function TaLabPage() {
             <EmptyState
               icon={<CheckCircle2 className="size-7" aria-hidden="true" />}
               title="Review queue is empty"
-              description="No flagged or unsure verdicts are waiting for review in this lab."
+              description="No verdicts are waiting in the review queue for this lab."
             />
           ) : (
             <>
