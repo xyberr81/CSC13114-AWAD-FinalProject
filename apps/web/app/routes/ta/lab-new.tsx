@@ -272,49 +272,46 @@ export default function TaLabNewPage() {
                 return (
                   <div
                     key={item.id}
-                    className="grid gap-3 rounded-[5px] border border-border bg-background/50 p-4 sm:grid-cols-[11rem_minmax(0,1fr)_7.5rem_auto]"
+                    className="space-y-3 rounded-[5px] border border-border bg-background/50 p-4"
                   >
-                    <Field name={`constraints-${idx}-code`} invalid={Boolean(codeErr)}>
-                      <FieldLabel>Code</FieldLabel>
-                      <Input
-                        className="font-mono"
-                        placeholder={idx === 0 ? 'NO_STD_SORT' : nextSuggestedCode}
-                        value={item.code}
-                        onValueChange={(value) => updateConstraint(item.id, { code: value })}
-                        required
-                      />
-                      {codeErr ? <FieldError>{codeErr}</FieldError> : null}
-                    </Field>
+                    <div className="flex flex-wrap items-end gap-3">
+                      <Field
+                        name={`constraints-${idx}-code`}
+                        invalid={Boolean(codeErr)}
+                        className="min-w-40 flex-1"
+                      >
+                        <FieldLabel>Code</FieldLabel>
+                        <Input
+                          className="font-mono"
+                          placeholder={idx === 0 ? 'NO_STD_SORT' : nextSuggestedCode}
+                          value={item.code}
+                          onValueChange={(value) => updateConstraint(item.id, { code: value })}
+                          required
+                        />
+                        {codeErr ? <FieldError>{codeErr}</FieldError> : null}
+                      </Field>
 
-                    <Field name={`constraints-${idx}-text`} invalid={Boolean(textErr)}>
-                      <FieldLabel>Description</FieldLabel>
-                      <Input
-                        placeholder="Do not call std::sort or std::stable_sort."
-                        value={item.text}
-                        onValueChange={(value) => updateConstraint(item.id, { text: value })}
-                        required
-                      />
-                      {textErr ? <FieldError>{textErr}</FieldError> : null}
-                    </Field>
+                      <Field
+                        name={`constraints-${idx}-deduction`}
+                        invalid={Boolean(deductionErr)}
+                        className="w-32"
+                      >
+                        <FieldLabel>Deduction</FieldLabel>
+                        <NumberInput
+                          min={0}
+                          max={10}
+                          step={1}
+                          value={item.deduction === '' ? null : Number(item.deduction)}
+                          onValueChange={(value) =>
+                            updateConstraint(item.id, {
+                              deduction: value === null ? '' : String(value),
+                            })
+                          }
+                          required
+                        />
+                        {deductionErr ? <FieldError>{deductionErr}</FieldError> : null}
+                      </Field>
 
-                    <Field name={`constraints-${idx}-deduction`} invalid={Boolean(deductionErr)}>
-                      <FieldLabel>Deduction</FieldLabel>
-                      <NumberInput
-                        min={0}
-                        max={10}
-                        step={1}
-                        value={item.deduction === '' ? null : Number(item.deduction)}
-                        onValueChange={(value) =>
-                          updateConstraint(item.id, {
-                            deduction: value === null ? '' : String(value),
-                          })
-                        }
-                        required
-                      />
-                      {deductionErr ? <FieldError>{deductionErr}</FieldError> : null}
-                    </Field>
-
-                    <div className="flex items-end">
                       <Button
                         type="button"
                         variant="ghost"
@@ -326,6 +323,19 @@ export default function TaLabNewPage() {
                         <Trash2 className="size-4" aria-hidden="true" />
                       </Button>
                     </div>
+
+                    <Field name={`constraints-${idx}-text`} invalid={Boolean(textErr)}>
+                      <FieldLabel>Description</FieldLabel>
+                      <Textarea
+                        placeholder="Do not call std::sort or std::stable_sort."
+                        value={item.text}
+                        onValueChange={(value) => updateConstraint(item.id, { text: value })}
+                        rows={2}
+                        className="min-h-14 resize-none [field-sizing:content]"
+                        required
+                      />
+                      {textErr ? <FieldError>{textErr}</FieldError> : null}
+                    </Field>
                   </div>
                 );
               })}
@@ -459,7 +469,7 @@ export default function TaLabNewPage() {
                           <Field name={`tests-${idx}-input`} invalid={Boolean(inputErr)}>
                             <FieldLabel>Input #{idx + 1}</FieldLabel>
                             <Textarea
-                              className="min-h-20 font-mono text-xs"
+                              className="min-h-20 max-h-64 resize-y font-mono text-xs [field-sizing:content]"
                               placeholder={'3\n3 1 2'}
                               value={item.input}
                               onValueChange={(value) => updateTest(item.id, { input: value })}
@@ -471,7 +481,7 @@ export default function TaLabNewPage() {
                           <Field name={`tests-${idx}-expectedOutput`} invalid={Boolean(outputErr)}>
                             <FieldLabel>Expected output #{idx + 1}</FieldLabel>
                             <Textarea
-                              className="min-h-20 font-mono text-xs"
+                              className="min-h-20 max-h-64 resize-y font-mono text-xs [field-sizing:content]"
                               placeholder="1 2 3"
                               value={item.expectedOutput}
                               onValueChange={(value) =>
