@@ -1,10 +1,9 @@
 import { BookOpen } from 'lucide-react';
-import { useOutletContext } from 'react-router';
+import { Link, useOutletContext } from 'react-router';
 import { $api } from '~/api/client';
 import { toApiProblemError } from '~/api/problem';
 import type { SessionUser } from '~/auth/session';
-import { Badge } from '~/components/ui/badge';
-import { Card, CardDescription, CardHeader, CardTitle } from '~/components/ui/card';
+import { Card, CardHeader, CardTitle } from '~/components/ui/card';
 import { EmptyState } from '~/components/ui/empty-state';
 import { PageHeader } from '~/components/ui/page-header';
 import { ProblemAlert } from '~/components/ui/problem-alert';
@@ -50,23 +49,31 @@ export default function DashboardPage() {
         />
       ) : (
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-          {items.map((cls) => (
-            <Card
-              key={cls.id}
-              className="transition hover:-translate-y-0.5 hover:border-border-strong"
-            >
-              <CardHeader>
-                <div className="flex items-center justify-between gap-2">
-                  <Badge tone="primary" className="font-mono">
-                    {cls.code}
-                  </Badge>
-                  <span className="font-mono text-xs text-muted tabular-nums">#{cls.id}</span>
-                </div>
-                <CardTitle className="pt-2">{cls.name}</CardTitle>
-                <CardDescription>Labs &amp; constraint reviews</CardDescription>
-              </CardHeader>
-            </Card>
-          ))}
+          {items.map((cls) => {
+            const card = (
+              <Card className="transition hover:-translate-y-0.5 hover:border-border-strong">
+                <CardHeader>
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="font-mono text-xs font-medium text-foreground tabular-nums">
+                      {cls.code}
+                    </span>
+                    <span className="font-mono text-xs text-muted tabular-nums">#{cls.id}</span>
+                  </div>
+                  <CardTitle className="pt-2">{cls.name}</CardTitle>
+                </CardHeader>
+              </Card>
+            );
+
+            if (user.role === 'ta') {
+              return (
+                <Link key={cls.id} to={`/ta/classes/${cls.id}`} className="group block">
+                  {card}
+                </Link>
+              );
+            }
+
+            return <div key={cls.id}>{card}</div>;
+          })}
         </div>
       )}
     </div>

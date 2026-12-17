@@ -1,0 +1,46 @@
+{
+  "site": "leetkob-ta",
+  "repo": "/home/xyberr/.t3/worktrees/CSC13114-AWAD-FinalProject/t3-5f665991-09b561a737e78bd4",
+  "branch": "feat/ta-screens-plan",
+  "build": "npm run build -w @leetkob/web",
+  "dist": "",
+  "gate": "npm run lint && npm run format:check && npm run typecheck && npm test -w @leetkob/web",
+  "context": "context.txt",
+  "builder": "builder.md",
+  "criteria": [
+    "Typography and readability (type scale, weights, monospace alignment, tabular numerals, line length)",
+    "Spacing, density, and visual rhythm (breathing room, alignment, box depth <= 2, no clutter)",
+    "Color, contrast, and semantic clarity (verdict tones, surface separation, focus/interactive affordances)",
+    "Mobile and responsive adaptation (390px readability, touch targets, zero overflow or awkward wrapping)"
+  ],
+  "pages": [
+    {
+      "name": "class",
+      "match": "^/ta/classes/[^/]+$",
+      "route": "/ta/classes/1",
+      "about": "TA Class Workspace (/ta/classes/:classId): lists the class's labs with phase status, review progress, and deadlines, plus New lab and Enroll student actions.",
+      "hierarchy": "Visual hierarchy and scanability of the lab list (clear class identity, immediate distinction between Open, Closed/review-pending, and Published labs, clear primary CTA)"
+    },
+    {
+      "name": "lab-new",
+      "match": "^/ta/classes/[^/]+/labs/new$",
+      "route": "/ta/classes/1/labs/new",
+      "about": "TA Create Lab (/ta/classes/:classId/labs/new): two-column authoring workbench with Title, live Markdown statement editor, Constraints, Hidden test cases (.in/.out import), and a sticky right rail for Deadline, collapsible Runtime limits, and Summary/Create.",
+      "hierarchy": "Visual hierarchy and authoring flow (clear primary authoring column vs sticky right rail, scannable sections, unmistakable submit summary)"
+    },
+    {
+      "name": "lab",
+      "match": "^/ta/labs/[^/]+$",
+      "route": "/ta/labs/2",
+      "about": "TA Lab Overview & Review Queue (/ta/labs/:labId): shows grading progress bar, per-constraint breakdown strip, gate-aware header actions (Review next pending / Publish marks), filterable review queue table with Checker->TA verdict transitions and override highlights, and Lab Details tab.",
+      "hierarchy": "Visual hierarchy and triage efficiency (progress and publish readiness obvious at a glance, queue filters and table rows effortless to scan)"
+    },
+    {
+      "name": "submission-review",
+      "match": "^/ta/submissions/[^/]+$",
+      "route": "/ta/submissions/1",
+      "about": "TA Submission Review Workbench (/ta/submissions/:submissionId): two-column review screen with C++ source code viewer (line numbers, gutter diagnostic ticks, inline evidence callouts, shift-click range selection) on the left and a sticky verdict decision rail on the right, plus Prev/Next/Next undecided navigation.",
+      "hierarchy": "Visual hierarchy and code-to-verdict ergonomics (code is primary, evidence highlights and inline callouts connect cleanly to the sticky verdict cards, primary decision and Next undecided actions stand out)"
+    }
+  ]
+}
