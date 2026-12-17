@@ -198,7 +198,7 @@ function formatDurationShort(absMs: number): string {
   if (minutes < 60) return `${minutes}m`;
   const hours = Math.round(absMs / 3_600_000);
   if (hours < 24) return `${hours}h`;
-  const days = Math.round(absMs / 86_400_000);
+  const days = Math.max(1, Math.floor(absMs / 86_400_000));
   if (days < 30) return `${days}d`;
   const months = Math.round(days / 30);
   return `${months}mo`;

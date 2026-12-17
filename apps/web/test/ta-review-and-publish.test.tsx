@@ -98,8 +98,7 @@ describe('TaLabPage', () => {
     expect(screen.getByText(/2 pending decisions remaining/i)).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Close' }));
 
-    await user.type(screen.getByLabelText('Open submission by ID'), '99');
-    await user.click(screen.getByRole('button', { name: 'Open' }));
+    await user.type(screen.getByLabelText('Open submission by ID'), '99{Enter}');
     expect(await screen.findByText('#99')).toBeInTheDocument();
   });
 

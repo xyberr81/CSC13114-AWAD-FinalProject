@@ -491,29 +491,29 @@ export default function TaLabPage() {
 
             <form
               onSubmit={(e) => void handleSearchSubmit(e)}
-              className="col-span-2 flex items-center gap-2 sm:ml-auto"
+              className="relative col-span-2 flex items-center sm:ml-auto"
               noValidate
             >
+              <Search
+                className="pointer-events-none absolute left-2.5 size-3.5 text-muted"
+                aria-hidden="true"
+              />
               <Input
                 id="queue-search"
                 aria-label="Open submission by ID"
                 aria-describedby="queue-search-hint"
-                placeholder="Email, or #ID + Enter"
+                placeholder="Search email or #ID…"
                 value={searchInput}
                 onValueChange={(value) => {
                   setSearchInput(value);
                   setLookupError(null);
                 }}
-                className="h-8 min-w-0 flex-1 font-mono text-xs sm:w-56 sm:flex-none"
+                className="h-8 min-w-0 flex-1 pl-8 font-mono text-xs sm:w-56 sm:flex-none"
               />
               <span id="queue-search-hint" className="sr-only">
                 Filters the queue by student email or submission ID. Press Enter on an ID to open
                 that submission.
               </span>
-              <Button type="submit" variant="secondary" size="sm">
-                <Search className="size-3.5" aria-hidden="true" />
-                Open
-              </Button>
             </form>
           </div>
 
