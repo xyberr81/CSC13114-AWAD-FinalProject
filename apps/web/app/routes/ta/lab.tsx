@@ -16,7 +16,7 @@ import {
   ChevronRight,
   Search,
 } from 'lucide-react';
-import { useEffect, useState, type FormEvent, type MouseEvent } from 'react';
+import { useState, type FormEvent, type MouseEvent } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router';
 import { $api } from '~/api/client';
 import { toApiProblemError } from '~/api/problem';
@@ -34,6 +34,7 @@ import {
   TableRow,
 } from '~/components/ui/table';
 import { Tabs, TabsList, TabsPanel, TabsTab } from '~/components/ui/tabs';
+import { useDebouncedCallback } from '~/hooks/use-debounce';
 import {
   UNSURE_REASON_LABEL,
   derivePublishGate,
@@ -228,24 +229,10 @@ export default function TaLabPage() {
     );
   }
 
-  useEffect(() => {
-    if (searchInput === query) return;
-    const pendingValue = searchInput;
-    const timer = setTimeout(() => {
-      setCommittedQuery(pendingValue);
-      setSearchParams(
-        (prev) => {
-          const next = new URLSearchParams(prev);
-          if (pendingValue === '') next.delete('q');
-          else next.set('q', pendingValue);
-          next.delete('page');
-          return next;
-        },
-        { replace: true, preventScrollReset: true },
-      );
-    }, 200);
-    return () => clearTimeout(timer);
-  }, [searchInput, query, setSearchParams]);
+  const syncSearchParam = useDebouncedCallback((value: string) => {
+    setCommittedQuery(value);
+    updateParams({ q: value });
+  }, 200);
 
   function setPage(nextPage: number) {
     updateParams({ page: nextPage > 1 ? String(nextPage) : null }, false);
@@ -310,6 +297,7 @@ export default function TaLabPage() {
 
   async function handleSearchSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    syncSearchParam.cancel();
     const trimmed = searchInput.trim();
     const idMatch = /^#?(\d+)$/.exec(trimmed);
     if (idMatch && Number(idMatch[1]) >= 1) {
@@ -322,6 +310,7 @@ export default function TaLabPage() {
       return;
     }
     if (searchInput !== query) {
+      setCommittedQuery(searchInput);
       updateParams({ q: searchInput });
     }
   }
@@ -511,6 +500,7 @@ export default function TaLabPage() {
                 value={searchInput}
                 onValueChange={(value) => {
                   setSearchInput(value);
+                  syncSearchParam.call(value);
                   setLookupError(null);
                 }}
                 className="h-8 min-w-0 flex-1 pl-8 font-mono text-xs sm:w-56 sm:flex-none"
