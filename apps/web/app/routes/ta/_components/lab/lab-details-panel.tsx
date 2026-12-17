@@ -22,11 +22,6 @@ export function LabDetailsPanel({ lab }: { lab: LabDetails | undefined }) {
             <span>Time limit: {lab?.timeLimitMs ?? '—'} ms</span>
             <span>Memory limit: {lab?.memoryLimitMb ?? '—'} MB</span>
           </div>
-          {lab?.reviewNotice ? (
-            <div className="rounded-[5px] border border-border bg-surface-muted/50 px-3.5 py-2.5 text-xs text-muted">
-              {lab.reviewNotice}
-            </div>
-          ) : null}
         </CardContent>
       </Card>
 
