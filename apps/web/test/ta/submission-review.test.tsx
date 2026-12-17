@@ -329,4 +329,37 @@ describe('TaSubmissionReviewPage enhancements', () => {
     await user.click(screen.getByRole('button', { name: 'Show line 6' }));
     await waitFor(() => expect(scrolled).toContain('6'));
   });
+
+  it('hides decision buttons on decided cards behind Change decision', async () => {
+    const user = userEvent.setup();
+    mockLab([{ submissionId: 42, code: 'RULE_A' }]);
+    server.use(
+      http.get('*/v1/submissions/42/review', () =>
+        HttpResponse.json(
+          reviewBody(42, [
+            {
+              code: 'RULE_A',
+              verdict: 'violation',
+              lines: [5],
+              decision: { verdict: 'violation', lines: [5] },
+            },
+            { code: 'RULE_B', verdict: 'pass', lines: [6], decision: { verdict: 'pass' } },
+          ]),
+        ),
+      ),
+    );
+
+    renderReview('/ta/submissions/42');
+    const changeButtons = await screen.findAllByRole('button', { name: 'Change decision' });
+    expect(changeButtons).toHaveLength(2);
+
+    expect(screen.queryByRole('button', { name: 'Confirm violation' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Confirm pass' })).not.toBeInTheDocument();
+
+    await user.click(changeButtons[0]!);
+    expect(screen.getByRole('button', { name: 'Change to pass' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Edit lines' })).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Cancel' }));
+    expect(screen.queryByRole('button', { name: 'Change to pass' })).not.toBeInTheDocument();
+  });
 });

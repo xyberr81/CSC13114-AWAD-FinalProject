@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import type { paths } from '~/api/schema';
 import { Button } from '~/components/ui/button';
 import { DecisionDialog } from './decision-dialog';
@@ -70,6 +71,9 @@ export function VerdictCard({
   const taKind = item.decision ? normalizeVerdict(item.decision.verdict) : null;
   const overridden = taKind !== null && taKind !== checkerKind;
   const decisionLines = effective.decidedByTa ? effective.lines : [];
+  const [editing, setEditing] = useState(false);
+  const isDecided = item.decision != null;
+  const showActions = !isPublished && (!isDecided || editing || violationOpen);
 
   return (
     <div
@@ -156,48 +160,97 @@ export function VerdictCard({
                 Lines {formatLineRanges(decisionLines)}
               </p>
             ) : null}
-            <p className="font-mono text-xs text-muted">
-              {item.decision.by?.email ?? 'TA'} · {formatDateTime(item.decision.at)}
-            </p>
+            <div className="flex items-center justify-between gap-2">
+              <p className="font-mono text-xs text-muted">
+                {item.decision.by?.email ?? 'TA'} · {formatDateTime(item.decision.at)}
+              </p>
+              {!isPublished && !editing && !violationOpen ? (
+                <button
+                  type="button"
+                  onClick={() => setEditing(true)}
+                  className="shrink-0 cursor-pointer text-xs font-medium text-muted underline decoration-border-strong underline-offset-2 transition hover:text-foreground hover:decoration-foreground focus-visible:outline-2 focus-visible:outline-warning"
+                >
+                  Change decision
+                </button>
+              ) : null}
+            </div>
           </div>
         ) : null}
       </div>
 
-      {!isPublished ? (
-        <div className="flex gap-2 border-t border-border px-3 py-2.5">
-          <Button
-            type="button"
-            variant="secondary"
-            size="sm"
-            className={[
-              'min-h-9 flex-1 font-semibold',
-              checkerKind !== 'pass'
-                ? ''
-                : selected
-                  ? 'border-success! bg-success! text-surface! hover:bg-success/90!'
-                  : 'border-success/40! bg-success-surface! text-success! hover:bg-success-surface!',
-            ].join(' ')}
-            disabled={isPassing}
-            onClick={onPass}
-          >
-            {isPassing ? 'Saving…' : item.verdict === 'pass' ? 'Confirm pass' : 'Overrule to pass'}
-          </Button>
+      {showActions ? (
+        <div className="flex flex-wrap gap-2 border-t border-border px-3 py-2.5">
+          {!isDecided || taKind !== 'pass' ? (
+            <Button
+              type="button"
+              variant="secondary"
+              size="sm"
+              className={[
+                'min-h-9 flex-1 font-semibold',
+                isDecided || checkerKind !== 'pass'
+                  ? ''
+                  : selected
+                    ? 'border-success! bg-success! text-surface! hover:bg-success/90!'
+                    : 'border-success/40! bg-success-surface! text-success! hover:bg-success-surface!',
+              ].join(' ')}
+              disabled={isPassing}
+              onClick={() => {
+                setEditing(false);
+                onPass();
+              }}
+            >
+              {isPassing
+                ? 'Saving…'
+                : isDecided
+                  ? 'Change to pass'
+                  : item.verdict === 'pass'
+                    ? 'Confirm pass'
+                    : 'Overrule to pass'}
+            </Button>
+          ) : null}
           <DecisionDialog
             submissionId={submissionId}
             constraintCode={codeName}
             maxLine={lineCount}
             initialLines={initialViolationLines}
-            triggerLabel={item.verdict === 'violation' ? 'Confirm violation' : 'Mark violation'}
-            triggerVariant={checkerKind === 'violation' && selected ? 'danger' : 'secondary'}
+            triggerLabel={
+              isDecided
+                ? taKind === 'violation'
+                  ? 'Edit lines'
+                  : 'Change to violation'
+                : item.verdict === 'violation'
+                  ? 'Confirm violation'
+                  : 'Mark violation'
+            }
+            triggerVariant={
+              !isDecided && checkerKind === 'violation' && selected ? 'danger' : 'secondary'
+            }
             triggerClassName={
-              checkerKind === 'violation' && !selected
+              !isDecided && checkerKind === 'violation' && !selected
                 ? 'border-danger/40! bg-danger-surface! text-danger! hover:bg-danger-surface!'
                 : undefined
             }
             open={violationOpen}
-            onOpenChange={onViolationOpenChange}
-            onSuccess={onViolationRecorded}
+            onOpenChange={(nextOpen) => {
+              if (!nextOpen) setEditing(false);
+              onViolationOpenChange(nextOpen);
+            }}
+            onSuccess={() => {
+              setEditing(false);
+              onViolationRecorded();
+            }}
           />
+          {isDecided ? (
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
+              className="min-h-9"
+              onClick={() => setEditing(false)}
+            >
+              Cancel
+            </Button>
+          ) : null}
         </div>
       ) : null}
     </div>
