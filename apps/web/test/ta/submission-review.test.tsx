@@ -5,7 +5,7 @@ import { http, HttpResponse } from 'msw';
 import { createMemoryRouter, RouterProvider } from 'react-router';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import TaSubmissionReviewPage from '~/routes/ta/submission-review';
-import { server } from './setup';
+import { server } from '../setup';
 
 const CODE = [
   '#include <algorithm>',

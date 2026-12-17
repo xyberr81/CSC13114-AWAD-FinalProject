@@ -10,7 +10,7 @@ import {
   type StoredLabDraft,
 } from '~/routes/ta/_components/lab-new/lab-authoring';
 import TaLabNewPage from '~/routes/ta/lab-new';
-import { server } from './setup';
+import { server } from '../setup';
 
 const DRAFT_KEY = labDraftStorageKey('10');
 

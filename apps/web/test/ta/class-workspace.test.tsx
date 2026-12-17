@@ -6,7 +6,7 @@ import { createMemoryRouter, RouterProvider } from 'react-router';
 import { describe, expect, it } from 'vitest';
 import { parseEmailList } from '~/routes/ta/_components/class/enroll-student-dialog';
 import TaClassPage from '~/routes/ta/class';
-import { server } from './setup';
+import { server } from '../setup';
 
 function renderClassPage(initialEntry = '/ta/classes/10') {
   const queryClient = new QueryClient({

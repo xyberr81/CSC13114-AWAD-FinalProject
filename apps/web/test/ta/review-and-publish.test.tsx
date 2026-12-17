@@ -6,7 +6,7 @@ import { createMemoryRouter, RouterProvider } from 'react-router';
 import { describe, expect, it } from 'vitest';
 import TaLabPage from '~/routes/ta/lab';
 import TaSubmissionReviewPage from '~/routes/ta/submission-review';
-import { server } from './setup';
+import { server } from '../setup';
 
 function renderTaFlow(initialEntry: string) {
   const queryClient = new QueryClient({
