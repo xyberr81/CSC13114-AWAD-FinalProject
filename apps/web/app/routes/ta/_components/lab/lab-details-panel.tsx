@@ -1,6 +1,6 @@
 import type { paths } from '~/api/schema';
 import { Card, CardContent, CardHeader, CardTitle } from '~/components/ui/card';
-import { MarkdownPreview } from './markdown-preview';
+import { MarkdownPreview } from '../shared/markdown-preview';
 
 export type LabDetails =
   paths['/v1/labs/{labId}']['get']['responses'][200]['content']['application/json'];

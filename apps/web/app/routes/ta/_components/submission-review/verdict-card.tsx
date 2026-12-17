@@ -9,8 +9,8 @@ import {
   formatLineRanges,
   normalizeVerdict,
   type VerdictKind,
-} from './domain';
-import { VerdictBadge } from './verdict-badge';
+} from '../shared/domain';
+import { VerdictBadge } from '../shared/verdict-badge';
 
 export type SubmissionReview =
   paths['/v1/submissions/{submissionId}/review']['get']['responses'][200]['content']['application/json'];

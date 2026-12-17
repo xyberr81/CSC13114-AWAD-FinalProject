@@ -7,12 +7,15 @@ import { toApiProblemError, type ApiProblemError } from '~/api/problem';
 import { Badge } from '~/components/ui/badge';
 import { Button } from '~/components/ui/button';
 import { ProblemAlert } from '~/components/ui/problem-alert';
-import { CodeViewer, type ScrollRequest } from './_components/code-viewer';
-import { effectiveVerdict, formatDateTime } from './_components/domain';
-import { MobileDecisionBar, VerdictJumpStrip } from './_components/mobile-decision-bar';
-import { reviewQueueAllQueryKey, useAllReviewQueue } from './_components/queue-loader';
-import { ShortcutsDialog } from './_components/shortcuts-dialog';
-import { VerdictCard } from './_components/verdict-card';
+import { CodeViewer, type ScrollRequest } from './_components/submission-review/code-viewer';
+import { effectiveVerdict, formatDateTime } from './_components/shared/domain';
+import {
+  MobileDecisionBar,
+  VerdictJumpStrip,
+} from './_components/submission-review/mobile-decision-bar';
+import { reviewQueueAllQueryKey, useAllReviewQueue } from './_components/shared/queue-loader';
+import { ShortcutsDialog } from './_components/submission-review/shortcuts-dialog';
+import { VerdictCard } from './_components/submission-review/verdict-card';
 
 function isTypingTarget(target: EventTarget | null): boolean {
   if (!(target instanceof Element)) return false;

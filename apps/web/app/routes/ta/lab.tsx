@@ -13,16 +13,16 @@ import {
   formatDateTime,
   formatDeadlineRelative,
   normalizeVerdict,
-} from './_components/domain';
-import { LabDetailsPanel } from './_components/lab-details-panel';
+} from './_components/shared/domain';
+import { LabDetailsPanel } from './_components/lab/lab-details-panel';
 import {
   LabQueueFilters,
   type StatusFilter,
   type VerdictFilter,
-} from './_components/lab-queue-filters';
-import { LabQueueTable } from './_components/lab-queue-table';
-import { PublishDialog } from './_components/publish-dialog';
-import { useAllReviewQueue, type ReviewQueueItem } from './_components/queue-loader';
+} from './_components/lab/lab-queue-filters';
+import { LabQueueTable } from './_components/lab/lab-queue-table';
+import { PublishDialog } from './_components/lab/publish-dialog';
+import { useAllReviewQueue, type ReviewQueueItem } from './_components/shared/queue-loader';
 
 const PAGE_SIZE = 20;
 

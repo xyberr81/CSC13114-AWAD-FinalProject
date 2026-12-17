@@ -7,7 +7,7 @@ import { Card, CardTitle } from '~/components/ui/card';
 import { Field, FieldError, FieldLabel } from '~/components/ui/field';
 import { NumberInput } from '~/components/ui/number-input';
 import { DeadlinePicker } from './deadline-picker';
-import { formatDeadlineRelative, toRfc3339Local } from './domain';
+import { formatDeadlineRelative, toRfc3339Local } from '../shared/domain';
 import {
   LAB_LIMITS,
   PAYLOAD_LIMIT_BYTES,

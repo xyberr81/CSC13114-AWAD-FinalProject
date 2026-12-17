@@ -14,7 +14,7 @@ import {
   textStats,
   validateLabDraft,
   type LabDraftValues,
-} from '~/routes/ta/_components/lab-authoring';
+} from '~/routes/ta/_components/lab-new/lab-authoring';
 
 describe('pairTestFiles', () => {
   it('pairs .in and .out files by stem in natural numeric order and flags unmatched files', () => {

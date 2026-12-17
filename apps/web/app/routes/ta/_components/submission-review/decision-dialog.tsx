@@ -13,7 +13,7 @@ import {
 } from '~/components/ui/dialog';
 import { Field, FieldDescription, FieldError, FieldLabel, Input } from '~/components/ui/field';
 import { ProblemAlert } from '~/components/ui/problem-alert';
-import { formatLineRanges, parseLineNumbers } from './domain';
+import { formatLineRanges, parseLineNumbers } from '../shared/domain';
 
 export interface DecisionDialogProps {
   submissionId: string;

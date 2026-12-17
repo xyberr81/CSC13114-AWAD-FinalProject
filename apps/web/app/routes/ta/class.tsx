@@ -15,8 +15,8 @@ import {
   formatDeadlineRelative,
   getLocalTimeZoneLabel,
   type LabPhase,
-} from './_components/domain';
-import { EnrollStudentDialog } from './_components/enroll-student-dialog';
+} from './_components/shared/domain';
+import { EnrollStudentDialog } from './_components/class/enroll-student-dialog';
 
 type ReviewState =
   { kind: 'none' } | { kind: 'loading' } | { kind: 'pending'; count: number } | { kind: 'ready' };

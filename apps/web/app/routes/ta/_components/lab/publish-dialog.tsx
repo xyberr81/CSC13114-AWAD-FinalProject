@@ -14,8 +14,8 @@ import {
   DialogTrigger,
 } from '~/components/ui/dialog';
 import { ProblemAlert } from '~/components/ui/problem-alert';
-import { formatDateTime, type PublishGateState } from './domain';
-import { reviewQueueAllQueryKey } from './queue-loader';
+import { formatDateTime, type PublishGateState } from '../shared/domain';
+import { reviewQueueAllQueryKey } from '../shared/queue-loader';
 
 export interface PublishDialogProps {
   labId: string;

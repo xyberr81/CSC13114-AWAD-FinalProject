@@ -1,5 +1,5 @@
 import { Fragment, useEffect, useRef, type MouseEvent } from 'react';
-import { VERDICT_META, formatLineRanges, type VerdictKind } from './domain';
+import { VERDICT_META, formatLineRanges, type VerdictKind } from '../shared/domain';
 
 /** Lines one verdict flags, for the gutter overview ticks. */
 export interface VerdictMark {

@@ -4,7 +4,7 @@ import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
 import { createMemoryRouter, RouterProvider } from 'react-router';
 import { describe, expect, it } from 'vitest';
-import { parseEmailList } from '~/routes/ta/_components/enroll-student-dialog';
+import { parseEmailList } from '~/routes/ta/_components/class/enroll-student-dialog';
 import TaClassPage from '~/routes/ta/class';
 import { server } from './setup';
 

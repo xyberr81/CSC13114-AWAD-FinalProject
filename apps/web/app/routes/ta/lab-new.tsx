@@ -15,7 +15,7 @@ import { $api } from '~/api/client';
 import { ApiProblemError, toApiProblemError } from '~/api/problem';
 import { Button } from '~/components/ui/button';
 import { ProblemAlert } from '~/components/ui/problem-alert';
-import { toRfc3339Local } from './_components/domain';
+import { toRfc3339Local } from './_components/shared/domain';
 import {
   LAB_LIMITS,
   PAYLOAD_LIMIT_BYTES,
@@ -31,18 +31,21 @@ import {
   validateLabDraft,
   type LabDraftValues,
   type StoredLabDraft,
-} from './_components/lab-authoring';
+} from './_components/lab-new/lab-authoring';
 import {
   LabConstraintsSection,
   type ConstraintDraft,
   type ConstraintPatch,
-} from './_components/lab-constraints-section';
-import { LabStatementSection, type StatementTab } from './_components/lab-statement-section';
+} from './_components/lab-new/lab-constraints-section';
+import {
+  LabStatementSection,
+  type StatementTab,
+} from './_components/lab-new/lab-statement-section';
 import {
   DEFAULT_MEMORY_LIMIT_MB,
   DEFAULT_TIME_LIMIT_MS,
   LabSummaryRail,
-} from './_components/lab-summary-rail';
+} from './_components/lab-new/lab-summary-rail';
 import {
   LabTestsSection,
   hasTestContent,
@@ -50,7 +53,7 @@ import {
   type ImportMode,
   type TestDraft,
   type TestPatch,
-} from './_components/lab-tests-section';
+} from './_components/lab-new/lab-tests-section';
 
 const AUTOSAVE_DELAY_MS = 600;
 const COLLAPSE_IMPORT_ABOVE = 3;

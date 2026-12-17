@@ -5,7 +5,7 @@ import { http, HttpResponse } from 'msw';
 import { createMemoryRouter, RouterProvider } from 'react-router';
 import { describe, expect, it } from 'vitest';
 import TaLabPage from '~/routes/ta/lab';
-import type { ReviewQueueItem } from '~/routes/ta/_components/queue-loader';
+import type { ReviewQueueItem } from '~/routes/ta/_components/shared/queue-loader';
 import { server } from './setup';
 
 function renderLab(initialEntry: string) {

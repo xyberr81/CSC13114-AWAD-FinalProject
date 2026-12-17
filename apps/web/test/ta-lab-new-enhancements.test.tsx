@@ -8,7 +8,7 @@ import {
   labDraftStorageKey,
   type LabDraftValues,
   type StoredLabDraft,
-} from '~/routes/ta/_components/lab-authoring';
+} from '~/routes/ta/_components/lab-new/lab-authoring';
 import TaLabNewPage from '~/routes/ta/lab-new';
 import { server } from './setup';
 

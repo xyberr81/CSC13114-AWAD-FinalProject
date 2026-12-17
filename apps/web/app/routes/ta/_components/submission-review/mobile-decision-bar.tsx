@@ -1,7 +1,7 @@
 import { Button } from '~/components/ui/button';
-import { VERDICT_META, effectiveVerdict, type VerdictKind } from './domain';
+import { VERDICT_META, effectiveVerdict, type VerdictKind } from '../shared/domain';
 import type { ReviewVerdict } from './verdict-card';
-import { VerdictBadge } from './verdict-badge';
+import { VerdictBadge } from '../shared/verdict-badge';
 
 const JUMP_DOT: Record<VerdictKind, string> = {
   pass: 'bg-success',

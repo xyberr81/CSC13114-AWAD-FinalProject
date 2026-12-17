@@ -2,9 +2,9 @@ import { Card, CardContent, CardHeader, CardTitle } from '~/components/ui/card';
 import { Field, FieldError, FieldLabel, Input } from '~/components/ui/field';
 import { MarkdownEditor } from '~/components/ui/markdown-editor';
 import { Tabs, TabsList, TabsPanel, TabsTab } from '~/components/ui/tabs';
-import { formatDateTime, toRfc3339Local } from './domain';
+import { formatDateTime, toRfc3339Local } from '../shared/domain';
 import type { ConstraintDraft } from './lab-constraints-section';
-import { MarkdownPreview } from './markdown-preview';
+import { MarkdownPreview } from '../shared/markdown-preview';
 
 /** Field labels read at 13px here; `!` beats the shared FieldLabel's text-xs. */
 export const LABEL_CLASS = 'text-[13px]!';

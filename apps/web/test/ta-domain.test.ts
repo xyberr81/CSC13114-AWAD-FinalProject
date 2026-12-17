@@ -5,7 +5,7 @@ import {
   effectiveVerdict,
   parseLineNumbers,
   toRfc3339Local,
-} from '~/routes/ta/_components/domain';
+} from '~/routes/ta/_components/shared/domain';
 
 describe('deriveLabPhase', () => {
   const now = Date.parse('2026-12-16T12:00:00Z');

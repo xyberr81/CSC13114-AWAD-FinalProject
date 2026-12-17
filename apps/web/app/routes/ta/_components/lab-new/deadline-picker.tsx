@@ -1,7 +1,7 @@
 import { DatePicker } from '~/components/ui/date-picker';
 import { Field, FieldError, FieldLabel } from '~/components/ui/field';
 import { TimePicker } from '~/components/ui/time-picker';
-import { formatDeadlineRelative, getLocalTimeZoneLabel, toRfc3339Local } from './domain';
+import { formatDeadlineRelative, getLocalTimeZoneLabel, toRfc3339Local } from '../shared/domain';
 import { defaultDeadlineLocal } from './lab-authoring';
 
 export interface DeadlinePickerProps {

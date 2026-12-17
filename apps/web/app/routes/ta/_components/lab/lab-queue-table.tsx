@@ -20,9 +20,9 @@ import {
   formatLineRanges,
   formatRelativeTime,
   normalizeVerdict,
-} from './domain';
-import type { ReviewQueueItem } from './queue-loader';
-import { VerdictBadge } from './verdict-badge';
+} from '../shared/domain';
+import type { ReviewQueueItem } from '../shared/queue-loader';
+import { VerdictBadge } from '../shared/verdict-badge';
 
 function itemKey(item: ReviewQueueItem): string {
   return `${item.submissionId}-${item.constraint?.code}`;
