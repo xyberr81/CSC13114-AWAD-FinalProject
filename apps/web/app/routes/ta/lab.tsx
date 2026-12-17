@@ -199,9 +199,12 @@ export default function TaLabPage() {
   const query = searchParams.get('q') ?? '';
   const [searchInput, setSearchInput] = useState(query);
   const [prevQuery, setPrevQuery] = useState(query);
+  const [committedQuery, setCommittedQuery] = useState<string | null>(null);
   if (query !== prevQuery) {
     setPrevQuery(query);
-    setSearchInput(query);
+    if (query !== committedQuery) {
+      setSearchInput(query);
+    }
   }
   const page = parsePage(searchParams.get('page'));
   const isFiltered =
@@ -221,22 +224,24 @@ export default function TaLabPage() {
         if (resetPage) next.delete('page');
         return next;
       },
-      { replace: true },
+      { replace: true, preventScrollReset: true },
     );
   }
 
   useEffect(() => {
     if (searchInput === query) return;
+    const pendingValue = searchInput;
     const timer = setTimeout(() => {
+      setCommittedQuery(pendingValue);
       setSearchParams(
         (prev) => {
           const next = new URLSearchParams(prev);
-          if (searchInput === '') next.delete('q');
-          else next.set('q', searchInput);
+          if (pendingValue === '') next.delete('q');
+          else next.set('q', pendingValue);
           next.delete('page');
           return next;
         },
-        { replace: true },
+        { replace: true, preventScrollReset: true },
       );
     }, 200);
     return () => clearTimeout(timer);
