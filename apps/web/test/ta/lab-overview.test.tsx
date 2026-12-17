@@ -109,22 +109,12 @@ function mockLab(labId: number, items: ReviewQueueItem[], publishedAt: string | 
 }
 
 describe('TaLabPage overview', () => {
-  it('shows progress, per-constraint summary, and gate-aware header actions', async () => {
+  it('shows progress and gate-aware header actions', async () => {
     mockLab(70, queueItems);
     renderLab('/ta/labs/70');
 
     expect(await screen.findByText(/1 of 3 decided · 2 pending/)).toBeInTheDocument();
     expect(screen.getByText(/closed .* ago · /)).toBeInTheDocument();
-
-    const summary = screen.getByRole('list', { name: 'Per-constraint summary' });
-    expect(
-      within(summary).getByRole('button', {
-        name: /^NO_STD_SORT\s*-3\s*0 violations · 1 pending$/,
-      }),
-    ).toBeInTheDocument();
-    expect(
-      within(summary).getByRole('button', { name: /^RECURSIVE\s*-2\s*0 violations · 1 pending$/ }),
-    ).toBeInTheDocument();
 
     expect(screen.getByRole('link', { name: /Review next pending/ })).toHaveAttribute(
       'href',
@@ -169,7 +159,8 @@ describe('TaLabPage overview', () => {
     expect(screen.queryByRole('link', { name: '#2001' })).not.toBeInTheDocument();
     expect(router.state.location.search).toContain('status=pending');
 
-    await user.click(screen.getByRole('button', { name: /^RECURSIVE/ }));
+    await user.click(screen.getByRole('combobox', { name: 'Constraint' }));
+    await user.click(await screen.findByRole('option', { name: 'RECURSIVE' }));
     expect(await screen.findByText('Showing 1 of 3')).toBeInTheDocument();
     expect(router.state.location.search).toContain('constraint=RECURSIVE');
 

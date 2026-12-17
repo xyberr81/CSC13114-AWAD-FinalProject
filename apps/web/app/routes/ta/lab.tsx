@@ -1,5 +1,5 @@
 import { Progress, ProgressIndicator, ProgressTrack } from '@ui-sdk/react/progress';
-import { ArrowLeft, ArrowRight, X } from 'lucide-react';
+import { ArrowLeft, ArrowRight } from 'lucide-react';
 import { useState, type FormEvent } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router';
 import { $api } from '~/api/client';
@@ -43,38 +43,6 @@ function matchesQuery(item: ReviewQueueItem, query: string): boolean {
   const idQuery = /^#?(\d+)$/.exec(q);
   if (idQuery) return String(item.submissionId ?? '').includes(idQuery[1]!);
   return (item.student?.email ?? '').toLowerCase().includes(q);
-}
-
-interface ConstraintSummary {
-  code: string;
-  deduction?: number;
-  violations: number;
-  pending: number;
-}
-
-function summarizeConstraints(
-  constraints: { code?: string; deduction?: number }[],
-  items: ReviewQueueItem[],
-): ConstraintSummary[] {
-  const byCode = new Map<string, ConstraintSummary>();
-  for (const c of constraints) {
-    if (c.code)
-      byCode.set(c.code, { code: c.code, deduction: c.deduction, violations: 0, pending: 0 });
-  }
-  for (const item of items) {
-    const code = item.constraint?.code;
-    if (!code) continue;
-    const entry = byCode.get(code) ?? {
-      code,
-      deduction: item.constraint?.deduction,
-      violations: 0,
-      pending: 0,
-    };
-    if (effectiveVerdict(item).kind === 'violation') entry.violations += 1;
-    if (!item.decision) entry.pending += 1;
-    byCode.set(code, entry);
-  }
-  return [...byCode.values()];
 }
 
 export default function TaLabPage() {
@@ -170,7 +138,16 @@ export default function TaLabPage() {
 
   const allItems = allQueue?.items ?? [];
   const firstPending = allItems.find((item) => !item.decision);
-  const constraintSummaries = summarizeConstraints(lab?.constraints ?? [], allItems);
+  const constraintCodes = [
+    ...new Set([
+      ...(lab?.constraints ?? [])
+        .map((c) => c.code)
+        .filter((code): code is string => Boolean(code)),
+      ...allItems
+        .map((item) => item.constraint?.code)
+        .filter((code): code is string => Boolean(code)),
+    ]),
+  ];
   const deductionsApplied = allItems.filter(
     (item) => effectiveVerdict(item).kind === 'violation',
   ).length;
@@ -215,7 +192,7 @@ export default function TaLabPage() {
 
   const constraintOptions = [
     { value: 'all', label: 'All constraints' },
-    ...constraintSummaries.map((c) => ({ value: c.code, label: c.code })),
+    ...constraintCodes.map((code) => ({ value: code, label: code })),
   ];
 
   return (
@@ -275,58 +252,19 @@ export default function TaLabPage() {
       </div>
 
       {lab && queueSummary ? (
-        <div className="space-y-3">
-          <div className="flex flex-wrap items-center gap-x-6 gap-y-2 rounded-[6px] border border-border bg-surface px-4 py-3">
-            <Progress value={progressPct} aria-label="Decisions made" className="min-w-32 flex-1">
-              <ProgressTrack className="h-1.5 w-full overflow-hidden rounded-full bg-surface-muted">
-                <ProgressIndicator className="h-full bg-success transition-[width]" />
-              </ProgressTrack>
-            </Progress>
-            <p className="font-mono text-xs text-foreground tabular-nums">
-              {decided} of {total} decided · {pending} pending
-              {queueSummary.provisional ? <span className="text-muted"> · provisional</span> : null}
-            </p>
-            <p className="font-mono text-xs text-muted tabular-nums">
-              {formatDeadlineRelative(lab.deadline)} · {formatDateTime(lab.deadline)}
-            </p>
-          </div>
-
-          {constraintSummaries.length > 0 ? (
-            <ul aria-label="Per-constraint summary" className="flex flex-wrap gap-2">
-              {constraintSummaries.map((c) => {
-                const active = constraintFilter === c.code;
-                return (
-                  <li key={c.code}>
-                    <button
-                      type="button"
-                      aria-pressed={active}
-                      onClick={() =>
-                        updateParams({ tab: null, constraint: active ? null : c.code })
-                      }
-                      className={[
-                        'inline-flex cursor-pointer items-center gap-2 rounded-[5px] border px-2.5 py-1 font-mono text-xs tabular-nums transition active:scale-[0.99] focus-visible:outline-2 focus-visible:outline-warning',
-                        active
-                          ? 'border-foreground bg-surface-muted text-foreground'
-                          : 'border-border-strong bg-background text-muted hover:border-foreground/50 hover:bg-surface-muted hover:text-foreground',
-                      ].join(' ')}
-                    >
-                      <span className="font-semibold text-foreground">{c.code}</span>
-                      {typeof c.deduction === 'number' ? (
-                        <span className="text-danger">-{c.deduction}</span>
-                      ) : null}
-                      <span className="border-l border-border pl-2">
-                        {c.violations} {c.violations === 1 ? 'violation' : 'violations'} ·{' '}
-                        {c.pending} pending
-                      </span>
-                      {active ? (
-                        <X className="size-3 shrink-0 text-muted" aria-hidden="true" />
-                      ) : null}
-                    </button>
-                  </li>
-                );
-              })}
-            </ul>
-          ) : null}
+        <div className="flex flex-wrap items-center gap-x-6 gap-y-2 rounded-[6px] border border-border bg-surface px-4 py-3">
+          <Progress value={progressPct} aria-label="Decisions made" className="min-w-32 flex-1">
+            <ProgressTrack className="h-1.5 w-full overflow-hidden rounded-full bg-surface-muted">
+              <ProgressIndicator className="h-full bg-success transition-[width]" />
+            </ProgressTrack>
+          </Progress>
+          <p className="font-mono text-xs text-foreground tabular-nums">
+            {decided} of {total} decided · {pending} pending
+            {queueSummary.provisional ? <span className="text-muted"> · provisional</span> : null}
+          </p>
+          <p className="font-mono text-xs text-muted tabular-nums">
+            {formatDeadlineRelative(lab.deadline)} · {formatDateTime(lab.deadline)}
+          </p>
         </div>
       ) : null}
 
