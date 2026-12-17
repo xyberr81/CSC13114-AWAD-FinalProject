@@ -1,5 +1,5 @@
 import { Progress, ProgressIndicator, ProgressTrack } from '@ui-sdk/react/progress';
-import { ArrowLeft, ArrowRight } from 'lucide-react';
+import { ArrowLeft, ArrowRight, X } from 'lucide-react';
 import { useState, type FormEvent } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router';
 import { $api } from '~/api/client';
@@ -292,7 +292,7 @@ export default function TaLabPage() {
           </div>
 
           {constraintSummaries.length > 0 ? (
-            <ul aria-label="Per-constraint summary" className="flex flex-wrap gap-x-5 gap-y-1.5">
+            <ul aria-label="Per-constraint summary" className="flex flex-wrap gap-2">
               {constraintSummaries.map((c) => {
                 const active = constraintFilter === c.code;
                 return (
@@ -304,20 +304,23 @@ export default function TaLabPage() {
                         updateParams({ tab: null, constraint: active ? null : c.code })
                       }
                       className={[
-                        'inline-flex cursor-pointer items-baseline gap-2 border-b py-0.5 font-mono text-xs tabular-nums transition focus-visible:outline-2 focus-visible:outline-warning',
+                        'inline-flex cursor-pointer items-center gap-2 rounded-[5px] border px-2.5 py-1 font-mono text-xs tabular-nums transition active:scale-[0.99] focus-visible:outline-2 focus-visible:outline-warning',
                         active
-                          ? 'border-foreground text-foreground'
-                          : 'border-transparent text-muted hover:text-foreground',
+                          ? 'border-foreground bg-surface-muted text-foreground'
+                          : 'border-border-strong bg-background text-muted hover:border-foreground/50 hover:bg-surface-muted hover:text-foreground',
                       ].join(' ')}
                     >
                       <span className="font-semibold text-foreground">{c.code}</span>
                       {typeof c.deduction === 'number' ? (
                         <span className="text-danger">-{c.deduction}</span>
                       ) : null}
-                      <span>
+                      <span className="border-l border-border pl-2">
                         {c.violations} {c.violations === 1 ? 'violation' : 'violations'} ·{' '}
                         {c.pending} pending
                       </span>
+                      {active ? (
+                        <X className="size-3 shrink-0 text-muted" aria-hidden="true" />
+                      ) : null}
                     </button>
                   </li>
                 );
