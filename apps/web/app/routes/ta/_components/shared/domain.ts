@@ -132,6 +132,16 @@ export function effectiveVerdict(item: VerdictLike): {
   };
 }
 
+/**
+ * The lines of submitted code as the API counts them (`codeLines` in apps/api/src/routes/gate.ts):
+ * split on LF or CRLF, and a final newline does not start another line.
+ */
+export function codeLines(code: string): string[] {
+  const lines = code.split(/\r?\n/);
+  if (lines.length > 1 && lines.at(-1) === '') lines.pop();
+  return lines;
+}
+
 export function parseLineNumbers(
   raw: string,
   maxLine: number,

@@ -1,5 +1,5 @@
 import { Fragment, useEffect, useRef, type MouseEvent } from 'react';
-import { VERDICT_META, formatLineRanges, type VerdictKind } from '../shared/domain';
+import { VERDICT_META, codeLines, formatLineRanges, type VerdictKind } from '../shared/domain';
 
 /** Lines one verdict flags, for the gutter overview ticks. */
 export interface VerdictMark {
@@ -111,7 +111,7 @@ export function CodeViewer({
   onSelectionChange,
   scrollRequest = null,
 }: CodeViewerProps) {
-  const lines = code.split('\n');
+  const lines = codeLines(code);
   const highlightedSet = new Set(highlightedLines);
   const selectedSet = new Set(selectedLines);
   const highlightGutter = VERDICT_META[highlightVerdict].gutterClass;

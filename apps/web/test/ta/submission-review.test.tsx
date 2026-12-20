@@ -25,14 +25,14 @@ interface VerdictFixture {
   decision?: { verdict: string; lines?: number[] } | null;
 }
 
-function reviewBody(submissionId: number, verdicts: VerdictFixture[]) {
+function reviewBody(submissionId: number, verdicts: VerdictFixture[], code = CODE) {
   return {
     submissionId,
     labId: 70,
     student: { id: 1, email: `s${submissionId}@leetkob.local` },
     submittedAt: '2026-12-15T10:00:00Z',
     status: 'accepted',
-    code: CODE,
+    code,
     verdicts: verdicts.map((v) => ({
       constraint: { code: v.code, text: `${v.code} rule`, deduction: v.deduction ?? 2 },
       verdict: v.verdict,
@@ -361,5 +361,68 @@ describe('TaSubmissionReviewPage enhancements', () => {
     expect(screen.getByRole('button', { name: 'Edit lines' })).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Cancel' }));
     expect(screen.queryByRole('button', { name: 'Change to pass' })).not.toBeInTheDocument();
+  });
+  it('counts lines like the API: CRLF and a final newline add no line', async () => {
+    const user = userEvent.setup();
+    mockLab([{ submissionId: 42, code: 'RULE_A' }]);
+    server.use(
+      http.get('*/v1/submissions/42/review', () =>
+        HttpResponse.json(
+          reviewBody(
+            42,
+            [{ code: 'RULE_A', verdict: 'unsure', lines: [3] }],
+            CODE.replaceAll('\n', '\r\n') + '\r\n',
+          ),
+        ),
+      ),
+    );
+
+    renderReview('/ta/submissions/42');
+    const code = await screen.findByRole('region', { name: 'Source code' });
+    expect(screen.getByText(/· 7 lines ·/)).toBeInTheDocument();
+    expect(within(code).getAllByRole('button', { name: /^Toggle line/ })).toHaveLength(7);
+    expect(code.textContent).not.toContain('\r');
+
+    await user.keyboard('v');
+    const dialog = await screen.findByRole('dialog');
+    const input = within(dialog).getByLabelText('Evidence line numbers');
+    await user.clear(input);
+    await user.type(input, '8');
+    await user.click(within(dialog).getByRole('button', { name: 'Save violation' }));
+    expect(within(dialog).getByText('Line 8 is out of range (1–7).')).toBeInTheDocument();
+  });
+
+  it('shows a server problem about one evidence line on the lines field', async () => {
+    const user = userEvent.setup();
+    mockLab([{ submissionId: 42, code: 'RULE_A' }]);
+    server.use(
+      http.get('*/v1/submissions/42/review', () =>
+        HttpResponse.json(reviewBody(42, [{ code: 'RULE_A', verdict: 'unsure', lines: [3] }])),
+      ),
+      http.put('*/v1/submissions/42/verdicts/:code/decision', () =>
+        HttpResponse.json(
+          {
+            type: 'https://leetkob.example/problems/validation-error',
+            title: 'Validation failed',
+            status: 400,
+            detail: 'One or more fields are invalid.',
+            errors: [{ pointer: '/lines/0', detail: 'line 3 is blank' }],
+          },
+          { status: 400, headers: { 'content-type': 'application/problem+json' } },
+        ),
+      ),
+    );
+
+    renderReview('/ta/submissions/42');
+    await screen.findByRole('region', { name: 'Source code' });
+    await user.keyboard('v');
+    const dialog = await screen.findByRole('dialog');
+    const input = within(dialog).getByLabelText('Evidence line numbers');
+    await user.clear(input);
+    await user.type(input, '3');
+    await user.click(within(dialog).getByRole('button', { name: 'Save violation' }));
+
+    await waitFor(() => expect(input).toHaveAttribute('aria-invalid', 'true'));
+    expect(input).toHaveAccessibleDescription(/line 3 is blank/);
   });
 });

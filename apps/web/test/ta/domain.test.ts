@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+  codeLines,
   deriveLabPhase,
   derivePublishGate,
   effectiveVerdict,
@@ -125,5 +126,15 @@ describe('toRfc3339Local', () => {
   it('preserves seconds when provided', () => {
     const formatted = toRfc3339Local('2026-12-20T23:59:45');
     expect(formatted).toMatch(/^2026-12-20T23:59:45[+-]\d{2}:\d{2}$/);
+  });
+});
+
+describe('codeLines', () => {
+  it('counts lines the way the API does: a final newline does not start another line', () => {
+    expect(codeLines('a\nb')).toEqual(['a', 'b']);
+    expect(codeLines('a\nb\n')).toEqual(['a', 'b']);
+    expect(codeLines('a\r\nb\r\n')).toEqual(['a', 'b']);
+    expect(codeLines('a\n\n')).toEqual(['a', '']);
+    expect(codeLines('')).toEqual(['']);
   });
 });

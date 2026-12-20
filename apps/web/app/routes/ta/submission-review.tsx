@@ -8,7 +8,7 @@ import { Badge } from '~/components/ui/badge';
 import { Button } from '~/components/ui/button';
 import { ProblemAlert } from '~/components/ui/problem-alert';
 import { CodeViewer, type ScrollRequest } from './_components/submission-review/code-viewer';
-import { effectiveVerdict, formatDateTime } from './_components/shared/domain';
+import { codeLines, effectiveVerdict, formatDateTime } from './_components/shared/domain';
 import {
   MobileDecisionBar,
   VerdictJumpStrip,
@@ -77,7 +77,7 @@ export default function TaSubmissionReviewPage() {
   const activeEffective = activeVerdict ? effectiveVerdict(activeVerdict) : null;
 
   const code = review?.code ?? '';
-  const lineCount = code ? code.split('\n').length : 1;
+  const lineCount = codeLines(code ?? '').length;
   const isPublished = Boolean(labQuery.data?.publishedAt);
   const currentSubmissionNum = Number(submissionId);
 

@@ -97,7 +97,11 @@ export function DecisionDialog({
 
   const fieldErrors = problemError?.fieldErrors() ?? {};
   const preview = parseLineNumbers(linesInput, maxLine);
-  const linesError = validationError ?? fieldErrors.lines ?? null;
+  // The API points at the list (`/lines`) or at one entry of it (`/lines/0`).
+  const serverLinesError = Object.entries(fieldErrors).find(
+    ([pointer]) => pointer === 'lines' || pointer.startsWith('lines/'),
+  )?.[1];
+  const linesError = validationError ?? serverLinesError ?? null;
 
   return (
     <Dialog open={open} onOpenChange={setOpen}>
