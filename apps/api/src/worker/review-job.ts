@@ -1,7 +1,13 @@
 import { and, asc, eq, isNull, sql } from 'drizzle-orm';
 import type { Db } from '../db/client.js';
 import { labConstraints, labs, modelCalls, submissions, verdicts } from '../db/schema.js';
-import { LAB_COST_CAP_USD, type review, type ReviewOptions } from '../review/review.js';
+import type { Logger } from '../log.js';
+import {
+  LAB_COST_CAP_USD,
+  type ModelCall,
+  type review,
+  type ReviewOptions,
+} from '../review/review.js';
 
 export interface ReviewDeps {
   db: Db;
@@ -10,6 +16,7 @@ export interface ReviewDeps {
   modelOff: boolean;
   /** The cost cap of one lab (brief §3); LAB_COST_CAP_USD when left out. */
   labCostCapUsd?: number;
+  log?: Logger;
 }
 
 /**
@@ -17,9 +24,10 @@ export interface ReviewDeps {
  * gets a verdict meanwhile keeps its first.
  */
 export async function handleReview(
-  { db, review, model, modelOff, labCostCapUsd = LAB_COST_CAP_USD }: ReviewDeps,
+  { db, review, model, modelOff, labCostCapUsd = LAB_COST_CAP_USD, log: workerLog }: ReviewDeps,
   submissionId: number,
 ): Promise<void> {
+  const log = workerLog?.child({ job: 'review', submissionId });
   const [submission] = await db
     .select({
       labId: submissions.labId,
@@ -41,8 +49,13 @@ export async function handleReview(
     )
     .where(and(eq(labConstraints.labId, submission.labId), isNull(verdicts.id)))
     .orderBy(asc(labConstraints.code));
-  if (constraints.length === 0) return;
+  if (constraints.length === 0) {
+    log?.info('already reviewed, nothing to do');
+    return;
+  }
 
+  log?.info({ labId: submission.labId, constraints: constraints.length }, 'review started');
+  const started = Date.now();
   const reviewed = await review(
     {
       statement: submission.statement,
@@ -55,6 +68,18 @@ export async function handleReview(
       // Read before every call, so calls of this review and of reviews running beside it count.
       costCap: { capUsd: labCostCapUsd, spentUsd: () => labSpentUsd(db, submission.labId) },
       logCall: async ({ costUsd, ...call }) => {
+        log?.info(
+          {
+            model: call.model,
+            providerRequestId: call.providerRequestId,
+            promptTokens: call.promptTokens,
+            completionTokens: call.completionTokens,
+            durationMs: call.durationMs,
+            costUsd,
+            outcome: outcomeOf(call),
+          },
+          'model call',
+        );
         await db.insert(modelCalls).values({
           submissionId,
           ...call,
@@ -66,13 +91,14 @@ export async function handleReview(
 
   const byCode = new Map(reviewed.map((verdict) => [verdict.constraint, verdict]));
   const missing: string[] = [];
+  const stored: object[] = [];
   for (const { id, code } of constraints) {
     const verdict = byCode.get(code);
     if (!verdict) {
       missing.push(code);
       continue;
     }
-    await db
+    const rows = await db
       .insert(verdicts)
       .values({
         submissionId,
@@ -83,11 +109,27 @@ export async function handleReview(
         unsureReason: verdict.unsureReason,
         explanation: verdict.explanation,
       })
-      .onConflictDoNothing();
+      .onConflictDoNothing()
+      .returning({ id: verdicts.id });
+    if (rows.length > 0) {
+      stored.push({
+        constraint: code,
+        verdict: verdict.verdict,
+        source: verdict.source,
+        unsureReason: verdict.unsureReason,
+      });
+    }
   }
+  log?.info({ verdicts: stored, durationMs: Date.now() - started }, 'verdicts stored');
   if (missing.length > 0) {
     throw new Error(`Submission ${submissionId} got no verdict for ${missing.join(', ')}`);
   }
+}
+
+/** limits.ts keeps a failure in `response`, as `error: ...`; the text itself may quote the prompt. */
+function outcomeOf({ response, providerRequestId }: Omit<ModelCall, 'costUsd'>) {
+  if (response === null) return 'timeout';
+  return providerRequestId === null && response.startsWith('error: ') ? 'error' : 'answered';
 }
 
 /** What every model call for a submission of this lab has cost so far. */

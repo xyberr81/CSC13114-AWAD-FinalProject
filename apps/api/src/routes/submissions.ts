@@ -173,6 +173,10 @@ export const submissionRoutes: FastifyPluginCallback<SubmissionRouteDeps> = (
         return { replayed: false, submission: created! };
       });
 
+      request.log.info(
+        { submissionId: result.submission.id, labId: lab.id },
+        result.replayed ? 'submission replayed' : 'submission received',
+      );
       if (result.replayed) void reply.header('Idempotent-Replayed', 'true');
       return reply.status(201).send(toJson(result.submission));
     },

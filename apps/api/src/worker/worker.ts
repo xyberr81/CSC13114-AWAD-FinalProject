@@ -1,3 +1,4 @@
+import type { Logger } from '../log.js';
 import type { JobName, Queue, SubmissionJob } from '../queue/queue.js';
 import { handleJudge, type JudgeDeps } from './judge-job.js';
 import { handleReview, type ReviewDeps } from './review-job.js';
@@ -8,7 +9,7 @@ export interface WorkerDeps extends JudgeDeps, ReviewDeps {
   /** Jobs of each kind at the same time; a judge job runs one container at a time. */
   concurrency?: number;
   pollingSeconds?: number;
-  onFailure?: (job: JobName, submissionId: number, error: unknown) => void;
+  log?: Logger;
 }
 
 export interface Worker {
@@ -17,7 +18,7 @@ export interface Worker {
 }
 
 export async function startWorker(deps: WorkerDeps): Promise<Worker> {
-  const { queue, jobs, concurrency = 1, pollingSeconds = 1, onFailure } = deps;
+  const { queue, jobs, concurrency = 1, pollingSeconds = 1, log } = deps;
   const handlers: Record<JobName, (submissionId: number) => Promise<void>> = {
     judge: (id) => handleJudge(deps, id),
     review: (id) => handleReview(deps, id),
@@ -32,8 +33,11 @@ export async function startWorker(deps: WorkerDeps): Promise<Worker> {
           try {
             await handlers[name](data.submissionId);
           } catch (error) {
-            onFailure?.(name, data.submissionId, error);
             // pg-boss delivers the job again.
+            log?.error(
+              { job: name, submissionId: data.submissionId, err: error },
+              'job failed, will be retried',
+            );
             throw error;
           }
         }
