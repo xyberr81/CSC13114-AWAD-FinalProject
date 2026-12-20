@@ -1,4 +1,4 @@
-# Public deployment: HTTPS, the API and PostgreSQL. Values come from /etc/leetkob (see setup.sh).
+# Public deployment: HTTPS, the web app, the API and PostgreSQL. Values come from /etc/leetkob (see setup.sh).
 name: leetkob
 
 services:
@@ -21,6 +21,8 @@ services:
     build:
       context: ..
       dockerfile: deploy/Dockerfile.api
+      args:
+        COMMIT_SHA: ${COMMIT_SHA:-unknown}
     restart: unless-stopped
     env_file: /etc/leetkob/api.env
     environment:
@@ -38,7 +40,10 @@ services:
       - '80:80'
       - '443:443'
     volumes:
-      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      # Directories that outlive a deployment: git replaces Caddyfile and the build replaces
+      # apps/web/build, and a mount of either would keep showing the old one.
+      - .:/etc/caddy:ro
+      - ../apps/web:/srv/web:ro
       - caddy_data:/data
     depends_on:
       - api

@@ -699,3 +699,30 @@ Checked by running: the tests, and the built API and both workers with the real 
 Prometheus in `grafana/otel-lgtm`: 3 submissions, 3 results counted. Not tested: a real model call.
 
 By hand: Ngọc approved the two packages and the download of the image.
+
+## 2026-12-21: PA#5 — the web app on the server, and a version on every build
+
+Tool: Claude Code (Opus 5.5).
+Asked for: serve the web app from the deployed address, show which commit is running, and write down
+how to roll back.
+Kept:
+
+- Caddy serves `apps/web/build/client` and sends only `/v1` and `/docs` to the API; a missing file in
+  `/assets` is a 404, not `index.html`.
+- `GET /v1/version` and the footer of the web app, with their tests; `deploy.sh` fails when the API
+  does not answer the commit it deployed.
+- Caddy mounts directories, not the Caddyfile or `build/client`: git and the build replace those two,
+  and a mount of either would keep showing the old one.
+
+Checked by running: the Compose file with test settings on one machine (routes, sign-in, footer, the
+version check with a right and a wrong commit), and `caddy reload` right after a start, after the
+files were replaced, and with a broken Caddyfile (exit 1, the old configuration stays).
+
+Not tested: `deploy.sh` as a whole and a rollback, which need the server. The first deployment still
+runs the previous `deploy.sh`, so it shows `unknown` and `dev` until the next one.
+
+On Windows, three tests of `checker.test.ts` (path separators) and one contract test (a body over
+512 KiB, `ECONNRESET`) fail. The contract test fails the same way on `main`; none of the code they
+test was changed.
+
+By hand: Ngọc approved the design before the code was written.
