@@ -250,7 +250,9 @@ export default function TaSubmissionReviewPage() {
     }
     if (helpOpen || violationCode !== null || isInsideDialog(event.target)) return;
 
-    const canDecide = !isPublished && Boolean(review) && activeCode !== null;
+    // Shortcuts only decide an undecided verdict; changing a decision goes through the card.
+    const canDecide =
+      !isPublished && Boolean(review) && activeCode !== null && activeVerdict?.decision == null;
     switch (event.key) {
       case 'j':
       case 'ArrowDown':
@@ -498,7 +500,9 @@ export default function TaSubmissionReviewPage() {
 
       {showMobileBar && activeCode ? (
         <MobileDecisionBar
+          key={activeCode}
           activeCode={activeCode}
+          decided={activeVerdict?.decision != null}
           activeKind={activeEffective?.kind}
           passPending={passMutation.isPending}
           onPass={() => void handlePassDecision(activeCode)}

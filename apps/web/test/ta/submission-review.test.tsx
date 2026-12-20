@@ -425,4 +425,43 @@ describe('TaSubmissionReviewPage enhancements', () => {
     await waitFor(() => expect(input).toHaveAttribute('aria-invalid', 'true'));
     expect(input).toHaveAccessibleDescription(/line 3 is blank/);
   });
+  it('does not overwrite a decided verdict from the keyboard or the mobile bar', async () => {
+    const user = userEvent.setup();
+    const decisions: { code: string; body: unknown }[] = [];
+    mockLab([{ submissionId: 42, code: 'RULE_A' }]);
+    server.use(
+      http.get('*/v1/submissions/42/review', () =>
+        HttpResponse.json(
+          reviewBody(42, [
+            {
+              code: 'RULE_A',
+              verdict: 'violation',
+              lines: [5],
+              decision: { verdict: 'violation', lines: [5] },
+            },
+          ]),
+        ),
+      ),
+      http.put('*/v1/submissions/42/verdicts/:code/decision', async ({ params, request }) => {
+        const body = await request.json();
+        decisions.push({ code: String(params.code), body });
+        return HttpResponse.json({ constraint: { code: String(params.code) }, decision: body });
+      }),
+    );
+
+    renderReview('/ta/submissions/42');
+    const bar = await screen.findByRole('region', { name: 'Decision for selected verdict' });
+    expect(verdictHeader('RULE_A')).toHaveAttribute('aria-current', 'true');
+
+    await user.keyboard('p');
+    await user.keyboard('v');
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(within(bar).queryByRole('button', { name: 'Quick pass RULE_A' })).toBeNull();
+    expect(within(bar).queryByRole('button', { name: 'Quick violation RULE_A' })).toBeNull();
+    expect(decisions).toEqual([]);
+
+    await user.click(within(bar).getByRole('button', { name: 'Change decision for RULE_A' }));
+    await user.click(within(bar).getByRole('button', { name: 'Quick pass RULE_A' }));
+    await waitFor(() => expect(decisions).toEqual([{ code: 'RULE_A', body: { verdict: 'pass' } }]));
+  });
 });

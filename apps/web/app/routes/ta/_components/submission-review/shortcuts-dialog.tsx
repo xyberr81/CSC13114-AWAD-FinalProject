@@ -9,8 +9,8 @@ import {
 const SHORTCUTS: { keys: string[]; label: string }[] = [
   { keys: ['j', '↓'], label: 'Next verdict' },
   { keys: ['k', '↑'], label: 'Previous verdict' },
-  { keys: ['p'], label: 'Mark selected verdict as pass' },
-  { keys: ['v'], label: 'Record a violation for the selected verdict' },
+  { keys: ['p'], label: 'Mark the selected undecided verdict as pass' },
+  { keys: ['v'], label: 'Record a violation for the selected undecided verdict' },
   { keys: ['['], label: 'Previous submission in queue' },
   { keys: [']'], label: 'Next submission in queue' },
   { keys: ['n'], label: 'Next undecided submission' },

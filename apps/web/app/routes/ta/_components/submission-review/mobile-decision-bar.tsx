@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import { Button } from '~/components/ui/button';
 import { VERDICT_META, effectiveVerdict, type VerdictKind } from '../shared/domain';
 import type { ReviewVerdict } from './verdict-card';
@@ -56,6 +57,8 @@ export function VerdictJumpStrip({ verdicts, activeCode, onJump }: VerdictJumpSt
 export interface MobileDecisionBarProps {
   activeCode: string;
   activeKind: VerdictKind | undefined;
+  /** A decided verdict needs "Change decision" first, as on its card. */
+  decided: boolean;
   passPending: boolean;
   onPass: () => void;
   onViolation: () => void;
@@ -65,10 +68,14 @@ export interface MobileDecisionBarProps {
 export function MobileDecisionBar({
   activeCode,
   activeKind,
+  decided,
   passPending,
   onPass,
   onViolation,
 }: MobileDecisionBarProps) {
+  const [editing, setEditing] = useState(false);
+  const showActions = !decided || editing;
+
   return (
     <section
       aria-label="Decision for selected verdict"
@@ -81,27 +88,48 @@ export function MobileDecisionBar({
         <VerdictBadge verdict={activeKind} />
       </div>
       <div className="flex shrink-0 gap-2">
-        <Button
-          type="button"
-          variant="secondary"
-          size="sm"
-          aria-label={`Quick pass ${activeCode}`}
-          className="min-h-9 border-success/40! bg-success-surface! font-semibold text-success! hover:bg-success-surface!"
-          disabled={passPending}
-          onClick={onPass}
-        >
-          Pass
-        </Button>
-        <Button
-          type="button"
-          variant="secondary"
-          size="sm"
-          aria-label={`Quick violation ${activeCode}`}
-          className="min-h-9 border-danger/40! bg-danger-surface! font-semibold text-danger! hover:bg-danger-surface!"
-          onClick={onViolation}
-        >
-          Violation
-        </Button>
+        {showActions ? (
+          <>
+            <Button
+              type="button"
+              variant="secondary"
+              size="sm"
+              aria-label={`Quick pass ${activeCode}`}
+              className="min-h-9 border-success/40! bg-success-surface! font-semibold text-success! hover:bg-success-surface!"
+              disabled={passPending}
+              onClick={() => {
+                setEditing(false);
+                onPass();
+              }}
+            >
+              Pass
+            </Button>
+            <Button
+              type="button"
+              variant="secondary"
+              size="sm"
+              aria-label={`Quick violation ${activeCode}`}
+              className="min-h-9 border-danger/40! bg-danger-surface! font-semibold text-danger! hover:bg-danger-surface!"
+              onClick={() => {
+                setEditing(false);
+                onViolation();
+              }}
+            >
+              Violation
+            </Button>
+          </>
+        ) : (
+          <Button
+            type="button"
+            variant="secondary"
+            size="sm"
+            aria-label={`Change decision for ${activeCode}`}
+            className="min-h-9 font-semibold"
+            onClick={() => setEditing(true)}
+          >
+            Change decision
+          </Button>
+        )}
       </div>
     </section>
   );
