@@ -1,10 +1,10 @@
 import { Card, CardContent, CardHeader, CardTitle } from '~/components/ui/card';
 import { Field, FieldError, FieldLabel, Input } from '~/components/ui/field';
 import { MarkdownEditor } from '~/components/ui/markdown-editor';
+import { MarkdownView } from '~/components/ui/markdown-view';
 import { Tabs, TabsList, TabsPanel, TabsTab } from '~/components/ui/tabs';
 import { formatDateTime, toRfc3339Local } from '../shared/domain';
 import type { ConstraintDraft } from './lab-constraints-section';
-import { MarkdownPreview } from '../shared/markdown-preview';
 
 /** Field labels read at 13px here; `!` beats the shared FieldLabel's text-xs. */
 export const LABEL_CLASS = 'text-[13px]!';
@@ -71,15 +71,14 @@ export function LabStatementSection({
               <span id="statement-label" className="sr-only">
                 Problem statement (Markdown)
               </span>
-              <div className="[&_.ProseMirror]:min-h-[160px] sm:[&_.ProseMirror]:min-h-[200px]">
-                <MarkdownEditor
-                  ariaLabelledBy="statement-label"
-                  value={statement}
-                  onValueChange={onStatementChange}
-                  invalid={Boolean(statementError)}
-                  placeholder="Write the problem statement. Type ## for headings, `code` for inline code, or - for lists…"
-                />
-              </div>
+              <MarkdownEditor
+                ariaLabelledBy="statement-label"
+                value={statement}
+                onValueChange={onStatementChange}
+                invalid={Boolean(statementError)}
+                placeholder="Write the problem statement in Markdown: ## for headings, `code` for inline code, - for lists…"
+                className="min-h-[160px] sm:min-h-[200px]"
+              />
               {statementError ? (
                 <p className="text-xs font-medium text-danger">{statementError}</p>
               ) : null}
@@ -97,7 +96,13 @@ export function LabStatementSection({
                   {memoryLimitMb} MB
                 </p>
               </div>
-              <MarkdownPreview source={statement} />
+              {statement.trim() ? (
+                <MarkdownView source={statement} />
+              ) : (
+                <div className="rounded-[5px] border border-dashed border-border bg-background px-4 py-8 text-center text-xs text-muted">
+                  Nothing to preview yet. Write a problem statement in Markdown.
+                </div>
+              )}
               <div className="space-y-2 border-t border-border pt-4">
                 <p className="text-sm font-semibold text-foreground">Constraints</p>
                 <ul className="space-y-1.5 text-sm text-foreground">

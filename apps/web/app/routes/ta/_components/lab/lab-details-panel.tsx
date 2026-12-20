@@ -1,6 +1,6 @@
 import type { paths } from '~/api/schema';
 import { Card, CardContent, CardHeader, CardTitle } from '~/components/ui/card';
-import { MarkdownPreview } from '../shared/markdown-preview';
+import { MarkdownView } from '~/components/ui/markdown-view';
 
 export type LabDetails =
   paths['/v1/labs/{labId}']['get']['responses'][200]['content']['application/json'];
@@ -14,7 +14,7 @@ export function LabDetailsPanel({ lab }: { lab: LabDetails | undefined }) {
         </CardHeader>
         <CardContent className="space-y-4">
           {lab?.statement ? (
-            <MarkdownPreview source={lab.statement} />
+            <MarkdownView source={lab.statement} />
           ) : (
             <p className="text-sm text-muted">—</p>
           )}

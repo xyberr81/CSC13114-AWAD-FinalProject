@@ -177,6 +177,48 @@ describe('TaLabNewPage', () => {
     expect(String(submitted.payload?.deadline)).toMatch(/^2026-12-20T23:59:00[+-]\d{2}:\d{2}$/);
   });
 
+  it('sends the statement exactly as typed, with C++ and Markdown punctuation intact', async () => {
+    const user = userEvent.setup();
+    const submitted: { payload: Record<string, unknown> | null } = { payload: null };
+    server.use(
+      http.post('*/v1/classes/10/labs', async ({ request }) => {
+        submitted.payload = (await request.json()) as Record<string, unknown>;
+        return HttpResponse.json({ id: 206, classId: 10, title: 'Lab 04' }, { status: 201 });
+      }),
+    );
+
+    renderTaRoute('/ta/classes/10/labs/new');
+
+    await user.type(screen.getByLabelText('Title'), 'Lab 04');
+    const statementBox = await screen.findByRole('textbox', { name: /Problem statement/i });
+    await user.click(statementBox);
+    const statement =
+      'Read a vector<int>; print a[i] * b[i] and x_1 & y > 0.\n\n- keep `std::map<K, V>`';
+    await user.paste(statement);
+    const deadlineInput = screen.getByLabelText('Date');
+    await user.clear(deadlineInput);
+    await user.type(deadlineInput, '2026-12-20{Enter}');
+    await user.click(screen.getByRole('button', { name: /Add constraint/i }));
+    const codeInputs = screen.getAllByLabelText('Code');
+    const descInputs = screen.getAllByLabelText('Description');
+    await user.type(codeInputs[0]!, 'C1');
+    await user.type(descInputs[0]!, 'Rule one.');
+    await user.type(codeInputs[1]!, 'C2');
+    await user.type(descInputs[1]!, 'Rule two.');
+    await user.click(screen.getByRole('button', { name: /Add test case/i }));
+    await user.type(screen.getByLabelText('Input #1'), '1');
+    await user.type(screen.getByLabelText('Expected output #1'), '1');
+    await user.type(screen.getByLabelText('Input #2'), '2');
+    await user.type(screen.getByLabelText('Expected output #2'), '2');
+
+    await user.click(screen.getByRole('button', { name: 'Create lab' }));
+    await waitFor(() => {
+      expect(screen.getByText('Lab Detail Landing')).toBeInTheDocument();
+    });
+
+    expect(submitted.payload?.statement).toBe(statement);
+  });
+
   it('surfaces duplicate constraint code validation errors on the matching field', async () => {
     const user = userEvent.setup();
 
@@ -224,9 +266,12 @@ describe('TaLabNewPage', () => {
 
     const statementBox = await screen.findByRole('textbox', { name: /Problem statement/i });
     await user.click(statementBox);
-    await user.click(screen.getByRole('button', { name: 'Heading' }));
     await user.paste('Input');
-    expect(statementBox.querySelector('h2')).toHaveTextContent('Input');
+    await user.click(screen.getByRole('button', { name: 'Heading' }));
+    expect(statementBox).toHaveValue('## Input');
+    await user.click(screen.getByRole('tab', { name: 'Preview as student' }));
+    expect(screen.getByRole('heading', { level: 2, name: 'Input' })).toBeInTheDocument();
+    await user.click(screen.getByRole('tab', { name: 'Write' }));
 
     const fileInput = screen.getByLabelText('Import .in and .out test files');
     const f1In = new File(['3\n3 1 2\n'], '01.in', { type: 'text/plain' });
