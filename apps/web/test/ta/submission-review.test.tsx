@@ -1,7 +1,7 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { http, HttpResponse } from 'msw';
+import { delay, http, HttpResponse } from 'msw';
 import { createMemoryRouter, RouterProvider } from 'react-router';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import TaSubmissionReviewPage from '~/routes/ta/submission-review';
@@ -463,5 +463,45 @@ describe('TaSubmissionReviewPage enhancements', () => {
     await user.click(within(bar).getByRole('button', { name: 'Change decision for RULE_A' }));
     await user.click(within(bar).getByRole('button', { name: 'Quick pass RULE_A' }));
     await waitFor(() => expect(decisions).toEqual([{ code: 'RULE_A', body: { verdict: 'pass' } }]));
+  });
+  it('gates only queued verdicts: a submission outside the queue has nothing to decide', async () => {
+    mockLab([{ submissionId: 43, code: 'RULE_A', decided: true }]);
+    server.use(
+      http.get('*/v1/submissions/42/review', () =>
+        HttpResponse.json(
+          reviewBody(42, [
+            { code: 'RULE_A', verdict: 'pass' },
+            { code: 'RULE_B', verdict: 'pass' },
+          ]),
+        ),
+      ),
+    );
+
+    renderReview('/ta/submissions/42');
+    const next = await screen.findByRole('button', { name: 'Next undecided' });
+    expect(next).toBeDisabled();
+    expect(screen.queryByText(/of \d+ decided/)).not.toBeInTheDocument();
+  });
+
+  it('claims no decision progress while the queue is still loading', async () => {
+    mockLab([{ submissionId: 42, code: 'RULE_A' }]);
+    server.use(
+      http.get('*/v1/labs/70/review-queue', async () => {
+        await delay('infinite');
+        return HttpResponse.json({});
+      }),
+      http.get('*/v1/submissions/42/review', () =>
+        HttpResponse.json(
+          reviewBody(42, [
+            { code: 'RULE_A', verdict: 'unsure', lines: [3] },
+            { code: 'RULE_B', verdict: 'pass' },
+          ]),
+        ),
+      ),
+    );
+
+    renderReview('/ta/submissions/42');
+    expect(await screen.findByRole('complementary', { name: 'Verdicts' })).toBeInTheDocument();
+    expect(screen.queryByText(/of \d+ decided/)).not.toBeInTheDocument();
   });
 });

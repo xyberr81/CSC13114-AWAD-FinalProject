@@ -115,16 +115,19 @@ export default function TaSubmissionReviewPage() {
     return null;
   }, [queueSubmissionIds, queueIndex, currentSubmissionNum, undecidedSubmissionIds]);
 
-  /** A verdict still gates Publish when it has no TA decision and sits in the queue (or the queue lists no codes). */
+  // Only items of the review queue gate Publish (pa4-human-gate.md §3.1). Until the queue has
+  // loaded nobody knows which verdicts those are, so every undecided one is a candidate for
+  // navigation, but no progress is claimed.
+  const queueLoaded = queueQuery.isSuccess;
+
   function needsDecision(item: (typeof verdicts)[number]): boolean {
-    const codeName = item.constraint?.code ?? '';
-    return item.decision == null && (inQueueCodes.size === 0 || inQueueCodes.has(codeName));
+    if (item.decision != null) return false;
+    return !queueLoaded || inQueueCodes.has(item.constraint?.code ?? '');
   }
 
-  const queuedVerdicts =
-    inQueueCodes.size > 0
-      ? verdicts.filter((v) => inQueueCodes.has(v.constraint?.code ?? ''))
-      : verdicts;
+  const queuedVerdicts = queueLoaded
+    ? verdicts.filter((v) => inQueueCodes.has(v.constraint?.code ?? ''))
+    : [];
   const decidedCount = queuedVerdicts.filter((v) => v.decision != null).length;
 
   const marks = verdicts
