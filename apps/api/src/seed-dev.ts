@@ -34,6 +34,11 @@ async function ensureUser(
   if (!existing) {
     throw new Error(`Could not find or create dev ${role} ${email}.`);
   }
+  if (existing.role !== role) {
+    throw new Error(
+      `An account ${email} exists and its role is ${existing.role}, not ${role}. Nothing was changed.`,
+    );
+  }
   console.log(`Dev ${role} ${email} exists already (id ${existing.id}).`);
   return existing.id;
 }

@@ -13,7 +13,7 @@
   "scripts": {
     "dev": "npm run dev -w @leetkob/api",
     "dev:web": "npm run dev -w @leetkob/web",
-    "dev:all": "node scripts/dev-all.js",
+    "dev:all": "node --env-file-if-exists=.env scripts/dev-all.js",
     "openapi:gen": "npm run openapi:gen -w @leetkob/web",
     "openapi:check": "npm run openapi:check -w @leetkob/web",
     "build": "npm run build --workspaces --if-present",

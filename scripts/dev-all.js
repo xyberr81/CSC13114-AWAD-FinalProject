@@ -1,15 +1,17 @@
-// Bootstraps local Postgres (start, migrate, create-admin), then starts @leetkob/api and @leetkob/web.
+// Bootstraps local Postgres (start, migrate, create-admin, dev seed), then starts @leetkob/api and @leetkob/web.
 import { spawn } from 'node:child_process';
 import { createInterface } from 'node:readline';
 
 const skipBootstrap = process.argv.includes('--skip-bootstrap');
+// create-admin needs both values; without them, skip it instead of failing a fresh clone.
+const hasAdminCredentials = Boolean(process.env.ADMIN_EMAIL && process.env.ADMIN_PASSWORD);
 
 const bootstrapSteps = [
   { name: 'db', cmd: 'docker', args: ['compose', 'up', '-d', '--wait'] },
   { name: 'migrate', cmd: 'npm', args: ['run', 'db:migrate'] },
-  { name: 'admin', cmd: 'npm', args: ['run', 'create-admin'] },
+  hasAdminCredentials && { name: 'admin', cmd: 'npm', args: ['run', 'create-admin'] },
   { name: 'seed', cmd: 'npm', args: ['run', 'seed:dev'] },
-];
+].filter(Boolean);
 
 const services = [
   { name: 'api', args: ['run', 'dev', '-w', '@leetkob/api'] },
@@ -43,6 +45,11 @@ function runStep({ name, cmd, args }) {
 }
 
 if (!skipBootstrap) {
+  if (!hasAdminCredentials) {
+    process.stdout.write(
+      '[bootstrap:admin] skipped: ADMIN_EMAIL and ADMIN_PASSWORD are not both set in .env\n',
+    );
+  }
   try {
     for (const step of bootstrapSteps) {
       await runStep(step);

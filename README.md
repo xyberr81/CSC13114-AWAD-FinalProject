@@ -160,6 +160,31 @@ Every account but the first is made by an admin through `POST /v1/users` (FAQ-01
 comes from `npm run create-admin`, which reads `ADMIN_EMAIL` and `ADMIN_PASSWORD` from the
 environment and leaves an existing admin as it is.
 
+### Everything at once: `npm run dev:all`
+
+`npm run dev:all` reads `.env`, then bootstraps the local database before it starts the API and
+the web app:
+
+1. `docker compose up -d --wait`: starts PostgreSQL and waits until it is healthy.
+2. `npm run db:migrate`.
+3. `npm run create-admin`, only when `ADMIN_EMAIL` and `ADMIN_PASSWORD` are both set in `.env`.
+   Without them the step is skipped with a note; set them to get an admin account.
+4. `npm run seed:dev`: the dev accounts and class below.
+
+Every step is safe to run again: existing rows are left as they are. To skip all four steps and
+only start the API and the web app, run `npm run dev:all -- --skip-bootstrap`.
+
+The dev seed refuses to run with `NODE_ENV=production`. It makes these accounts, both with the
+password `dev-pass-1234`, and the class `CSC13114` with the TA as a member:
+
+| Email                   | Role    |
+| ----------------------- | ------- |
+| `ta@leetkob.local`      | TA      |
+| `student@leetkob.local` | student |
+
+If one of those emails already belongs to an account with another role, the seed stops with an
+error and changes nothing.
+
 ## Checks
 
 CI runs exactly these commands; they must all pass before a pull request can be merged into `main`.
