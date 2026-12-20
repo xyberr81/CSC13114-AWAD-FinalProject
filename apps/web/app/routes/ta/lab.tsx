@@ -23,6 +23,7 @@ import {
 import { LabQueueTable } from './_components/lab/lab-queue-table';
 import { PublishDialog } from './_components/lab/publish-dialog';
 import { useAllReviewQueue, type ReviewQueueItem } from './_components/shared/queue-loader';
+import { QueueTruncatedNotice } from './_components/shared/queue-truncated-notice';
 
 const PAGE_SIZE = 20;
 
@@ -206,6 +207,7 @@ export default function TaLabPage() {
       </Link>
 
       {labQuery.isError ? <ProblemAlert error={toApiProblemError(labQuery.error)} /> : null}
+      <QueueTruncatedNotice queue={allQueue} />
 
       <div className="flex flex-col gap-4 border-b border-border pb-4 sm:flex-row sm:flex-wrap sm:items-end sm:justify-between">
         <div className="space-y-1">

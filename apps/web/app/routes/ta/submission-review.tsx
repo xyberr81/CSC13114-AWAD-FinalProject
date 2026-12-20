@@ -14,6 +14,7 @@ import {
   VerdictJumpStrip,
 } from './_components/submission-review/mobile-decision-bar';
 import { reviewQueueAllQueryKey, useAllReviewQueue } from './_components/shared/queue-loader';
+import { QueueTruncatedNotice } from './_components/shared/queue-truncated-notice';
 import { ShortcutsDialog } from './_components/submission-review/shortcuts-dialog';
 import { VerdictCard } from './_components/submission-review/verdict-card';
 
@@ -413,6 +414,8 @@ export default function TaSubmissionReviewPage() {
           </p>
         </div>
       </div>
+
+      <QueueTruncatedNotice queue={queueQuery.data} />
 
       {isPublished ? (
         <div

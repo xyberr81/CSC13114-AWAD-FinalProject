@@ -504,4 +504,17 @@ describe('TaSubmissionReviewPage enhancements', () => {
     expect(await screen.findByRole('complementary', { name: 'Verdicts' })).toBeInTheDocument();
     expect(screen.queryByText(/of \d+ decided/)).not.toBeInTheDocument();
   });
+  it('warns when the queue is longer than the client loads', async () => {
+    mockLab(Array.from({ length: 5_001 }, (_, i) => ({ submissionId: 3000 + i, code: 'RULE_A' })));
+    server.use(
+      http.get('*/v1/submissions/3000/review', () =>
+        HttpResponse.json(reviewBody(3000, [{ code: 'RULE_A', verdict: 'unsure', lines: [3] }])),
+      ),
+    );
+
+    renderReview('/ta/submissions/3000');
+    expect(
+      await screen.findByText(/Only the first 5,000 of 5,001 queue items are loaded/),
+    ).toBeInTheDocument();
+  });
 });

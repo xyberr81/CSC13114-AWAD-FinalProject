@@ -11,6 +11,8 @@ export interface AllReviewQueueData {
   pending: number;
   total: number;
   items: ReviewQueueItem[];
+  /** The queue has more items than the client loads (`MAX_PAGES` × `PAGE_SIZE`). */
+  truncated: boolean;
 }
 
 export function reviewQueueAllQueryKey(labId: string) {
@@ -25,6 +27,7 @@ export async function fetchAllReviewQueue(labId: string): Promise<AllReviewQueue
   let provisional = false;
   let pending = 0;
   let total = 0;
+  let complete = false;
 
   for (let page = 1; page <= MAX_PAGES; page++) {
     const { data, error } = await fetchClient.GET('/v1/labs/{labId}/review-queue', {
@@ -44,11 +47,12 @@ export async function fetchAllReviewQueue(labId: string): Promise<AllReviewQueue
     }
     items.push(...pageItems);
     if (pageItems.length < PAGE_SIZE || items.length >= total) {
+      complete = true;
       break;
     }
   }
 
-  return { provisional, pending, total, items };
+  return { provisional, pending, total, items, truncated: !complete };
 }
 
 export function useAllReviewQueue(labId: string, enabled: boolean = Boolean(labId)) {
