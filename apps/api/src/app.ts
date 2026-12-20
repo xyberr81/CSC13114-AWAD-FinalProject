@@ -27,6 +27,7 @@ import { gateRoutes } from './routes/gate.js';
 import { reviewQueueRoutes } from './routes/review-queue.js';
 import { submissionResultRoutes } from './routes/submission-results.js';
 import { submissionRoutes } from './routes/submissions.js';
+import { versionRoutes } from './routes/version.js';
 
 const PROBLEM_JSON = 'application/problem+json';
 
@@ -35,6 +36,8 @@ export interface AppDeps {
   jwtSecret: string;
   /** Left out only by tests that do not judge: submissions then stay queued. */
   queue?: JobQueue;
+  /** Shown by GET /v1/version. */
+  commit?: string;
 }
 
 /** Without `loggerInstance`: a logger made elsewhere would not have the rules of log.ts. */
@@ -85,6 +88,7 @@ export function buildApp(deps: AppDeps, opts: AppOptions = {}): FastifyInstance 
   documentApi(app);
 
   void app.register(healthRoutes, { prefix: '/v1' });
+  void app.register(versionRoutes, { prefix: '/v1', commit: deps.commit });
   void app.register(authRoutes, { prefix: '/v1', ...deps });
   void app.register(adminRoutes, { prefix: '/v1', ...deps });
   void app.register(labRoutes, { prefix: '/v1', ...deps });
