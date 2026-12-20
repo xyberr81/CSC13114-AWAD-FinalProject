@@ -644,3 +644,32 @@ time at least one fails), and the built API and review worker.
 Not tested: the commands of the README section on the server.
 
 By hand: Ngọc approved declaring `pino`.
+
+## 2026-12-21: PA#5 — one trace from the request to the verdicts
+
+Tool: Claude Code (Opus 5.5).
+Asked for: a trace that follows a submission through the queue, the judge, the review and the model
+calls.
+Kept:
+
+- pg-boss carries the trace with the job by itself (`propagateContext`), so there is no field of our own
+  in the job.
+- Our own spans for the rest, in `src/trace.ts`, and the `traceId` in every log line of a submission.
+- One filter for everything that leaves the process, in `src/telemetry.ts`: a list of allowed
+  attributes, no events, no error messages. Reading the libraries showed why: pg-boss copies the message
+  of a failed job into its span, and an environment variable makes the Anthropic SDK write prompts.
+- The Anthropic SDK also sends our trace id with each request; its tracing is off during a call.
+
+Rejected: the automatic instrumentations of OpenTelemetry. They add a span per hook and per query, and
+more places to filter.
+Changed: the first real run had no spans from the workers. The tests passed, because they start the
+telemetry themselves; `worker/main.ts` did not. Found by running the three processes, not by a test.
+
+Checked by running: the tests, and the built API and both workers as three processes with the real
+sandbox and a small collector: one trace across all three, with no email, code, password or lab text in
+it. With the collector stopped, the next submission was still judged.
+
+Not done: a span for the hard rules. It needs a change in `review/review.ts`, which its author has to
+agree to. Not tested: a call to the real model with tracing on.
+
+By hand: Ngọc approved the OpenTelemetry packages.

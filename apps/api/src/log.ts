@@ -1,5 +1,6 @@
 // The log of the API and the workers: one JSON object per line. What may not be in it: an email, a
 // student's code, a prompt or an answer of the model, a token, a key.
+import { trace } from '@opentelemetry/api';
 import { DrizzleQueryError } from 'drizzle-orm';
 import { pino, stdTimeFunctions, type DestinationStream, type Logger } from 'pino';
 
@@ -48,6 +49,10 @@ function describeError(error: unknown, depth = 0): LoggedError {
 export const loggerOptions = (service: Service) => ({
   base: { service },
   timestamp: stdTimeFunctions.isoTime,
+  mixin: () => {
+    const traceId = trace.getActiveSpan()?.spanContext().traceId;
+    return traceId ? { traceId } : {};
+  },
   formatters: { level: (level: string) => ({ level }) },
   serializers: {
     err: (error: unknown) => describeError(error),
