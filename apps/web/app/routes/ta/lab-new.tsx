@@ -19,6 +19,7 @@ import { toRfc3339Local } from './_components/shared/domain';
 import {
   LAB_LIMITS,
   PAYLOAD_LIMIT_BYTES,
+  formatBytes,
   appendMarkdownBlock,
   defaultDeadlineLocal,
   formatClockTime,
@@ -330,7 +331,19 @@ export default function TaLabNewPage() {
     }
 
     const body = buildPayload(values);
-    if (jsonByteSize(body) > PAYLOAD_LIMIT_BYTES) return;
+    const bodyBytes = jsonByteSize(body);
+    if (bodyBytes > PAYLOAD_LIMIT_BYTES) {
+      // Ctrl+Enter submits even while the button is disabled: say why nothing was sent.
+      setProblemError(
+        new ApiProblemError({
+          type: 'about:blank',
+          title: 'Lab not created',
+          status: 413,
+          detail: `The lab is ${formatBytes(bodyBytes)}, over the 8 MiB request limit. Shorten or remove large test cases.`,
+        }),
+      );
+      return;
+    }
 
     try {
       const created = await createLabMutation.mutateAsync({

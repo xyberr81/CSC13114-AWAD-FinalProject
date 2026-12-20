@@ -273,6 +273,34 @@ describe('TaLabNewPage tests and payload', () => {
     expect(screen.getByRole('button', { name: 'Create lab' })).toBeDisabled();
   });
 
+  it('says why a keyboard submit above 8 MiB was not sent', async () => {
+    const user = userEvent.setup();
+    let requests = 0;
+    server.use(
+      http.post('*/v1/classes/10/labs', () => {
+        requests += 1;
+        return HttpResponse.json({ id: 1 }, { status: 201 });
+      }),
+    );
+    storeDraft({});
+    await restoreStoredDraft(user);
+
+    const big = 'x'.repeat(2.2 * 1024 * 1024);
+    await user.upload(
+      screen.getByLabelText('Import .in and .out test files'),
+      ['1', '2', '3', '4'].flatMap((n) => [textFile(`${n}.in`, big), textFile(`${n}.out`, '')]),
+    );
+    expect(await screen.findByText(/MiB \/ 8 MiB/)).toHaveClass('text-danger');
+
+    await user.click(screen.getByLabelText('Title'));
+    await user.keyboard('{Control>}{Enter}{/Control}');
+
+    const alert = await screen.findByRole('alert');
+    expect(alert).toHaveTextContent(/Lab not created/);
+    expect(alert).toHaveTextContent(/8 MiB request limit/);
+    expect(requests).toBe(0);
+  });
+
   it('imports a folder pick with .ans outputs and appends or replaces existing tests', async () => {
     const user = userEvent.setup();
     storeDraft({ tests: [{ input: 'keep\n', expectedOutput: 'keep\n' }] });
