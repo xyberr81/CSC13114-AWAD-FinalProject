@@ -15,6 +15,7 @@ import {
 import { keywords } from './ajv.js';
 import type { Db } from './db/client.js';
 import { documentApi } from './docs.js';
+import { loggerOptions } from './log.js';
 import type { JobQueue } from './queue/queue.js';
 import { adminRoutes } from './routes/admin.js';
 import { authRoutes } from './routes/auth.js';
@@ -35,11 +36,14 @@ export interface AppDeps {
 }
 
 export function buildApp(deps: AppDeps, opts: FastifyServerOptions = {}): FastifyInstance {
+  const { logger } = opts;
   // allErrors: a validation problem lists every broken field, not just the first.
   // coerceTypes off: Fastify's default would accept `"code": 12345` as the string "12345".
   // Query strings and path params are therefore parsed by hand (see parseId).
   const app = Fastify({
     ...opts,
+    // Set here, so that no caller can log without the rules of log.ts.
+    ...(logger ? { logger: { ...(logger === true ? {} : logger), ...loggerOptions('api') } } : {}),
     ajv: { customOptions: { allErrors: true, coerceTypes: false, keywords } },
     // A long id must reach its route's checks, so the token is checked first. Node's 16 KiB header
     // limit bounds the URL.
