@@ -9,6 +9,8 @@ coverage/
 .env
 .env.*
 !.env.example
+# the marking accounts go in the zip, never in git
+ACCESS.md
 
 # Claude Code: per-machine settings, and worktrees made for subagents
 .claude/settings.local.json
