@@ -40,6 +40,24 @@ function appealsOf(data: unknown): Appeal[] {
   return Array.isArray(appeals) ? (appeals as Appeal[]) : [];
 }
 
+type Publication = 'published' | 'unpublished' | 'loading' | 'unknown';
+
+// Whether marks are out is on the lab, which may still be loading or may have failed to load.
+function publicationOf(
+  lab: { publishedAt?: string | null } | undefined,
+  failed: boolean,
+): Publication {
+  if (lab) return lab.publishedAt ? 'published' : 'unpublished';
+  return failed ? 'unknown' : 'loading';
+}
+
+const NO_MARKS: Record<Publication, string> = {
+  published: 'This is not your counted submission. Only your latest submission is marked.',
+  unpublished: 'Not published yet. Your TA reviews every deduction before marks are published.',
+  loading: 'Checking whether marks are published…',
+  unknown: 'Could not check whether marks are published. Reload the page to try again.',
+};
+
 function formatMemory(kb: number | null | undefined): string {
   if (kb === null || kb === undefined) return '—';
   return kb >= 1024 ? `${(kb / 1024).toFixed(1)} MB` : `${kb} KB`;
@@ -52,17 +70,17 @@ export default function StudentSubmissionPage() {
   const submissionQuery = $api.queryOptions('get', '/v1/submissions/{submissionId}', {
     params: { path: { submissionId } },
   });
-  // Until the API pushes results (SSE), ask again while the judge is still working.
+  // Until the API pushes results (SSE), ask again while the judge is still working. TanStack Query
+  // does not stop an interval on an error, so a submission that cannot be read must stop it here.
   const submission = $api.useQuery(
     'get',
     '/v1/submissions/{submissionId}',
     { params: { path: { submissionId } } },
     {
-      refetchInterval: (query) => {
-        if (isPending(query.state.data?.status)) return POLL_MS;
-        return appealsOf(query.state.data).some((a) => a.status === 'pending')
-          ? APPEAL_POLL_MS
-          : false;
+      refetchInterval: ({ state }) => {
+        if (state.status !== 'success') return false;
+        if (isPending(state.data?.status)) return POLL_MS;
+        return appealsOf(state.data).some((a) => a.status === 'pending') ? APPEAL_POLL_MS : false;
       },
     },
   );
@@ -154,7 +172,7 @@ export default function StudentSubmissionPage() {
           submissionId={submissionId}
           marks={data.marks ?? null}
           appeals={appealsOf(data)}
-          published={Boolean(lab.data?.publishedAt)}
+          publication={publicationOf(lab.data, lab.isError)}
           accepted={data.status === 'accepted'}
           onAppealed={() => void queryClient.invalidateQueries(submissionQuery)}
         />
@@ -167,14 +185,14 @@ function MarksCard({
   submissionId,
   marks,
   appeals,
-  published,
+  publication,
   accepted,
   onAppealed,
 }: {
   submissionId: string;
   marks: Marks | null;
   appeals: Appeal[];
-  published: boolean;
+  publication: Publication;
   accepted: boolean;
   onAppealed: () => void;
 }) {
@@ -185,9 +203,7 @@ function MarksCard({
           <CardTitle>Mark</CardTitle>
           <CardDescription className="inline-flex items-center gap-1.5">
             <Clock className="size-3.5" aria-hidden="true" />
-            {published
-              ? 'This is not your counted submission. Only your latest submission is marked.'
-              : 'Not published yet. Your TA reviews every deduction before marks are published.'}
+            {NO_MARKS[publication]}
           </CardDescription>
         </CardHeader>
       </Card>

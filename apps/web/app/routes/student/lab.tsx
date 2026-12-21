@@ -4,6 +4,7 @@ import { useRef, useState, type ChangeEvent, type FormEvent } from 'react';
 import { Link, useNavigate, useParams } from 'react-router';
 import { $api, fetchClient } from '~/api/client';
 import { toApiProblemError, type ApiProblemError } from '~/api/problem';
+import type { paths } from '~/api/schema';
 import { readSession } from '~/auth/session';
 import { Badge } from '~/components/ui/badge';
 import { Button } from '~/components/ui/button';
@@ -17,6 +18,10 @@ import { RichText } from './_components/rich-text';
 import { readRecentSubmissions, rememberSubmission } from './_components/recent-submissions';
 
 export const MAX_CODE_LENGTH = 65_536;
+// A character is at most 4 bytes in UTF-8, so a larger file is always over the limit.
+const MAX_FILE_BYTES = 4 * MAX_CODE_LENGTH;
+
+type LabDetail = paths['/v1/labs/{labId}']['get']['responses'][200]['content']['application/json'];
 
 interface CreatedSubmission {
   id: number;
@@ -32,11 +37,20 @@ function validateCode(code: string): string | null {
 
 export default function StudentLabPage() {
   const labId = useParams().labId ?? '';
+  const lab = $api.useQuery('get', '/v1/labs/{labId}', { params: { path: { labId } } });
+
+  // A failed re-read keeps the lab on screen: replacing it would throw away the typed code.
+  if (lab.data) return <LabView key={labId} labId={labId} data={lab.data} />;
+  if (lab.isError) return <ProblemAlert error={toApiProblemError(lab.error)} />;
+  return <div className="h-64 animate-pulse rounded-[6px] border border-border bg-surface" />;
+}
+
+function LabView({ labId, data }: { labId: string; data: LabDetail }) {
   const navigate = useNavigate();
   const userId = readSession()?.user.id;
 
-  const lab = $api.useQuery('get', '/v1/labs/{labId}', { params: { path: { labId } } });
-
+  // Read once: when the deadline passes while the student is typing, the form must stay.
+  const [closedAtLoad] = useState(() => !isOpen(data.deadline));
   const [code, setCode] = useState('');
   const [codeError, setCodeError] = useState<string | null>(null);
   const [problem, setProblem] = useState<ApiProblemError | null>(null);
@@ -76,8 +90,15 @@ export default function StudentLabPage() {
 
   async function onFile(event: ChangeEvent<HTMLInputElement>) {
     const file = event.target.files?.[0];
-    if (file) onCodeChange(await file.text());
     event.target.value = '';
+    if (!file) return;
+    if (file.size > MAX_FILE_BYTES) {
+      setCodeError(
+        `${file.name} is too large; the limit is ${MAX_CODE_LENGTH.toLocaleString()} characters.`,
+      );
+      return;
+    }
+    onCodeChange(await file.text());
   }
 
   function onSubmit(event: FormEvent<HTMLFormElement>) {
@@ -88,16 +109,7 @@ export default function StudentLabPage() {
     if (!invalid) submit.mutate(code);
   }
 
-  if (lab.isPending) {
-    return <div className="h-64 animate-pulse rounded-[6px] border border-border bg-surface" />;
-  }
-  if (lab.isError) {
-    return <ProblemAlert error={toApiProblemError(lab.error)} />;
-  }
-
-  const data = lab.data;
-  const closedAtLoad = !isOpen(data.deadline);
-  const open = !closedAtLoad && !closedByServer;
+  const open = isOpen(data.deadline) && !closedByServer;
   const recent = userId !== undefined ? readRecentSubmissions(userId, Number(labId)) : [];
 
   return (
@@ -147,7 +159,7 @@ export default function StudentLabPage() {
               </CardDescription>
             </CardHeader>
             {/* Closed while the student was typing: keep the form so the code can still be copied. */}
-            {closedAtLoad ? null : (
+            {closedAtLoad && !open ? null : (
               <CardContent>
                 <form onSubmit={onSubmit} className="space-y-4" noValidate>
                   <ProblemAlert error={problem} />

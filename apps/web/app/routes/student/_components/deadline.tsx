@@ -7,6 +7,7 @@ const DATE_TIME = new Intl.DateTimeFormat(undefined, {
   year: 'numeric',
   hour: '2-digit',
   minute: '2-digit',
+  timeZoneName: 'short',
 });
 
 const RELATIVE = new Intl.RelativeTimeFormat(undefined, { numeric: 'auto' });
@@ -33,10 +34,11 @@ export function formatRelative(iso: string | undefined, now = Date.now()): strin
   return RELATIVE.format(0, 'minute');
 }
 
-// The server has the last word: it answers 409 lab-closed after the deadline.
+// Still open at the deadline itself, as on the server (post-lab-submissions.md §4.1), which has the
+// last word: it answers 409 lab-closed after the deadline.
 export function isOpen(deadline: string | undefined, now = Date.now()): boolean {
   if (!deadline) return false;
-  return Date.parse(deadline) > now;
+  return Date.parse(deadline) >= now;
 }
 
 export function OpenBadge({ deadline }: { deadline?: string }) {
