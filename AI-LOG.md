@@ -631,3 +631,12 @@ Kept: `docs/contract/appeals.md`. The rules come from the product owners' FAQ-12
 Changed: the first draft answered an unknown `constraintCode` with `404`; it is a body field, not a path, so it is `409 not-deducted` like any other code that is not a deduction.
 Rejected: guessing the appeal rules before reading the FAQ; the first plan had them as open questions for Bình, and FAQ-13 and FAQ-14 already answer them.
 By hand: Bình decides the points of §6 in review.
+
+## 2026-12-21: contract — appeals, after Bình's review
+
+Tool: Claude Code (Claude Opus 5.5).
+Asked for: the changes Bình requested on #50, each checked against the contracts before it was made.
+Kept: all five. `appeal-exists` is checked before `not-deducted`; an identical repeat of a decision is `200`; what several requests at the same time get (one `201`, one decision); lengths count code points after trimming; pa4-human-gate.md §4 names the exception for an accepted appeal.
+Changed: nothing in the rules that come from the FAQ.
+Rejected: renaming the decision's `status` to `verdict` to match pa4-human-gate.md §2.1: it is the next status of the appeal, and a verdict is `pass`, `violation` or `unsure`. §3.2 now says so.
+By hand: Bình reviews #50 again.
