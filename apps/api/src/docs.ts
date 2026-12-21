@@ -20,6 +20,9 @@ const ROUTES: Record<string, [tag: string, summary: string]> = {
   ],
   'POST /v1/classes': ['classes', 'Create a class (admin)'],
   'GET /v1/classes': ['classes', "The caller's classes; every class for an admin"],
+  'PATCH /v1/classes/:classId': ['classes', 'Rename a class (admin)'],
+  'GET /v1/classes/:classId/members': ['classes', 'The TAs and students of a class (admin, TA)'],
+  'DELETE /v1/classes/:classId/members/:userId': ['classes', 'Remove a TA from a class (admin)'],
   'POST /v1/classes/:classId/members': [
     'classes',
     'Add a TA (admin) or a student (TA of the class)',

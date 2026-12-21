@@ -1,8 +1,9 @@
 // PA#3 (FAQ-01): admin creates classes and accounts and assigns TAs; a TA adds students to their class.
-// Contract pa3-api.md §2.3, §3, and admin.md §1.1, §1.2.
-import { and, desc, eq, sql } from 'drizzle-orm';
+// Contract pa3-api.md §2.3, §3, and admin.md §1.1, §1.2, §2.
+import { and, asc, desc, eq, sql } from 'drizzle-orm';
 import type { FastifyPluginCallback } from 'fastify';
 import { createAccess, type Role } from '../access.js';
+import { parseId } from '../auth.js';
 import { classMembers, classes, users } from '../db/schema.js';
 import { hashPassword } from '../password.js';
 import { ProblemError } from '../problem.js';
@@ -25,6 +26,12 @@ interface CreateUserRoute {
 }
 interface CreateClassRoute {
   Body: { code: string; name: string };
+}
+interface RenameClassRoute {
+  Body: { name: string };
+}
+interface RemoveMemberRoute {
+  Params: { classId: string; userId: string };
 }
 interface AddMemberRoute {
   Body: { email: string; role: 'ta' | 'student' };
@@ -89,6 +96,12 @@ const createClassBody = {
   properties: { code: text(1, 50), name: text(1, 200) },
 } as const;
 
+const renameClassBody = {
+  type: 'object',
+  required: ['name'],
+  properties: { name: text(1, 200) },
+} as const;
+
 const addMemberBody = {
   type: 'object',
   required: ['email', 'role'],
@@ -107,6 +120,9 @@ export const adminRoutes: FastifyPluginCallback<RouteDeps> = (app, deps, done) =
     access.accountOf(params.userId),
   );
   const anyone = access.guard(['admin', 'ta', 'student']);
+  const adminOnClass = access.guard(['admin'], (caller, params) =>
+    access.classOf(caller, params.classId),
+  );
   const classMember = access.guard(['admin', 'ta'], (caller, params) =>
     access.classOf(caller, params.classId),
   );
@@ -223,6 +239,43 @@ export const adminRoutes: FastifyPluginCallback<RouteDeps> = (app, deps, done) =
     async (request) => ({ items: await access.classesOf(anyone.of(request).caller) }),
   );
 
+  app.patch<RenameClassRoute>(
+    '/classes/:classId',
+    {
+      onRequest: adminOnClass.onRequest,
+      schema: { body: renameClassBody, response: responses({ 200: classSchema }) },
+    },
+    async (request) => {
+      const { target: cls } = adminOnClass.of(request);
+      const { name } = request.body;
+      await db.update(classes).set({ name }).where(eq(classes.id, cls.id));
+      return { ...cls, name };
+    },
+  );
+
+  app.get(
+    '/classes/:classId/members',
+    {
+      onRequest: classMember.onRequest,
+      schema: {
+        response: responses({
+          200: { type: 'object', properties: { items: { type: 'array', items: userSchema } } },
+        }),
+      },
+    },
+    async (request) => {
+      const { target: cls } = classMember.of(request);
+      const items = await db
+        .select({ id: users.id, email: users.email, role: classMembers.role })
+        .from(classMembers)
+        .innerJoin(users, eq(users.id, classMembers.userId))
+        .where(eq(classMembers.classId, cls.id))
+        // An enum sorts in the order schema.ts declares it: ta, then student.
+        .orderBy(asc(classMembers.role), asc(users.id));
+      return { items };
+    },
+  );
+
   app.post<AddMemberRoute>(
     '/classes/:classId/members',
     {
@@ -261,6 +314,41 @@ export const adminRoutes: FastifyPluginCallback<RouteDeps> = (app, deps, done) =
       return { classId: cls.id, user };
     },
   );
+
+  // In a scope of its own, because the parser below must not apply to the other routes.
+  void app.register((scope, _opts, scopeDone) => {
+    // admin.md §2.3: whatever body a client sends along, it is not read and cannot be refused.
+    scope.removeAllContentTypeParsers();
+    scope.addContentTypeParser('*', (_request, _payload, parsed) => {
+      parsed(null);
+    });
+
+    scope.delete<RemoveMemberRoute>(
+      '/classes/:classId/members/:userId',
+      {
+        onRequest: adminOnClass.onRequest,
+        schema: { response: responses({ 204: noContent }) },
+      },
+      async (request, reply) => {
+        const { target: cls } = adminOnClass.of(request);
+        const userId = parseId(request.params.userId);
+        if (userId === null) throw new ProblemError('not-found', 'No such member.');
+        const member = and(eq(classMembers.classId, cls.id), eq(classMembers.userId, userId));
+
+        const { rowCount } = await db
+          .delete(classMembers)
+          .where(and(member, eq(classMembers.role, 'ta')));
+        if (rowCount === 0) {
+          const student = await db.$count(classMembers, member);
+          throw student > 0
+            ? new ProblemError('forbidden', 'An admin removes TAs from a class, not students.')
+            : new ProblemError('not-found', 'No such member.');
+        }
+        return reply.status(204).send();
+      },
+    );
+    scopeDone();
+  });
 
   done();
 };
