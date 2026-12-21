@@ -23,7 +23,7 @@
     "lint": "eslint .",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
-    "typecheck": "npm run typecheck --workspaces --if-present",
+    "typecheck": "npm run typecheck --workspaces --if-present && tsc -p load",
     "test": "npm test --workspaces --if-present",
     "test:contract": "npm run test:contract -w @leetkob/api",
     "test:queue": "npm run test:queue -w @leetkob/api",

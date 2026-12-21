@@ -4,7 +4,7 @@ export const CLASS_CODE = 'LOADTEST';
 export const TA_EMAIL = 'loadtest-ta@load.test';
 export const studentEmail = (n) => `loadtest-${String(n).padStart(2, '0')}@load.test`;
 
-process.on('uncaughtException', (error) => {
+process.on('uncaughtException', (/** @type {any} */ error) => {
   console.error(error.message, error.cause?.message ?? '');
   process.exit(1);
 });
@@ -28,7 +28,12 @@ if (
   process.exit(2);
 }
 
-/** One request. Resolves for every HTTP status; rejects when there is no answer. */
+/**
+ * One request. Resolves for every HTTP status; rejects when there is no answer.
+ * @param {string} method
+ * @param {string} path
+ * @param {{ token?: string, body?: unknown, headers?: Record<string, string> }} [options]
+ */
 export async function request(method, path, { token, body, headers } = {}) {
   const response = await fetch(BASE_URL + path, {
     method,
