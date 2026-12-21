@@ -622,3 +622,30 @@ Changed:
 Rejected: local-only findings and attacks that broke only on the `pa3` tag when already fixed on the live `pa4` deployment (the empty-comment evidence bypass in `pa3`'s `validate.ts`, the local-only `deidentify` harness, and the offline `validateAnswer` schema check), plus the extra fork-limit entry from the two teammates' separate pre-merge sessions (deduplicated to one fork bomb in `A3`), so every entry in the final report is reproducible against the live deployment.
 
 By hand: contacted the target team, approved the attack list before requests were sent, and decided to keep only live-verified attacks when merging into #45.
+
+## 2026-12-21: PA#5 — the load test script
+
+Tool: Claude Code (Opus 5.5).
+Asked for: 80 students who submit to one lab within 10 seconds, and the numbers the assignment lists.
+Kept:
+
+- The test uses the public API only, with a base URL and passwords. It never reads the database.
+- After a `429`, a `5xx` or a lost answer it sends again with the same `Idempotency-Key`.
+- Every program breaks one hard rule on purpose. The API has no list of all submissions, but the review
+  queue shows such a student's latest one, so a duplicate can be seen.
+- The cost comes from the dashboard. Without its password the test prints `not measured`, not a guess.
+
+Rejected: one program for both the accounts and the test. The person who runs the test would need the
+password of an administrator.
+
+Checked by running, on a development machine with the real sandbox and a fake model:
+
+- 80 submissions through a proxy that answered `429` 14 times and dropped 10 answers: 80 results, no
+  duplicate. The counts and the cost were the same as in the database.
+- The same from the Docker image without faults: 80 results in 170 seconds, 29 of them judged within 60
+  seconds. The queue in front of the judge is what takes the time.
+- It fails when the server forgets the key, and when it answers `500`.
+
+Not tested: the deployed server and the real model.
+
+By hand: Ngọc approved the download of the Node image.
