@@ -631,20 +631,25 @@ Kept:
 
 - The test uses the public API only, with a base URL and passwords. It never reads the database.
 - After a `429`, a `5xx` or a lost answer it sends again with the same `Idempotency-Key`.
-- Every program breaks one hard rule on purpose. The API has no list of all submissions, but the review
-  queue shows such a student's latest one, so a duplicate can be seen.
 - The cost comes from the dashboard. Without its password the test prints `not measured`, not a guess.
 
 Rejected: one program for both the accounts and the test. The person who runs the test would need the
 password of an administrator.
+Changed, after the review by Bình:
 
-Checked by running, on a development machine with the real sandbox and a fake model:
+- The assistant looked for duplicates in the review queue, which shows only the latest submission of a
+  student. Against a stand-in server that stored one submission twice, the test said `0` and `PASSED`. It
+  now reads every submission of the lab by its id, and fails there.
+- One error in that last step ended the test before it printed anything. The report now comes in any case.
+- A status that the test did not know counted as a result. Only the six of the contract do now.
 
-- 80 submissions through a proxy that answered `429` 14 times and dropped 10 answers: 80 results, no
-  duplicate. The counts and the cost were the same as in the database.
-- The same from the Docker image without faults: 80 results in 170 seconds, 29 of them judged within 60
-  seconds. The queue in front of the judge is what takes the time.
-- It fails when the server forgets the key, and when it answers `500`.
+Checked by running:
+
+- Against the stand-in server, the old and the new test side by side: a hidden duplicate, a `429` and a
+  refusal in the last step, an unknown status, and a TA who is not in the class.
+- On a development machine with the real sandbox and a fake model: 80 results in 174 seconds, 28 of them
+  judged within 60 seconds. The counts and the cost were the same as in the database. The output is in
+  `load/runs/2026-12-21-local.md`.
 
 Not tested: the deployed server and the real model.
 

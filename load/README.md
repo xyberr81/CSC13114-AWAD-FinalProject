@@ -50,3 +50,5 @@ at the end, so it fails when one has another password.
 `PASSED` means: 80 final results, exactly 80 submissions of 80 students in the lab, the same submission
 back for every request that was sent again, and no `5xx`. It says nothing about the times or about the
 judge results, so read those too.
+
+`runs/` has the output of earlier runs.
