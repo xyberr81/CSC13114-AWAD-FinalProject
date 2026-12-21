@@ -107,11 +107,8 @@ describe('a model call', () => {
     expect((await spans())[0]!.attributes).toMatchObject({ 'leetkob.model.outcome': outcome });
   });
 
-  it('is one span, and tells the provider nothing about our trace', async () => {
-    vi.stubEnv('ANTHROPIC_OPEN_TELEMETRY_TRACES_CONTENT_MODE', 'content');
-    const spans = start();
-    const sent: Headers[] = [];
-    const client = createAnthropicClient({
+  const anthropic = (sent: Headers[]) =>
+    createAnthropicClient({
       apiKey: 'test-key',
       model: 'claude-haiku-5-5',
       retryDelayMs: 0,
@@ -131,10 +128,24 @@ describe('a model call', () => {
         );
       },
     });
-    await inSpan('review', {}, () => tracedModel(client).complete(request));
+
+  it('is one span, and tells the provider nothing about our trace', async () => {
+    vi.stubEnv('ANTHROPIC_OPEN_TELEMETRY_TRACES_CONTENT_MODE', 'content');
+    const spans = start();
+    const sent: Headers[] = [];
+    await inSpan('review', {}, () => tracedModel(anthropic(sent)).complete(request));
     expect(sent).toHaveLength(1);
     expect(sent[0]!.has('traceparent')).toBe(false);
     expect((await spans()).map((span) => span.name)).toEqual(['model call', 'review']);
+  });
+
+  it('tells the provider nothing either when the client is used without tracedModel()', async () => {
+    const spans = start();
+    const sent: Headers[] = [];
+    await inSpan('review', {}, () => anthropic(sent).complete(request));
+    expect(sent).toHaveLength(1);
+    expect(sent[0]!.has('traceparent')).toBe(false);
+    expect((await spans()).map((span) => span.name)).toEqual(['review']);
   });
 });
 
