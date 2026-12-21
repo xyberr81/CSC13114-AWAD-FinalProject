@@ -1,9 +1,10 @@
 import { screen } from '@testing-library/react';
 import { http, HttpResponse } from 'msw';
+import { setTimeout as sleep } from 'node:timers/promises';
 import { beforeEach, describe, expect, it } from 'vitest';
-import StudentSubmissionPage from '~/routes/student/submission';
+import StudentSubmissionPage, { POLL_MS } from '~/routes/student/submission';
 import { server } from './setup';
-import { HOUR, labBody, past, renderAt, signInStudent } from './student-test-utils';
+import { HOUR, labBody, past, problem, renderAt, signInStudent } from './student-test-utils';
 
 beforeEach(signInStudent);
 
@@ -45,6 +46,65 @@ describe('student submission page', () => {
     expect(await screen.findByText('#1', {}, { timeout: 4000 })).toBeVisible();
     expect(screen.getAllByText('AC')).toHaveLength(2);
     expect(screen.getByText('3.4 MB')).toBeVisible();
+  });
+
+  it('stops asking once the submission cannot be read', async () => {
+    let calls = 0;
+    server.use(
+      http.get('*/v1/submissions/:submissionId', () => {
+        calls += 1;
+        return problem(404, 'not-found', 'Not found', 'Submission 41 does not exist.');
+      }),
+    );
+    renderAt(
+      '/student/submissions/41',
+      '/student/submissions/:submissionId',
+      <StudentSubmissionPage />,
+    );
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('Submission 41 does not exist.');
+    await sleep(POLL_MS * 1.5);
+    expect(calls).toBe(1);
+  });
+
+  it('stops asking once the submission is judged', async () => {
+    let calls = 0;
+    server.use(
+      http.get('*/v1/labs/:labId', () => HttpResponse.json(labBody())),
+      http.get('*/v1/submissions/:submissionId', () => {
+        calls += 1;
+        return HttpResponse.json(submissionBody());
+      }),
+    );
+    renderAt(
+      '/student/submissions/41',
+      '/student/submissions/:submissionId',
+      <StudentSubmissionPage />,
+    );
+
+    expect(await screen.findByText('#1')).toBeVisible();
+    await sleep(POLL_MS * 1.5);
+    expect(calls).toBe(1);
+  });
+
+  it('does not claim marks are unpublished when the lab cannot be read', async () => {
+    server.use(
+      http.get('*/v1/labs/:labId', async () => {
+        await sleep(200);
+        return problem(503, 'unavailable', 'Service unavailable', 'Try again in a moment.');
+      }),
+      http.get('*/v1/submissions/:submissionId', () => HttpResponse.json(submissionBody())),
+    );
+    renderAt(
+      '/student/submissions/41',
+      '/student/submissions/:submissionId',
+      <StudentSubmissionPage />,
+    );
+
+    expect(await screen.findByText('Checking whether marks are published…')).toBeVisible();
+    expect(screen.queryByText(/Not published yet/)).toBeNull();
+    expect(await screen.findByText(/Could not check whether marks are published/)).toBeVisible();
+    expect(screen.queryByText(/Not published yet/)).toBeNull();
   });
 
   it('says marks are not published yet, and shows no verdict', async () => {

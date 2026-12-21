@@ -636,3 +636,17 @@ Changed:
 Rejected: copying `/mock/student`, which shows `pass` verdicts, "TA decision" labels and TA notes to the student (FAQ-08).
 
 By hand: the API has no list of a student's own submissions yet, so the lab page lists those made from this browser (`localStorage`) until `GET /v1/labs/{labId}/submissions` exists. Appeals and real-time push wait for the API.
+
+## 2026-12-22: web — review fixes for the student pages
+
+Tool: Claude Code (Claude Opus 5.5).
+Asked for: fix what Bình's review of #49 found.
+Kept: tests first, each seen failing on the old code, then the fixes. The result page stops asking once a read fails; the lab page decides once, at load, whether to show the form, so a deadline that passes while typing disables it and keeps the code; a file over 256 KiB is refused before it is read; deadlines name their time zone and are open at the deadline itself, as on the server; the mark card says "Not published yet" only when the lab has answered.
+Changed:
+
+- The test for a failed re-read of the lab first passed on the old code, because it looked before the page had rendered again. It now waits for that render, and failed until the fix.
+- The first typecheck failed on `state.data` being possibly undefined; the poll condition was corrected.
+
+Rejected: refusing files over 65 536 bytes. The limit is in characters, and a file with Vietnamese comments can be larger than that and still be valid.
+
+By hand: the shared open/closed helper and the shared statement renderer wait for #53, which is not merged yet.

@@ -1,12 +1,14 @@
-import { screen, waitFor } from '@testing-library/react';
+import { act, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
-import { beforeEach, describe, expect, it } from 'vitest';
+import { setTimeout as sleep } from 'node:timers/promises';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { readRecentSubmissions } from '~/routes/student/_components/recent-submissions';
-import StudentLabPage from '~/routes/student/lab';
+import StudentLabPage, { MAX_CODE_LENGTH } from '~/routes/student/lab';
 import { server } from './setup';
 import {
   future,
+  HOUR,
   labBody,
   past,
   problem,
@@ -16,6 +18,9 @@ import {
 } from './student-test-utils';
 
 beforeEach(signInStudent);
+afterEach(() => {
+  vi.restoreAllMocks();
+});
 
 describe('student lab page', () => {
   it('shows the statement, constraints and review notice', async () => {
@@ -110,6 +115,79 @@ describe('student lab page', () => {
     expect(await screen.findByText(/This lab is closed/)).toBeVisible();
     expect(screen.queryByLabelText('Your C++ code')).toBeNull();
     expect(screen.queryByRole('button', { name: 'Submit' })).toBeNull();
+  });
+
+  it('keeps the typed code on screen when the deadline passes while typing', async () => {
+    const user = userEvent.setup();
+    server.use(
+      http.get('*/v1/labs/:labId', () => HttpResponse.json(labBody({ deadline: future(HOUR) }))),
+    );
+    renderAt('/student/labs/7', '/student/labs/:labId', <StudentLabPage />);
+
+    const editor = await screen.findByLabelText('Your C++ code');
+    await user.type(editor, 'int x');
+    const afterDeadline = Date.now() + 2 * HOUR;
+    vi.spyOn(Date, 'now').mockReturnValue(afterDeadline);
+    await user.type(editor, ';');
+
+    expect(screen.getByLabelText('Your C++ code')).toHaveValue('int x;');
+    expect(screen.getByRole('button', { name: 'Submit' })).toBeDisabled();
+    expect(screen.getByText(/This lab is closed/)).toBeVisible();
+  });
+
+  it('keeps the typed code when reading the lab again fails', async () => {
+    const user = userEvent.setup();
+    let calls = 0;
+    server.use(
+      http.get('*/v1/labs/:labId', () => {
+        calls += 1;
+        return calls === 1
+          ? HttpResponse.json(labBody())
+          : problem(503, 'unavailable', 'Service unavailable', 'Try again in a moment.');
+      }),
+    );
+    const { queryClient } = renderAt('/student/labs/7', '/student/labs/:labId', <StudentLabPage />);
+
+    await user.type(await screen.findByLabelText('Your C++ code'), 'int x;');
+    // The page re-renders a tick after the failed read, so give it that tick.
+    await act(async () => {
+      await queryClient.refetchQueries();
+      await sleep(50);
+    });
+
+    expect(calls).toBe(2);
+    expect(queryClient.getQueryCache().getAll()[0]?.state.status).toBe('error');
+    expect(screen.getByLabelText('Your C++ code')).toHaveValue('int x;');
+  });
+
+  it('refuses a file that is too large without reading it', async () => {
+    const user = userEvent.setup();
+    server.use(http.get('*/v1/labs/:labId', () => HttpResponse.json(labBody())));
+    renderAt('/student/labs/7', '/student/labs/:labId', <StudentLabPage />);
+    await user.type(await screen.findByLabelText('Your C++ code'), 'int x;');
+
+    const big = new File(['a'.repeat(4 * MAX_CODE_LENGTH + 1)], 'big.cpp', { type: 'text/plain' });
+    const read = vi.spyOn(big, 'text');
+    await user.upload(screen.getByLabelText('Load a .cpp file'), big);
+
+    expect(await screen.findByText(/big\.cpp is too large/)).toBeVisible();
+    expect(read).not.toHaveBeenCalled();
+    expect(screen.getByLabelText('Your C++ code')).toHaveValue('int x;');
+  });
+
+  it('loads a .cpp file into the editor', async () => {
+    const user = userEvent.setup();
+    server.use(http.get('*/v1/labs/:labId', () => HttpResponse.json(labBody())));
+    renderAt('/student/labs/7', '/student/labs/:labId', <StudentLabPage />);
+
+    await user.upload(
+      await screen.findByLabelText('Load a .cpp file'),
+      new File(['int main() {}'], 'a.cpp', { type: 'text/plain' }),
+    );
+
+    await waitFor(() =>
+      expect(screen.getByLabelText('Your C++ code')).toHaveValue('int main() {}'),
+    );
   });
 
   it('closes the form when the server answers lab-closed', async () => {

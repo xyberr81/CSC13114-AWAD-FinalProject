@@ -45,7 +45,7 @@ export function renderAt(path: string, pattern: string, element: ReactElement) {
       <RouterProvider router={router} />
     </QueryClientProvider>,
   );
-  return { router };
+  return { router, queryClient };
 }
 
 export function labBody(overrides: Record<string, unknown> = {}) {

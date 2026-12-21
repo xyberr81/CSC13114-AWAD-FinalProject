@@ -27,6 +27,24 @@ interface Marks {
   }[];
 }
 
+type Publication = 'published' | 'unpublished' | 'loading' | 'unknown';
+
+// Whether marks are out is on the lab, which may still be loading or may have failed to load.
+function publicationOf(
+  lab: { publishedAt?: string | null } | undefined,
+  failed: boolean,
+): Publication {
+  if (lab) return lab.publishedAt ? 'published' : 'unpublished';
+  return failed ? 'unknown' : 'loading';
+}
+
+const NO_MARKS: Record<Publication, string> = {
+  published: 'This is not your counted submission. Only your latest submission is marked.',
+  unpublished: 'Not published yet. Your TA reviews every deduction before marks are published.',
+  loading: 'Checking whether marks are published…',
+  unknown: 'Could not check whether marks are published. Reload the page to try again.',
+};
+
 function formatMemory(kb: number | null | undefined): string {
   if (kb === null || kb === undefined) return '—';
   return kb >= 1024 ? `${(kb / 1024).toFixed(1)} MB` : `${kb} KB`;
@@ -35,12 +53,16 @@ function formatMemory(kb: number | null | undefined): string {
 export default function StudentSubmissionPage() {
   const submissionId = useParams().submissionId ?? '';
 
-  // Until the API pushes results (SSE), ask again while the judge is still working.
+  // Until the API pushes results (SSE), ask again while the judge is still working. TanStack Query
+  // does not stop an interval on an error, so a submission that cannot be read must stop it here.
   const submission = $api.useQuery(
     'get',
     '/v1/submissions/{submissionId}',
     { params: { path: { submissionId } } },
-    { refetchInterval: (query) => (isPending(query.state.data?.status) ? POLL_MS : false) },
+    {
+      refetchInterval: ({ state }) =>
+        state.status === 'success' && isPending(state.data?.status) ? POLL_MS : false,
+    },
   );
   const labId = submission.data?.labId;
   const lab = $api.useQuery(
@@ -128,7 +150,7 @@ export default function StudentSubmissionPage() {
       {pending ? null : (
         <MarksCard
           marks={data.marks ?? null}
-          published={Boolean(lab.data?.publishedAt)}
+          publication={publicationOf(lab.data, lab.isError)}
           accepted={data.status === 'accepted'}
         />
       )}
@@ -138,11 +160,11 @@ export default function StudentSubmissionPage() {
 
 function MarksCard({
   marks,
-  published,
+  publication,
   accepted,
 }: {
   marks: Marks | null;
-  published: boolean;
+  publication: Publication;
   accepted: boolean;
 }) {
   if (!marks) {
@@ -152,9 +174,7 @@ function MarksCard({
           <CardTitle>Mark</CardTitle>
           <CardDescription className="inline-flex items-center gap-1.5">
             <Clock className="size-3.5" aria-hidden="true" />
-            {published
-              ? 'This is not your counted submission. Only your latest submission is marked.'
-              : 'Not published yet. Your TA reviews every deduction before marks are published.'}
+            {NO_MARKS[publication]}
           </CardDescription>
         </CardHeader>
       </Card>
