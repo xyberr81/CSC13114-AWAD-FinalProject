@@ -5,7 +5,7 @@ import {
   type Histogram,
 } from '@opentelemetry/sdk-metrics';
 import { sql } from 'drizzle-orm';
-import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { buildApp } from '../../src/app.js';
 import { modelCalls } from '../../src/db/schema.js';
 import { measureLabCost, measureQueue } from '../../src/metrics.js';
@@ -120,6 +120,22 @@ describe('one submission', () => {
       { 'leetkob.verdict': 'pass', 'leetkob.verdict.source': 'hard_rule' },
       { 'leetkob.verdict': 'pass', 'leetkob.verdict.source': 'model' },
     ]);
+  });
+
+  it('takes the time to its result from the clock of the database, not of the worker', async () => {
+    const id = await submitted(env, await makeLab(env));
+    await env.db.execute(
+      sql`UPDATE submissions SET created_at = now() - interval '70 seconds' WHERE id = ${id}`,
+    );
+    vi.useFakeTimers({ toFake: ['Date'], now: Date.now() - 3_600_000 });
+    try {
+      await work(id, answering('pass'));
+    } finally {
+      vi.useRealTimers();
+    }
+    const points = await measured();
+    const { buckets } = points['leetkob.submission.time_to_result']![0]!.value as Histogram;
+    expect(buckets.counts[buckets.boundaries.indexOf(90)]).toBe(1);
   });
 
   it('counts only once when two workers judge it and the review is delivered again', async () => {

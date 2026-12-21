@@ -15,7 +15,7 @@ const instrumentsOf = (meter: Meter) => ({
     'http.server.request.duration',
     seconds('Time to answer a request', [0.01, 0.025, 0.05, 0.1, 0.25, 0.5, 1, 2.5, 5, 10]),
   ),
-  // The SLO is read from this one, so 60 must stay a bound (deploy/grafana).
+  // The SLO is 60 seconds and is read from this one, so 60 must stay a bound.
   submissionToResult: meter.createHistogram(
     'leetkob.submission.time_to_result',
     seconds(
@@ -66,11 +66,9 @@ export function measureRequests(app: FastifyInstance) {
   });
 }
 
-export function measureJudged(status: string, durationMs: number, submittedAt: Date) {
+export function measureJudged(status: string, durationMs: number, secondsToResult: number) {
   instruments.judge.record(durationMs / 1000, { 'leetkob.status': status });
-  // The database set the start by its own clock, and a histogram drops a negative value.
-  const waited = Math.max(0, Date.now() - submittedAt.getTime());
-  instruments.submissionToResult.record(waited / 1000);
+  instruments.submissionToResult.record(secondsToResult);
 }
 
 export function measureModelCall(
