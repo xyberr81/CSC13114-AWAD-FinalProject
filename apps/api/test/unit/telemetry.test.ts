@@ -1,6 +1,8 @@
 // What may leave the process in a trace. Libraries write to spans too: pg-boss copies the message of a
 // failed job, which for a failed query holds its parameters, and the Anthropic SDK can be switched by an
 // environment variable to write prompts.
+import { createServer } from 'node:http';
+import type { AddressInfo } from 'node:net';
 import { context, SpanStatusCode, trace } from '@opentelemetry/api';
 import { InMemorySpanExporter } from '@opentelemetry/sdk-trace';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -134,6 +136,26 @@ describe('a model call', () => {
     expect(sent[0]!.has('traceparent')).toBe(false);
     expect((await spans()).map((span) => span.name)).toEqual(['model call', 'review']);
   });
+});
+
+describe('a collector that takes the connection and never answers', () => {
+  it('holds up the end of the process for a few seconds only', async () => {
+    const server = createServer(() => undefined);
+    await new Promise<void>((listening) => server.listen(0, '127.0.0.1', listening));
+    try {
+      const { port } = server.address() as AddressInfo;
+      vi.stubEnv('OTEL_EXPORTER_OTLP_ENDPOINT', `http://127.0.0.1:${port}`);
+      const hanging = startTelemetry('api');
+      await inSpan('compile', {}, () => Promise.resolve());
+      const asked = performance.now();
+      await hanging.stop();
+      // Docker ends a container 10 seconds after asking it to stop.
+      expect(performance.now() - asked).toBeLessThan(5_000);
+    } finally {
+      server.closeAllConnections();
+      server.close();
+    }
+  }, 15_000);
 });
 
 describe('without an address to send to', () => {

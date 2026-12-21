@@ -75,9 +75,13 @@ export interface Telemetry {
   stop: () => Promise<void>;
 }
 
+// Retries included. The last export runs while the process stops, and Docker ends a container 10
+// seconds after asking it to stop.
+const EXPORT_WITHIN = { timeoutMillis: 3_000 };
+
 // The exporter reads its address and headers from the OTEL_* variables itself.
 const exporterFromEnv = () =>
-  process.env.OTEL_EXPORTER_OTLP_ENDPOINT ? new OTLPTraceExporter() : undefined;
+  process.env.OTEL_EXPORTER_OTLP_ENDPOINT ? new OTLPTraceExporter(EXPORT_WITHIN) : undefined;
 
 export function startTelemetry(
   service: Service,
@@ -96,7 +100,7 @@ export function startTelemetry(
   return {
     flush: () => provider.forceFlush(),
     stop: async () => {
-      // A collector that does not answer must not hold up the end of the process.
+      // A collector that is down must not make the end of the process fail.
       await provider.shutdown().catch(() => undefined);
       trace.disable();
       propagation.disable();
