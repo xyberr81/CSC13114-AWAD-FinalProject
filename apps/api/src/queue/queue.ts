@@ -24,6 +24,16 @@ export interface Queue extends JobQueue {
   boss: PgBoss;
   start: () => Promise<void>;
   stop: () => Promise<void>;
+  /** One entry per queue, also for an empty one. */
+  unfinished: () => Promise<Unfinished[]>;
+}
+
+export interface Unfinished {
+  name: JobName;
+  waiting: number;
+  running: number;
+  /** Since the job was sent, so a job that fails and is retried keeps growing older. */
+  oldestSeconds: number;
 }
 
 export interface QueueSettings {
@@ -75,6 +85,27 @@ export function createQueue(databaseUrl: string, settings: QueueSettings = {}): 
       for (const name of JOB_NAMES) await boss.createQueue(name, QUEUE_OPTIONS);
     },
     stop: () => boss.stop({ graceful: true, timeout: 30_000 }),
+    unfinished: async () => {
+      const { rows }: { rows: Unfinished[] } = await boss.getDb().executeSql(
+        `SELECT name,
+                count(*) FILTER (WHERE state <> 'active')::int AS waiting,
+                count(*) FILTER (WHERE state = 'active')::int AS running,
+                extract(epoch FROM now() - min(created_on))::float8 AS "oldestSeconds"
+         FROM ${schema}.job
+         WHERE name = ANY($1) AND state IN ('created', 'retry', 'active')
+         GROUP BY name`,
+        [JOB_NAMES],
+      );
+      return JOB_NAMES.map(
+        (name) =>
+          rows.find((row) => row.name === name) ?? {
+            name,
+            waiting: 0,
+            running: 0,
+            oldestSeconds: 0,
+          },
+      );
+    },
     sendJudge: (tx, submissionId) => send('judge', tx, submissionId),
     sendReview: (tx, submissionId) => send('review', tx, submissionId),
   };

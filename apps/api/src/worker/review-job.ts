@@ -1,7 +1,8 @@
-import { and, asc, eq, isNull, sql } from 'drizzle-orm';
+import { and, asc, desc, eq, isNull, sql } from 'drizzle-orm';
 import type { Db } from '../db/client.js';
 import { labConstraints, labs, modelCalls, submissions, verdicts } from '../db/schema.js';
 import type { Logger } from '../log.js';
+import { measureModelCall, measureVerdict } from '../metrics.js';
 import {
   LAB_COST_CAP_USD,
   type ModelCall,
@@ -70,6 +71,8 @@ export async function handleReview(
       // Read before every call, so calls of this review and of reviews running beside it count.
       costCap: { capUsd: labCostCapUsd, spentUsd: () => labSpentUsd(db, submission.labId) },
       logCall: async ({ costUsd, ...call }) => {
+        const outcome = outcomeOf(call);
+        measureModelCall(call.model, outcome, call.durationMs, costUsd);
         log?.info(
           {
             model: call.model,
@@ -78,7 +81,7 @@ export async function handleReview(
             completionTokens: call.completionTokens,
             durationMs: call.durationMs,
             costUsd,
-            outcome: outcomeOf(call),
+            outcome,
           },
           'model call',
         );
@@ -115,6 +118,7 @@ export async function handleReview(
         .onConflictDoNothing()
         .returning({ id: verdicts.id });
       if (rows.length > 0) {
+        measureVerdict(verdict.verdict, verdict.source, verdict.unsureReason);
         stored.push({
           constraint: code,
           verdict: verdict.verdict,
@@ -145,4 +149,18 @@ async function labSpentUsd(db: Db, labId: number): Promise<number> {
     .innerJoin(submissions, eq(submissions.id, modelCalls.submissionId))
     .where(eq(submissions.labId, labId));
   return Number(row?.usd ?? 0);
+}
+
+/** The labs whose model calls have cost the most so far. */
+export async function mostExpensiveLabs(db: Db): Promise<{ labId: number; usd: number }[]> {
+  const usd = sql<string>`sum(${modelCalls.costUsd})`;
+  const rows = await db
+    .select({ labId: submissions.labId, usd })
+    .from(modelCalls)
+    .innerJoin(submissions, eq(submissions.id, modelCalls.submissionId))
+    .groupBy(submissions.labId)
+    .having(sql`${usd} > 0`)
+    .orderBy(desc(usd))
+    .limit(5);
+  return rows.map((row) => ({ labId: row.labId, usd: Number(row.usd) }));
 }

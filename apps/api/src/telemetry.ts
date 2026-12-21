@@ -1,10 +1,16 @@
-// Sends the spans of this process to an OpenTelemetry collector, when there is one to send to
-// (OTEL_EXPORTER_OTLP_ENDPOINT). A collector that is down costs spans, never a request or a job.
+// Sends the spans and metrics of this process to an OpenTelemetry collector, when there is one to send
+// to (OTEL_EXPORTER_OTLP_ENDPOINT). A collector that is down costs data, never a request or a job.
 import { context, propagation, trace, type Attributes } from '@opentelemetry/api';
 import { AsyncLocalStorageContextManager } from '@opentelemetry/context-async-hooks';
 import { W3CTraceContextPropagator } from '@opentelemetry/core';
+import { OTLPMetricExporter } from '@opentelemetry/exporter-metrics-otlp-http';
 import { OTLPTraceExporter } from '@opentelemetry/exporter-trace-otlp-http';
 import { resourceFromAttributes } from '@opentelemetry/resources';
+import {
+  MeterProvider,
+  PeriodicExportingMetricReader,
+  type PushMetricExporter,
+} from '@opentelemetry/sdk-metrics';
 import {
   BatchSpanProcessor,
   TracerProvider,
@@ -12,6 +18,12 @@ import {
   type SpanExporter,
 } from '@opentelemetry/sdk-trace';
 import type { Service } from './log.js';
+import { useMeter } from './metrics.js';
+
+const METRICS_EVERY_MS = 15_000;
+// Retries included. The last export runs while the process stops, and Docker ends a container 10
+// seconds after asking it to stop.
+const EXPORT_WITHIN = { timeoutMillis: 3_000 };
 
 /** Besides these, only what is ours: `leetkob.*`. */
 const ALLOWED = new Set([
@@ -75,33 +87,48 @@ export interface Telemetry {
   stop: () => Promise<void>;
 }
 
-// Retries included. The last export runs while the process stops, and Docker ends a container 10
-// seconds after asking it to stop.
-const EXPORT_WITHIN = { timeoutMillis: 3_000 };
-
-// The exporter reads its address and headers from the OTEL_* variables itself.
-const exporterFromEnv = () =>
-  process.env.OTEL_EXPORTER_OTLP_ENDPOINT ? new OTLPTraceExporter(EXPORT_WITHIN) : undefined;
+// The exporters read their address and headers from the OTEL_* variables themselves.
+const configured = () => Boolean(process.env.OTEL_EXPORTER_OTLP_ENDPOINT);
 
 export function startTelemetry(
   service: Service,
-  exporter: SpanExporter | undefined = exporterFromEnv(),
+  spans: SpanExporter | undefined = configured() ? new OTLPTraceExporter(EXPORT_WITHIN) : undefined,
+  metrics: PushMetricExporter | undefined = configured()
+    ? new OTLPMetricExporter(EXPORT_WITHIN)
+    : undefined,
 ): Telemetry {
-  if (!exporter) return { flush: () => Promise.resolve(), stop: () => Promise.resolve() };
+  if (!spans && !metrics) return { flush: () => Promise.resolve(), stop: () => Promise.resolve() };
 
-  const provider = new TracerProvider({
-    resource: resourceFromAttributes({ 'service.name': service }),
-    spanProcessors: [new BatchSpanProcessor({ exporter: filtered(exporter) })],
+  const resource = resourceFromAttributes({ 'service.name': service });
+  const tracers = new TracerProvider({
+    resource,
+    spanProcessors: spans ? [new BatchSpanProcessor({ exporter: filtered(spans) })] : [],
+  });
+  const meters = new MeterProvider({
+    resource,
+    readers: metrics
+      ? [
+          new PeriodicExportingMetricReader({
+            exporter: metrics,
+            exportIntervalMillis: METRICS_EVERY_MS,
+            exportTimeoutMillis: METRICS_EVERY_MS,
+          }),
+        ]
+      : [],
   });
   context.setGlobalContextManager(new AsyncLocalStorageContextManager());
   propagation.setGlobalPropagator(new W3CTraceContextPropagator());
-  trace.setGlobalTracerProvider(provider);
+  trace.setGlobalTracerProvider(tracers);
+  useMeter(meters.getMeter('leetkob'));
 
   return {
-    flush: () => provider.forceFlush(),
+    flush: async () => {
+      await Promise.all([tracers.forceFlush(), meters.forceFlush()]);
+    },
     stop: async () => {
       // A collector that is down must not make the end of the process fail.
-      await provider.shutdown().catch(() => undefined);
+      await Promise.allSettled([tracers.shutdown(), meters.shutdown()]);
+      useMeter();
       trace.disable();
       propagation.disable();
       context.disable();

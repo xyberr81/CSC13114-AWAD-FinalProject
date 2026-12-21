@@ -16,6 +16,7 @@ import { keywords } from './ajv.js';
 import type { Db } from './db/client.js';
 import { documentApi } from './docs.js';
 import { loggerOptions } from './log.js';
+import { measureRequests } from './metrics.js';
 import { traceRequests } from './trace.js';
 import type { JobQueue } from './queue/queue.js';
 import { adminRoutes } from './routes/admin.js';
@@ -80,6 +81,7 @@ export function buildApp(deps: AppDeps, opts: AppOptions = {}): FastifyInstance 
   });
 
   traceRequests(app);
+  measureRequests(app);
   documentApi(app);
 
   void app.register(healthRoutes, { prefix: '/v1' });

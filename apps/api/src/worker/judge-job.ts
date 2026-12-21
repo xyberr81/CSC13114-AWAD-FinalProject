@@ -2,6 +2,7 @@ import { and, asc, eq, inArray } from 'drizzle-orm';
 import type { Db } from '../db/client.js';
 import { labs, labTests, submissions, submissionTestResults } from '../db/schema.js';
 import type { Logger } from '../log.js';
+import { measureJudged } from '../metrics.js';
 import type { JobQueue, Tx } from '../queue/queue.js';
 import type { Judge } from '../sandbox/judge.js';
 import { inSpan } from '../trace.js';
@@ -28,7 +29,11 @@ export async function handleJudge(
     .update(submissions)
     .set({ status: 'judging' })
     .where(open)
-    .returning({ labId: submissions.labId, code: submissions.code });
+    .returning({
+      labId: submissions.labId,
+      code: submissions.code,
+      createdAt: submissions.createdAt,
+    });
   if (!submission) {
     log?.info('already judged, nothing to do');
     return;
@@ -74,6 +79,7 @@ export async function handleJudge(
     return true;
   };
   const kept = await inSpan('store result', {}, () => db.transaction(store));
+  if (kept) measureJudged(result.status, durationMs, submission.createdAt);
   log?.info(
     { status: result.status, durationMs },
     kept ? 'judged' : 'another run finished first, result dropped',
