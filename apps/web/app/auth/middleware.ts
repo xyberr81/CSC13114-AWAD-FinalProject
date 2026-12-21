@@ -45,6 +45,14 @@ export const redirectIfAuthenticatedMiddleware: MiddlewareFunction = async (_arg
   return next();
 };
 
+/** An admin has a class list of their own: `/` sends them there, after login and from the logo. */
+export const adminHomeMiddleware: MiddlewareFunction = async ({ context, request }, next) => {
+  if (context.get(sessionContext).role === 'admin' && new URL(request.url).pathname === '/') {
+    throw redirect('/admin/classes');
+  }
+  return next();
+};
+
 /** Guard a role slice layout: assumes `requireAuthMiddleware` already ran on a parent layout. */
 export function requireRole(allowed: readonly UserRole[]): MiddlewareFunction {
   return async ({ context }, next) => {
