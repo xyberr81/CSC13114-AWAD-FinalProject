@@ -2,7 +2,15 @@
 import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { users } from '../../src/db/schema.js';
-import { expectProblem, makeUser, startEnv, type TestEnv } from './helpers.js';
+import {
+  enrol,
+  expectProblem,
+  makeClass,
+  makeLab,
+  makeUser,
+  startEnv,
+  type TestEnv,
+} from './helpers.js';
 
 let env: TestEnv;
 beforeAll(async () => {
@@ -338,5 +346,255 @@ describe('Admin §1.3 changing your own password', () => {
   it('§1.3 no token gets 401', async () => {
     const res = await call('PUT', '/v1/me/password', undefined, {});
     await expectProblem(res, 'unauthenticated', 401);
+  });
+});
+
+/** Two classes, each with a TA, a student and a lab; and an admin. */
+async function classroom() {
+  const make = async () => {
+    const classId = await makeClass(env);
+    const labId = await makeLab(env, classId);
+    const ta = await makeUser(env, 'ta');
+    const student = await makeUser(env, 'student');
+    await enrol(env, classId, ta.id, 'ta');
+    await enrol(env, classId, student.id, 'student');
+    return { classId, labId, ta, student };
+  };
+  return { a: await make(), b: await make(), admin: await makeUser(env, 'admin') };
+}
+const MISSING = 2_147_483_647;
+const emailOf = async (who: { token: string }) =>
+  (await json<{ email: string }>(await call('GET', '/v1/me', who), 200)).email;
+
+interface ClassItem {
+  id: number;
+  code: string;
+  name: string;
+}
+async function classesOf(who: { token: string }) {
+  return (await json<{ items: ClassItem[] }>(await call('GET', '/v1/classes', who), 200)).items;
+}
+async function classOf(who: { token: string }, id: number) {
+  return (await classesOf(who)).find((c) => c.id === id);
+}
+interface Member {
+  id: number;
+  email: string;
+  role: 'ta' | 'student';
+}
+const members = async (who: { token: string }, classId: number) =>
+  (await json<{ items: Member[] }>(await call('GET', `/v1/classes/${classId}/members`, who), 200))
+    .items;
+
+describe('Admin §2.1 renaming a class', () => {
+  const rename = (who: { token: string } | undefined, id: number | string, body: unknown) =>
+    call('PATCH', `/v1/classes/${id}`, who, body);
+
+  it('§2.1 changes the name of that class only; a code in the body is ignored', async () => {
+    const { a, b, admin } = await classroom();
+    const [before, other] = [await classOf(admin, a.classId), await classOf(admin, b.classId)];
+    const renamed = { id: a.classId, code: before!.code, name: 'Lập trình web' };
+    const res = await rename(admin, a.classId, { name: 'Lập trình web', code: 'NEW', id: 1 });
+    expect(await json(res, 200)).toEqual(renamed);
+    expect(await classOf(a.student, a.classId)).toEqual(renamed);
+    expect(await classOf(admin, b.classId)).toEqual(other);
+  });
+
+  it('§2.1 two classes may have the same name', async () => {
+    const { a, b, admin } = await classroom();
+    for (const { classId } of [a, b]) {
+      expect((await rename(admin, classId, { name: 'Web' })).status).toBe(200);
+    }
+  });
+
+  it.each<[string, unknown]>([
+    ['no name', {}],
+    ['only a code', { code: 'NEW' }],
+    ['an empty name', { name: '' }],
+    ['a blank name', { name: '   ' }],
+    ['a name of 201 characters', { name: 'a'.repeat(201) }],
+    ['a name that is a number', { name: 5 }],
+    ['U+0000 in the name', { name: 'a\u0000b' }],
+  ])('§2.1 rejects %s', async (_name, body) => {
+    const { a, admin } = await classroom();
+    const before = await classOf(admin, a.classId);
+    const problem = await expectProblem(await rename(admin, a.classId, body), 'validation', 400);
+    const pointers = (problem.errors as { pointer: string }[]).map((e) => e.pointer);
+    expect([...new Set(pointers)]).toEqual(['/name']);
+    expect(await classOf(admin, a.classId)).toEqual(before);
+  });
+
+  it('§2.1 no such class is 404, before the body is read', async () => {
+    const { a, admin } = await classroom();
+    for (const id of [MISSING, 0, 'abc']) {
+      await expectProblem(await rename(admin, id, {}), 'not-found', 404);
+    }
+    // The same request for a class that exists gets past this check, so the 404 is about the id.
+    await expectProblem(await rename(admin, a.classId, {}), 'validation', 400);
+  });
+
+  it('§2.1 a TA and a student get 403, even in their own class; no token gets 401', async () => {
+    const { a } = await classroom();
+    for (const who of [a.ta, a.student]) {
+      for (const id of [a.classId, MISSING]) {
+        await expectProblem(await rename(who, id, { name: 'Mine' }), 'forbidden', 403);
+      }
+    }
+    const res = await rename(undefined, a.classId, { name: 'Mine' });
+    await expectProblem(res, 'unauthenticated', 401);
+  });
+});
+
+describe('Admin §2.2 the members of a class', () => {
+  it('§2.2 an admin and a TA of the class see TAs first, then students, each by id', async () => {
+    const { a, admin } = await classroom();
+    // Made after the first student, so an order by id alone would put this TA last.
+    const [ta2, student2] = [await makeUser(env, 'ta'), await makeUser(env, 'student')];
+    await enrol(env, a.classId, student2.id, 'student');
+    await enrol(env, a.classId, ta2.id, 'ta');
+    const expected = [
+      { id: a.ta.id, email: await emailOf(a.ta), role: 'ta' },
+      { id: ta2.id, email: await emailOf(ta2), role: 'ta' },
+      { id: a.student.id, email: await emailOf(a.student), role: 'student' },
+      { id: student2.id, email: await emailOf(student2), role: 'student' },
+    ];
+    for (const who of [admin, a.ta]) {
+      const res = await call('GET', `/v1/classes/${a.classId}/members`, who);
+      expect(await json(res, 200)).toEqual({ items: expected });
+    }
+  });
+
+  it('§2.2 a class without members has no items', async () => {
+    const [classId, admin] = [await makeClass(env), await makeUser(env, 'admin')];
+    expect(await members(admin, classId)).toEqual([]);
+  });
+
+  it('§2.2 every member is listed, however many', async () => {
+    const { a, admin } = await classroom();
+    const rows = await env.db
+      .insert(users)
+      .values(
+        Array.from({ length: 120 }, () => ({
+          email: `${randomUUID()}@test.local`,
+          passwordHash: 'x',
+          role: 'student' as const,
+        })),
+      )
+      .returning({ id: users.id });
+    for (const { id } of rows) await enrol(env, a.classId, id, 'student');
+    expect(await members(admin, a.classId)).toHaveLength(122);
+  });
+
+  it("§2.2 another class's TA gets the same 404 as for a class that does not exist", async () => {
+    const { a, b, admin } = await classroom();
+    const get = (who: { token: string }, id: number | string) =>
+      call('GET', `/v1/classes/${id}/members`, who);
+    const notTheirs = await expectProblem(await get(b.ta, a.classId), 'not-found', 404);
+    expect(await expectProblem(await get(b.ta, MISSING), 'not-found', 404)).toEqual(notTheirs);
+    for (const id of [MISSING, 0, 'abc']) {
+      expect(await expectProblem(await get(admin, id), 'not-found', 404)).toEqual(notTheirs);
+    }
+  });
+
+  it('§2.2 a student gets 403, even in their own class; no token gets 401', async () => {
+    const { a } = await classroom();
+    const path = `/v1/classes/${a.classId}/members`;
+    await expectProblem(await call('GET', path, a.student), 'forbidden', 403);
+    await expectProblem(await call('GET', path), 'unauthenticated', 401);
+  });
+});
+
+describe('Admin §2.3 removing a TA from a class', () => {
+  const remove = (
+    who: { token: string } | undefined,
+    classId: number | string,
+    userId: number | string,
+  ) => call('DELETE', `/v1/classes/${classId}/members/${userId}`, who);
+
+  it('§2.3 the TA loses the class, its labs and its queue at once, and keeps their other classes', async () => {
+    const { a, b, admin } = await classroom();
+    await enrol(env, b.classId, a.ta.id, 'ta');
+    const paths = [
+      `/v1/classes/${a.classId}/members`,
+      `/v1/classes/${a.classId}/labs`,
+      `/v1/labs/${a.labId}`,
+      `/v1/labs/${a.labId}/review-queue`,
+    ];
+    for (const path of paths) expect((await call('GET', path, a.ta)).status).toBe(200);
+
+    await expectNoContent(await remove(admin, a.classId, a.ta.id));
+    for (const path of paths) {
+      await expectProblem(await call('GET', path, a.ta), 'not-found', 404);
+    }
+    expect((await classesOf(a.ta)).map((c) => c.id)).toEqual([b.classId]);
+    expect((await call('GET', `/v1/labs/${b.labId}/review-queue`, a.ta)).status).toBe(200);
+    // They were the last TA. The student and the lab stay.
+    expect((await members(admin, a.classId)).map((m) => m.id)).toEqual([a.student.id]);
+    expect((await call('GET', `/v1/labs/${a.labId}`, a.student)).status).toBe(200);
+  });
+
+  it('§2.3 the other TAs of the class stay', async () => {
+    const { a, admin } = await classroom();
+    const ta2 = await makeUser(env, 'ta');
+    await enrol(env, a.classId, ta2.id, 'ta');
+    await expectNoContent(await remove(admin, a.classId, a.ta.id));
+    expect((await members(admin, a.classId)).map((m) => m.id)).toEqual([ta2.id, a.student.id]);
+  });
+
+  it('§2.3 a second identical request is 404; adding the TA again gives the access back', async () => {
+    const { a, admin } = await classroom();
+    await expectNoContent(await remove(admin, a.classId, a.ta.id));
+    await expectProblem(await remove(admin, a.classId, a.ta.id), 'not-found', 404);
+    const body = { email: await emailOf(a.ta), role: 'ta' };
+    await json(await call('POST', `/v1/classes/${a.classId}/members`, admin, body), 200);
+    expect((await call('GET', `/v1/labs/${a.labId}/review-queue`, a.ta)).status).toBe(200);
+  });
+
+  it('§2.3 a student member is 403 and stays', async () => {
+    const { a, admin } = await classroom();
+    await expectProblem(await remove(admin, a.classId, a.student.id), 'forbidden', 403);
+    expect((await members(admin, a.classId)).map((m) => m.id)).toEqual([a.ta.id, a.student.id]);
+  });
+
+  it('§2.3 no such class, and no member with this id, are 404 and remove nobody', async () => {
+    const { a, b, admin } = await classroom();
+    for (const [classId, userId] of [
+      [MISSING, a.ta.id],
+      ['abc', a.ta.id],
+      [a.classId, b.ta.id],
+      [a.classId, b.student.id],
+      [a.classId, admin.id],
+      [a.classId, MISSING],
+      [a.classId, 'abc'],
+      [a.classId, 0],
+    ] as const) {
+      await expectProblem(await remove(admin, classId, userId), 'not-found', 404);
+    }
+    expect(await members(admin, a.classId)).toHaveLength(2);
+    expect(await members(admin, b.classId)).toHaveLength(2);
+  });
+
+  it.each([
+    ['broken JSON', 'application/json', '{"role":'],
+    ['text', 'text/plain', 'please'],
+  ])('§2.3 a request body is not read: %s', async (_name, type, body) => {
+    const { a, admin } = await classroom();
+    const res = await fetch(`${env.baseUrl}/v1/classes/${a.classId}/members/${a.ta.id}`, {
+      method: 'DELETE',
+      headers: { authorization: `Bearer ${admin.token}`, 'content-type': type },
+      body,
+    });
+    await expectNoContent(res);
+  });
+
+  it('§2.3 a TA and a student get 403, even for themselves; no token gets 401', async () => {
+    const { a, admin } = await classroom();
+    for (const who of [a.ta, a.student]) {
+      for (const userId of [a.ta.id, a.student.id, MISSING]) {
+        await expectProblem(await remove(who, a.classId, userId), 'forbidden', 403);
+      }
+    }
+    await expectProblem(await remove(undefined, a.classId, a.ta.id), 'unauthenticated', 401);
+    expect(await members(admin, a.classId)).toHaveLength(2);
   });
 });
