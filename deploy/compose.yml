@@ -28,6 +28,7 @@ services:
     environment:
       HOST: 0.0.0.0
       PORT: '3000'
+      OTEL_EXPORTER_OTLP_ENDPOINT: http://grafana:4318
     depends_on:
       db:
         condition: service_healthy
@@ -48,6 +49,46 @@ services:
     depends_on:
       - api
 
+  # Traces, metrics, the dashboard and the alerts: OpenTelemetry collector, Tempo, Prometheus and
+  # Grafana in one container. Nothing depends on it, so the rest runs without it.
+  grafana:
+    image: grafana/otel-lgtm:0.44.0@sha256:9fe7517699e00adb1573b52f5c6217813b1360090629e1f115e2d9f5721a53a2
+    restart: unless-stopped
+    env_file:
+      # Written by deploy.sh, which reads this file for the other services first.
+      - path: /etc/leetkob/grafana.env
+        required: false
+      - /etc/leetkob/caddy.env
+    environment:
+      # The image lets anyone in as an administrator.
+      GF_AUTH_ANONYMOUS_ENABLED: 'false'
+      GF_USERS_ALLOW_SIGN_UP: 'false'
+      GF_SERVER_ROOT_URL: https://$$__env{SITE_ADDRESS}/grafana/
+      GF_SECURITY_COOKIE_SECURE: 'true'
+      GF_ANALYTICS_REPORTING_ENABLED: 'false'
+      GF_PLUGINS_PREINSTALL_DISABLED: 'true'
+      GF_PATHS_PROVISIONING: /etc/leetkob-deploy/grafana/provisioning
+      # Without the feature, a counter that starts at 3 counts as no increase: the first results after
+      # a deployment would be missing from the SLO.
+      PROMETHEUS_EXTRA_ARGS: >-
+        --enable-feature=created-timestamp-zero-ingestion
+        --storage.tsdb.retention.time=30d --storage.tsdb.retention.size=2GB
+      # Pyroscope is part of the image and not used here. It would fill the disk with profiles of itself.
+      PYROSCOPE_EXTRA_ARGS: --self-profiling.disable-push=true
+    # The workers run on the host. Grafana itself is reached through Caddy, at /grafana.
+    ports:
+      - '127.0.0.1:4318:4318'
+    mem_limit: 1200m
+    memswap_limit: 1200m
+    volumes:
+      # The directory, not the files: git replaces those.
+      - .:/etc/leetkob-deploy:ro
+      - grafana_data:/data
+    healthcheck:
+      start_period: 90s
+      start_interval: 2s
+
 volumes:
   pgdata:
   caddy_data:
+  grafana_data:

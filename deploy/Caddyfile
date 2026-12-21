@@ -6,6 +6,11 @@
 		reverse_proxy api:3000
 	}
 
+	redir /grafana /grafana/
+	handle_path /grafana/* {
+		reverse_proxy grafana:3000
+	}
+
 	# The web app, as `npm run build` leaves it. File names in /assets carry a hash of their content;
 	# a missing one is a 404, not index.html.
 	handle /assets/* {

@@ -726,3 +726,35 @@ On Windows, three tests of `checker.test.ts` (path separators) and one contract 
 test was changed.
 
 By hand: Ngọc approved the design before the code was written.
+
+## 2026-12-21: PA#5 — dashboard, SLO and alerts
+
+Tool: Claude Code (Opus 5.5).
+Asked for: a dashboard for the numbers and traces, a read-only account, one SLO and an alert for it.
+Kept:
+
+- `grafana/otel-lgtm` in our Compose file, held to 1.2 GB. Nothing depends on it.
+- Data sources, dashboards and alerts as files in `deploy/grafana/`, so they are reviewed like code.
+- Two alerts. The SLO only counts submissions that have a result, so a worker that fails every job would
+  not break it. The age of the oldest job covers that case.
+
+Rejected: Grafana Cloud. The data would leave our server and the lecturer would need an invitation.
+Changed:
+
+- The image lets anyone in as an administrator. That is off, and `deploy.sh` makes the passwords.
+- The image stores profiles of itself all day. That is off, or it would fill the disk.
+- Prometheus counts a counter that starts at 3 as no increase, so the first results after a deployment
+  would be missing from the SLO. A feature flag fixes it.
+- Grafana kept showing the old dashboard after a change, so each deployment tells it to read the files.
+
+Checked by running, on a development machine with the real sandbox and a fake model:
+
+- 45 submissions at once with one judge: the SLO alert fired after 95 seconds, at 63% in time.
+- A judge that cannot use Docker, as on 24 November: the job alert fired after 145 seconds.
+- Memory of the container: 968 MiB at most.
+- Through Caddy with HTTPS: `viewer` logs in, sees the dashboard and cannot save it. Without Grafana the
+  web app still answers.
+
+Not tested: the server itself.
+
+By hand: Ngọc chose Grafana on our server and approved the download of the images.

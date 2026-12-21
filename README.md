@@ -116,7 +116,7 @@ contract. A contract is changed only by its own pull request, never together wit
 │   │   ├── tsconfig.json    # type check (src, test, configs); tsconfig.build.json: src → dist
 │   │   └── vitest.config.ts # test projects: unit, contract, queue, sandbox
 │   └── web/                 # the frontend (PA#4 onwards; not started)
-├── deploy/                  # the public deployment: Compose, systemd units, scripts
+├── deploy/                  # the public deployment: Compose, systemd units, scripts, Grafana
 ├── eval/                    # the published dev set (never edited) and our own cases
 ├── Dockerfile.checker       # the checker image
 ├── .env.example             # every variable the app reads, without values
@@ -316,6 +316,30 @@ Rolling back is deploying an older version: `sudo /opt/leetkob/deploy/deploy.sh 
 Migrations are not undone, so the older code must still work with the newer tables. A version from
 before `GET /v1/version` starts, and then the script fails on its last check. The next push to `main`
 deploys `main` again; revert the bad change there too.
+
+### Dashboard and alerts
+
+<https://leetkob-awad.centralindia.cloudapp.azure.com/grafana/d/leetkob>: requests and errors, the queue,
+the judge, the model, `unsure` verdicts, the cost of a lab next to its cap, and the trace of one
+submission. The account `viewer` can look at everything and change nothing. `deploy.sh` makes the
+passwords of `viewer` and `admin` once, in `/etc/leetkob/grafana.env`, which only root can read.
+
+The SLO: 95% of the submissions have their judge result within 60 seconds, counted from the submission,
+the wait in the queue included.
+
+| Alert                                 | Fires when                                                        |
+| ------------------------------------- | ----------------------------------------------------------------- |
+| SLO missed                            | under 95% within 60 seconds, over the submissions of 30 minutes   |
+| A job is not finished after 2 minutes | the oldest judge or review job is older, or the API sends no data |
+
+The second one is for a worker that is down or fails every job: such a submission has no result, so the
+SLO does not count it. An alert shows on the dashboard and in its history. It is not sent to anyone.
+
+- Everything is in `deploy/grafana/`, and a change there is live after the next deployment. Grafana
+  does not save changes made on the page.
+- Grafana, Prometheus, Tempo and the OpenTelemetry collector run in one container, held to 1.2 GB of
+  memory. Without it the API and the workers do their work; only the numbers of that time are missing.
+- Metrics are kept for 30 days or 2 GB, traces for 14 days.
 
 A new server has no account. Make the first admin once, after the first deployment, from a bash
 shell (`read -s` keeps the password off the screen and out of the history):
