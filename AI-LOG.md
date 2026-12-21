@@ -622,3 +622,24 @@ Changed:
 Rejected: local-only findings and attacks that broke only on the `pa3` tag when already fixed on the live `pa4` deployment (the empty-comment evidence bypass in `pa3`'s `validate.ts`, the local-only `deidentify` harness, and the offline `validateAnswer` schema check), plus the extra fork-limit entry from the two teammates' separate pre-merge sessions (deduplicated to one fork bomb in `A3`), so every entry in the final report is reproducible against the live deployment.
 
 By hand: contacted the target team, approved the attack list before requests were sent, and decided to keep only live-verified attacks when merging into #45.
+
+## 2026-12-21: PA#5 — the post-mortem of 2026-11-24
+
+Tool: Claude Code (Opus 5.5).
+Asked for: a post-mortem of the evening when the server judged nothing, with evidence for every time.
+Kept: the times come from the journal of the server, the commits and the CI runs. The two outputs of our
+test script come from the session of that evening.
+Changed:
+
+- The entry "public deployment" of 2026-11-24 says that the submissions stayed in `judging` and were
+  retried. It leaves out that they were deleted before the fix and never got a result. The post-mortem
+  says so.
+- The assistant wrote that the health check answered `200` during the whole incident. It had only been
+  measured before the first submission, so the sentence was removed.
+
+Checked by running: the old judge code again, with 4 submissions and the new alerts, on a development
+machine. The alert for the oldest job fired after 149 seconds. The SLO alert did not fire until the worker
+was fixed, because it counts only submissions with a result.
+Not done: a check after each deployment that submits a program. It is an open follow-up.
+
+By hand: Ngọc read the draft and approved it.
