@@ -1,5 +1,6 @@
 // What load.js and setup.js share: settings, accounts and requests.
 export const STUDENTS = 80;
+export const CLASS_CODE = 'LOADTEST';
 export const TA_EMAIL = 'loadtest-ta@load.test';
 export const studentEmail = (n) => `loadtest-${String(n).padStart(2, '0')}@load.test`;
 

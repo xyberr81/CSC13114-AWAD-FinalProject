@@ -37,13 +37,15 @@ Running it again changes nothing, the password of an existing account included.
   again with the same `Idempotency-Key`. Each such answer is counted under `errors while submitting`.
 - `with a final result`: Judged and, when Accepted, with a verdict for both constraints.
 - `duplicate submissions`: At the end every student sends the same request again, which must give the
-  same submission back. Then the review queue of the TA must show that submission as the student's
-  latest. Each program breaks one hard rule on purpose, because the queue shows only such submissions
-  in full.
+  same submission back. Then the TA reads every submission of the lab by its id, and there must be one for
+  each student. The review queue would not do: it shows only the latest submission of a student.
 - Times count from the first attempt to send, as a student sees them. Results are read every 2 seconds, so
-  a time can be up to 2 seconds too long.
+  a time can be up to 2 seconds too long. `n` is how many submissions the percentiles are computed from:
+  one without a result has no time, so with a small `n` they look better than the run was.
 - `model calls`, `model cost` and `submissions judged by the server` come from the dashboard and count the
   whole server. Nothing else should use it during the test. Without the password of `viewer` they are
   `not measured`.
 
-`PASSED` means: 80 final results, no duplicate, all 80 students seen in the review queue, and no `5xx`.
+`PASSED` means: 80 final results, exactly 80 submissions of 80 students in the lab, the same submission
+back for every request that was sent again, and no `5xx`. It says nothing about the times or about the
+judge results, so read those too.

@@ -1,7 +1,14 @@
 // Makes the accounts of the load test and their class, once per server. Safe to run again.
-import { inParallel, login, must, setting, STUDENTS, studentEmail, TA_EMAIL } from './api.js';
-
-const CLASS_CODE = 'LOADTEST';
+import {
+  CLASS_CODE,
+  inParallel,
+  login,
+  must,
+  setting,
+  STUDENTS,
+  studentEmail,
+  TA_EMAIL,
+} from './api.js';
 
 const password = setting('LOADTEST_PASSWORD');
 const admin = await login(setting('ADMIN_EMAIL'), setting('ADMIN_PASSWORD'));

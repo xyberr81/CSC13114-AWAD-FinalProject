@@ -4,6 +4,7 @@ import { randomUUID } from 'node:crypto';
 import { setTimeout as sleep } from 'node:timers/promises';
 import {
   BASE_URL,
+  CLASS_CODE,
   inParallel,
   login,
   must,
@@ -17,7 +18,17 @@ import {
 const SEND_WITHIN_MS = 9_000;
 const GIVE_UP_AFTER_MS = 15 * 60_000;
 const POLL_MS = 2_000;
-const NOT_FINAL = new Set(['queued', 'judging']);
+const CHECK_WITHIN_MS = 2 * 60_000;
+// Any other status, also one that this list does not know, means that the judge is not done yet
+// (docs/contract/post-lab-submissions.md §3).
+const JUDGED = new Set([
+  'accepted',
+  'wrong_answer',
+  'compile_error',
+  'time_limit',
+  'memory_limit',
+  'runtime_error',
+]);
 // These verdicts come from the review worker, without a call to the model.
 const WITHOUT_MODEL = new Set(['model_off', 'cost_limit']);
 
@@ -37,10 +48,7 @@ const LAB = {
   ],
 };
 
-/**
- * Accepted, and it breaks C1 on purpose. A violation puts the submission in the review queue of the TA,
- * which is where the API shows the submission of every student.
- */
+/** Accepted. A hard rule decides C1, which it breaks, and the model decides C2. */
 const program = (n) => `#include <iostream>
 #include <numeric>
 #include <vector>
@@ -62,33 +70,48 @@ int main() {
 const answers = new Map();
 const count = (map, key) => map.set(key, (map.get(key) ?? 0) + 1);
 
-/** Sends until there is a 201 or a refusal that a retry cannot change, always with the same key. */
-async function submit(student, labId) {
-  const options = {
+/** Waits as long as the server asks for, or longer each time. Students do not all come back at once. */
+function pause(response, attempt, deadline) {
+  // A date is allowed there too. It gives NaN, and our own time.
+  const asked = Number(response?.headers.get('retry-after'));
+  const ms =
+    (asked > 0 ? asked * 1000 : Math.min(500 * 2 ** attempt, 10_000)) * (1 + Math.random() / 4);
+  return sleep(Math.max(0, Math.min(ms, deadline - performance.now())));
+}
+
+/**
+ * Asks until there is an answer that asking again cannot change, and counts every answer in `tally`.
+ * `null` when the time is over.
+ */
+async function persist(tally, deadline, method, path, options) {
+  for (let attempt = 0; performance.now() < deadline; attempt++) {
+    let response = null;
+    try {
+      response = await request(method, path, options);
+    } catch {
+      // Counted below.
+    }
+    count(tally, response ? String(response.status) : 'no answer');
+    if (response && response.status < 500 && response.status !== 429) return response;
+    await pause(response, attempt, deadline);
+  }
+  return null;
+}
+
+/** Always the same request with the same key, so a second one must not make a second submission. */
+const send = (tally, deadline, student, labId) =>
+  persist(tally, deadline, 'POST', `/v1/labs/${labId}/submissions`, {
     token: student.token,
     headers: { 'idempotency-key': student.key },
     body: { language: 'cpp', code: student.code },
-  };
+  });
+
+async function submit(student, labId, deadline) {
   student.sentAt = performance.now();
-  for (let attempt = 0; performance.now() - student.sentAt < GIVE_UP_AFTER_MS; attempt++) {
-    let response;
-    try {
-      response = await request('POST', `/v1/labs/${labId}/submissions`, options);
-    } catch {
-      count(answers, 'no answer');
-    }
-    if (response) {
-      count(answers, String(response.status));
-      if (response.status === 201) {
-        student.acceptedAt = performance.now();
-        student.id = response.json.id;
-        return;
-      }
-      if (response.status < 500 && response.status !== 429) return;
-    }
-    const asked = Number(response?.headers.get('retry-after'));
-    await sleep(asked > 0 ? asked * 1000 : Math.min(500 * 2 ** attempt, 10_000));
-  }
+  const response = await send(answers, deadline, student, labId);
+  if (response?.status !== 201) return;
+  student.acceptedAt = performance.now();
+  student.id = response.json.id;
 }
 
 const readErrors = new Map();
@@ -112,7 +135,7 @@ async function follow(student, taToken, deadline) {
     `/v1/submissions/${student.id}`,
     student.token,
     deadline,
-    ({ status }) => !NOT_FINAL.has(status),
+    ({ status }) => JUDGED.has(status),
   );
   if (!result) return;
   student.judgedAt = performance.now();
@@ -135,30 +158,50 @@ async function follow(student, taToken, deadline) {
   student.unsure = review.verdicts.some(({ verdict }) => verdict === 'unsure');
 }
 
-/** The API shows one submission per student, the latest. Sending again must not make a newer one. */
+const checkErrors = new Map();
+/**
+ * Every student sends the same request again. Then the TA reads every submission of the lab, one id after
+ * the other: the lists of the API show only the latest one of a student, and a duplicate can be older.
+ */
 async function duplicates(students, labId, taToken) {
-  const resent = await inParallel(students, 8, async (student) => {
-    const { status, headers, json } = await request('POST', `/v1/labs/${labId}/submissions`, {
-      token: student.token,
-      headers: { 'idempotency-key': student.key },
-      body: { language: 'cpp', code: student.code },
+  if (students.length === 0) throw new Error('no submission was accepted');
+  const deadline = performance.now() + CHECK_WITHIN_MS;
+  const tally = new Map();
+  try {
+    const same = await inParallel(students, 8, async (student) => {
+      const response = await send(tally, deadline, student, labId);
+      const replayed = response?.headers.get('idempotent-replayed') === 'true';
+      return response?.status === 201 && replayed && response.json.id === student.id;
     });
-    return (
-      status === 201 && headers.get('idempotent-replayed') === 'true' && json.id === student.id
+
+    // Ids are given out in order. The margin is for a duplicate just before the first or after the last.
+    const ids = students.map(({ id }) => id);
+    const first = Math.max(1, Math.min(...ids) - STUDENTS);
+    const range = Array.from(
+      { length: Math.max(...ids) + STUDENTS - first + 1 },
+      (_, i) => first + i,
     );
-  });
-  const shown = new Map();
-  for (let page = 1; ; page++) {
-    const path = `/v1/labs/${labId}/review-queue?pageSize=100&page=${page}`;
-    const { items, total, pageSize } = await must('GET', path, { token: taToken }, 200);
-    for (const item of items) shown.set(item.student.email, item.submissionId);
-    if (page * pageSize >= total) break;
+    const owners = await inParallel(range, 8, async (id) => {
+      const path = `/v1/submissions/${id}/review`;
+      const response = await persist(tally, deadline, 'GET', path, { token: taToken });
+      // 404: no such submission, or one of another class.
+      if (response?.status !== 200 && response?.status !== 404) {
+        throw new Error(`submission ${id} could not be read (${response?.status ?? 'no answer'})`);
+      }
+      return response.json?.labId === labId ? response.json.student.email : null;
+    });
+    const found = owners.filter((email) => email !== null);
+    return {
+      failed: null,
+      found: found.length,
+      students: new Set(found).size,
+      same: same.filter(Boolean).length,
+    };
+  } finally {
+    for (const [answer, n] of tally) {
+      if (!['200', '201', '404'].includes(answer)) checkErrors.set(answer, n);
+    }
   }
-  const doubled = students.filter(
-    (student, i) =>
-      !resent[i] || (shown.has(student.email) && shown.get(student.email) !== student.id),
-  );
-  return { doubled: doubled.length, shown: students.filter((s) => shown.has(s.email)).length };
 }
 
 /** Totals of the whole server, from the dashboard. `null` without a password or an answer. */
@@ -205,9 +248,12 @@ const line = (name, value) => console.log(`${name.padEnd(42)} ${value}`);
 const password = setting('LOADTEST_PASSWORD');
 const taToken = await login(TA_EMAIL, password);
 const { items: classes } = await must('GET', '/v1/classes', { token: taToken }, 200);
+const loadTestClass = classes.find(({ code }) => code === CLASS_CODE);
+if (!loadTestClass)
+  throw new Error(`${TA_EMAIL} is not in the class ${CLASS_CODE}. Run setup first?`);
 const lab = await must(
   'POST',
-  `/v1/classes/${classes[0].id}/labs`,
+  `/v1/classes/${loadTestClass.id}/labs`,
   {
     token: taToken,
     body: { ...LAB, deadline: new Date(Date.now() + 2 * 3_600_000).toISOString() },
@@ -250,7 +296,7 @@ const progress = setInterval(() => {
 await Promise.all(
   students.map(async (student, i) => {
     await sleep((i * SEND_WITHIN_MS) / STUDENTS);
-    await submit(student, lab.id);
+    await submit(student, lab.id, deadline);
     if (student.id !== undefined) await follow(student, taToken, deadline);
   }),
 );
@@ -264,7 +310,13 @@ for (const { status } of judged) count(statuses, status);
 const list = (map) => [...map].map(([key, n]) => `${key}: ${n}`).join(', ') || 'none';
 const errors = new Map([...answers].filter(([status]) => status !== '201'));
 const last = Math.max(...final.map((student) => student.finalAt)) - start;
-const { doubled, shown } = await duplicates(accepted, lab.id, taToken);
+// The report below is printed whatever happens here.
+const check = await duplicates(accepted, lab.id, taToken).catch((error) => ({
+  failed: error.message,
+  found: 0,
+  students: 0,
+  same: 0,
+}));
 // The server sends its numbers every 15 seconds.
 if (before) await sleep(20_000);
 const after = before && (await serverTotals());
@@ -276,16 +328,26 @@ line('with a final result', `${final.length} of ${STUDENTS}`);
 line('judge results', list(statuses));
 line('errors while submitting', list(errors));
 line('errors while reading results', list(readErrors));
-line('duplicate submissions', `${doubled} (${shown} students seen in the review queue)`);
+line('errors while looking for duplicates', list(checkErrors));
+line(
+  'duplicate submissions',
+  check.failed
+    ? `not checked: ${check.failed}`
+    : `${check.found - check.students} (${check.found} submissions of ${check.students} students in the lab)`,
+);
+line(
+  'sent again, the same submission back',
+  check.failed ? 'not checked' : `${check.same} of ${accepted.length}`,
+);
 const judgeTimes = judged.map((student) => student.judgedAt - student.sentAt);
 const finalTimes = final.map((student) => student.finalAt - student.sentAt);
 line(
   'submission to judge result, p50 / p95',
-  `${percentile(judgeTimes, 50)} / ${percentile(judgeTimes, 95)}`,
+  `${percentile(judgeTimes, 50)} / ${percentile(judgeTimes, 95)} (n = ${judgeTimes.length})`,
 );
 line(
   'submission to last verdict, p50 / p95',
-  `${percentile(finalTimes, 50)} / ${percentile(finalTimes, 95)}`,
+  `${percentile(finalTimes, 50)} / ${percentile(finalTimes, 95)} (n = ${finalTimes.length})`,
 );
 line('judged within 60 s', `${judgeTimes.filter((ms) => ms <= 60_000).length} of ${STUDENTS}`);
 line('queue empty after', final.length === STUDENTS ? `${seconds(last)} s` : 'not empty');
@@ -298,8 +360,11 @@ line('submissions judged by the server', totals ? after.judged - before.judged :
 
 const passed =
   final.length === STUDENTS &&
-  doubled === 0 &&
-  shown === STUDENTS &&
-  ![...errors.keys(), ...readErrors.keys()].some((status) => status.startsWith('5'));
+  check.found === STUDENTS &&
+  check.students === STUDENTS &&
+  check.same === STUDENTS &&
+  ![...errors.keys(), ...readErrors.keys(), ...checkErrors.keys()].some((status) =>
+    status.startsWith('5'),
+  );
 console.log(passed ? '\nPASSED' : '\nFAILED');
 process.exitCode = passed ? 0 : 1;
