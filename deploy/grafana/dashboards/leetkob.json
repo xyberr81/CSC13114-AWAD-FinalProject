@@ -512,7 +512,7 @@
       "id": 20,
       "type": "timeseries",
       "title": "Jobs in the queue",
-      "description": "Not finished: waiting for a worker, or being worked on.",
+      "description": "Waiting for a worker, being worked on, or failed for good after the last retry.",
       "datasource": {
         "type": "prometheus",
         "uid": "prometheus"
@@ -551,6 +551,21 @@
           }
         },
         "overrides": [
+          {
+            "matcher": {
+              "id": "byRegexp",
+              "options": "/ failed$/"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "#e02f44"
+                }
+              }
+            ]
+          },
           {
             "matcher": {
               "id": "byName",
