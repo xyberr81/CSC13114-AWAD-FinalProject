@@ -164,7 +164,7 @@ describe('the queue', () => {
         const age = judge('leetkob.queue.oldest_job.age')[0]!.value as number;
         return { ...(Object.fromEntries(jobs) as Record<string, number>), age };
       };
-      expect(await ofJudge()).toEqual({ waiting: 0, running: 0, age: 0 });
+      expect(await ofJudge()).toEqual({ waiting: 0, running: 0, failed: 0, age: 0 });
 
       const lab = await makeLab(quiet);
       await submitted(quiet, lab);
@@ -179,8 +179,22 @@ describe('the queue', () => {
       await quiet.queue.boss.fail('judge', job!.id);
 
       const { age, ...jobs } = await ofJudge();
-      expect(jobs).toEqual({ waiting: 1, running: 0 });
+      expect(jobs).toEqual({ waiting: 1, running: 0, failed: 0 });
       expect(age).toBeGreaterThanOrEqual(300);
+
+      // The last retry: pg-boss gives up, and the submission still has no result.
+      await quiet.queue.boss
+        .getDb()
+        .executeSql(
+          `UPDATE ${quiet.schema}.job SET retry_count = retry_limit, start_after = now() WHERE id = $1`,
+          [job!.id],
+        );
+      const [last] = await quiet.queue.boss.fetch('judge');
+      expect(last!.id).toBe(job!.id);
+      await quiet.queue.boss.fail('judge', job!.id);
+      const gaveUp = await ofJudge();
+      expect(gaveUp).toMatchObject({ waiting: 0, running: 0, failed: 1 });
+      expect(gaveUp.age).toBeGreaterThanOrEqual(300);
     } finally {
       await quiet.close();
     }

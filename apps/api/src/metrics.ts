@@ -98,18 +98,20 @@ export function measureVerdict(verdict: string, source: string, unsureReason: st
 /** For a process that stays up when the workers are down: that is when these numbers matter. */
 export function measureQueue({ unfinished }: Pick<Queue, 'unfinished'>) {
   const jobs = meter.createObservableGauge('leetkob.queue.jobs', {
-    description: 'Jobs that are not finished',
+    description: 'Jobs that are not finished, or that failed for good',
   });
   const oldest = meter.createObservableGauge('leetkob.queue.oldest_job.age', {
-    description: 'Age of the oldest job that is not finished; 0 when there is none',
+    description:
+      'Age of the oldest job that is not finished or failed for good; 0 when there is none',
     unit: 's',
   });
   meter.addBatchObservableCallback(
     async (result) => {
-      for (const { name, waiting, running, oldestSeconds } of await unfinished()) {
+      for (const { name, waiting, running, failed, oldestSeconds } of await unfinished()) {
         const queue = { 'messaging.destination.name': name };
         result.observe(jobs, waiting, { ...queue, 'leetkob.job.state': 'waiting' });
         result.observe(jobs, running, { ...queue, 'leetkob.job.state': 'running' });
+        result.observe(jobs, failed, { ...queue, 'leetkob.job.state': 'failed' });
         result.observe(oldest, oldestSeconds, queue);
       }
     },

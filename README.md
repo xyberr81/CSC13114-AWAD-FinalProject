@@ -427,23 +427,25 @@ provider does not receive our trace id.
 
 The API and the workers send these every 15 seconds, to the same address as the traces:
 
-| Metric                              | From          | Labels                              |
-| ----------------------------------- | ------------- | ----------------------------------- |
-| `http.server.request.duration`      | API           | method, route, status code          |
-| `leetkob.queue.jobs`                | API           | queue, state (`waiting`, `running`) |
-| `leetkob.queue.oldest_job.age`      | API           | queue                               |
-| `leetkob.submission.time_to_result` | judge worker  |                                     |
-| `leetkob.judge.duration`            | judge worker  | status of the result                |
-| `leetkob.model.call.duration`       | review worker | model, outcome                      |
-| `leetkob.model.cost`                | review worker | model                               |
-| `leetkob.verdicts`                  | review worker | verdict, source, `unsure` reason    |
-| `leetkob.lab.cost`                  | review worker | lab, for the five that cost most    |
-| `leetkob.lab.cost_cap`              | review worker |                                     |
+| Metric                              | From          | Labels                                        |
+| ----------------------------------- | ------------- | --------------------------------------------- |
+| `http.server.request.duration`      | API           | method, route, status code                    |
+| `leetkob.queue.jobs`                | API           | queue, state (`waiting`, `running`, `failed`) |
+| `leetkob.queue.oldest_job.age`      | API           | queue                                         |
+| `leetkob.submission.time_to_result` | judge worker  |                                               |
+| `leetkob.judge.duration`            | judge worker  | status of the result                          |
+| `leetkob.model.call.duration`       | review worker | model, outcome                                |
+| `leetkob.model.cost`                | review worker | model                                         |
+| `leetkob.verdicts`                  | review worker | verdict, source, `unsure` reason              |
+| `leetkob.lab.cost`                  | review worker | lab, for the five that cost most              |
+| `leetkob.lab.cost_cap`              | review worker |                                               |
 
 - `time_to_result` is what a student waits for: from the submission to its judge result, the queue
   included. `judge.duration` is only the compiling and the tests.
 - The API reports the queue, not the workers, so the numbers are there when a worker is down.
 - The age of a job counts from when it was sent. A job that fails and is retried keeps getting older.
+  So does one that is out of retries, state `failed`: its submission has no result. It counts until it is
+  sent again or pg-boss deletes it, after 7 days.
 - `src/metrics.ts` has every metric and every label. Libraries cannot add their own.
 
 ## Model and cost

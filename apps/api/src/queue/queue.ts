@@ -32,7 +32,12 @@ export interface Unfinished {
   name: JobName;
   waiting: number;
   running: number;
-  /** Since the job was sent, so a job that fails and is retried keeps growing older. */
+  /** Out of retries. pg-boss does not deliver such a job again, and deletes it after 7 days. */
+  failed: number;
+  /**
+   * Since the job was sent, so a job that fails and is retried keeps growing older. A failed one does
+   * too: its submission still has no result.
+   */
   oldestSeconds: number;
 }
 
@@ -88,11 +93,12 @@ export function createQueue(databaseUrl: string, settings: QueueSettings = {}): 
     unfinished: async () => {
       const { rows }: { rows: Unfinished[] } = await boss.getDb().executeSql(
         `SELECT name,
-                count(*) FILTER (WHERE state <> 'active')::int AS waiting,
+                count(*) FILTER (WHERE state IN ('created', 'retry'))::int AS waiting,
                 count(*) FILTER (WHERE state = 'active')::int AS running,
+                count(*) FILTER (WHERE state = 'failed')::int AS failed,
                 extract(epoch FROM now() - min(created_on))::float8 AS "oldestSeconds"
          FROM ${schema}.job
-         WHERE name = ANY($1) AND state IN ('created', 'retry', 'active')
+         WHERE name = ANY($1) AND state IN ('created', 'retry', 'active', 'failed')
          GROUP BY name`,
         [JOB_NAMES],
       );
@@ -102,6 +108,7 @@ export function createQueue(databaseUrl: string, settings: QueueSettings = {}): 
             name,
             waiting: 0,
             running: 0,
+            failed: 0,
             oldestSeconds: 0,
           },
       );
