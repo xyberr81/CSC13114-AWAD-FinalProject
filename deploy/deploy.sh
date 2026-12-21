@@ -42,13 +42,24 @@ COMMIT_SHA=$(git rev-parse HEAD)
 export COMMIT_SHA VITE_COMMIT_SHA="$COMMIT_SHA"
 
 npm ci
-npm run build
+# Caddy serves apps/web/build, and a build starts by emptying its directory. So the new web app is built
+# next to it and moves in below.
+rm -rf apps/web/build-next
+WEB_BUILD_DIR=build-next npm run build
 npm run sandbox:pull
 
 docker compose -f deploy/compose.yml up -d --wait db
 # Migrations run before the new code starts.
 (set -a && . /etc/leetkob/worker.env && set +a && npm run db:migrate)
-docker compose -f deploy/compose.yml up -d --build --wait api caddy
+docker compose -f deploy/compose.yml up -d --build --wait api
+# Now that the API it needs is running. A version from before WEB_BUILD_DIR was built in place.
+if [ -d apps/web/build-next ]; then
+  rm -rf apps/web/build-old
+  if [ -d apps/web/build ]; then mv apps/web/build apps/web/build-old; fi
+  mv apps/web/build-next apps/web/build
+  rm -rf apps/web/build-old
+fi
+docker compose -f deploy/compose.yml up -d --wait caddy
 # Caddy reads its file only when it starts. A bad file fails the deployment and the old one stays.
 docker compose -f deploy/compose.yml exec -T caddy caddy reload --config /etc/caddy/Caddyfile
 
