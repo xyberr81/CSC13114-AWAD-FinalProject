@@ -694,3 +694,18 @@ Changed:
 Rejected: refusing files over 65 536 bytes. The limit is in characters, and a file with Vietnamese comments can be larger than that and still be valid.
 
 By hand: the shared open/closed helper and the shared statement renderer wait for #53, which is not merged yet.
+
+## 2026-12-22: web — student appeals on the real API
+
+Tool: Claude Code (Claude Opus 5.5).
+Asked for: bring #51 up to the reviewed appeals contract (#50) and API (#66), and fix what Bình's review of #51 found.
+Kept: the types come from `openapi:gen`, so the hand-written ones and their casts are gone; a reason is counted in code points after trimming, as on the server; every `409` closes the dialog, reads the submission again and shows why; an accepted appeal says "−3 removed" instead of "+3", because the score has a floor of 0; a failed re-read keeps the page and a reason being typed. Tests first, each seen failing. The whole flow was then driven in Chromium against the real API and a judge worker (`MODEL_OFF=1`): early appeal `409`, two appeals, one made from another tab, one accepted and one rejected, score 5 to 8 without a reload.
+Changed:
+
+- The `409` check first read `apiError.status`, which does not exist (it is `apiError.problem.status`); the typecheck and two tests caught it.
+- The window-closed test expected the refusal inside the dialog; the dialog now closes, so the test expects it on the page.
+- The first browser run failed because Vite rebuilt its dependencies in the middle of the scenario; the second run, with a warm cache, passed.
+
+Rejected: keeping the dialog open on a `409`: once the page is read again the deduction can be gone, and the dialog with it, before the student has read why.
+
+By hand: the TA's decisions in that run were sent through the API; the TA screen for appeals does not exist yet.

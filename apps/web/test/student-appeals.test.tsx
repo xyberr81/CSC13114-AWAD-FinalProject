@@ -1,6 +1,7 @@
-import { screen, waitFor, within } from '@testing-library/react';
+import { act, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
+import { setTimeout as sleep } from 'node:timers/promises';
 import { beforeEach, describe, expect, it } from 'vitest';
 import type { Appeal } from '~/routes/student/_components/appeals';
 import StudentSubmissionPage from '~/routes/student/submission';
@@ -68,7 +69,7 @@ function serve(body: () => ReturnType<typeof graded>) {
 }
 
 function open() {
-  renderAt(
+  return renderAt(
     '/student/submissions/41',
     '/student/submissions/:submissionId',
     <StudentSubmissionPage />,
@@ -140,13 +141,66 @@ describe('student appeals', () => {
     expect(posts).toBe(0);
   });
 
-  it("shows the server's problem when the window has closed meanwhile", async () => {
+  // appeals.md §1: lengths count code points after trimming.
+  it.each([
+    ['5 emoji, 10 UTF-16 units', '😀'.repeat(5)],
+    ['2 characters and 8 spaces', 'ok        '],
+    ['2001 characters', 'a'.repeat(2001)],
+  ])('refuses %s without calling the API', async (_name, reason) => {
     const user = userEvent.setup();
+    let posts = 0;
     serve(() => graded());
     server.use(
-      http.post('*/v1/submissions/:submissionId/appeals', () =>
-        problem(409, 'appeal-window-closed', 'Appeal window closed', 'Appeals for lab 7 closed.'),
-      ),
+      http.post('*/v1/submissions/:submissionId/appeals', () => {
+        posts += 1;
+        return HttpResponse.json({}, { status: 201 });
+      }),
+    );
+    open();
+
+    await user.click(await screen.findByRole('button', { name: /Appeal NO_STD_SORT/ }));
+    const dialog = await screen.findByRole('dialog');
+    await user.click(within(dialog).getByLabelText(/Why didn.t your code break/));
+    await user.paste(reason);
+    await user.click(within(dialog).getByRole('button', { name: 'Send appeal' }));
+
+    expect(await within(dialog).findByText(/at (least 10|most 2,000) characters/)).toBeVisible();
+    expect(posts).toBe(0);
+  });
+
+  it.each([
+    ['10 emoji', '😀'.repeat(10)],
+    ['2000 emoji between spaces', `  ${'😀'.repeat(2000)}  `],
+  ])('sends %s', async (_name, reason) => {
+    const user = userEvent.setup();
+    let posts = 0;
+    serve(() => graded());
+    server.use(
+      http.post('*/v1/submissions/:submissionId/appeals', () => {
+        posts += 1;
+        return HttpResponse.json(appeal({ reason: reason.trim() }), { status: 201 });
+      }),
+    );
+    open();
+
+    await user.click(await screen.findByRole('button', { name: /Appeal NO_STD_SORT/ }));
+    const dialog = await screen.findByRole('dialog');
+    await user.click(within(dialog).getByLabelText(/Why didn.t your code break/));
+    await user.paste(reason);
+    await user.click(within(dialog).getByRole('button', { name: 'Send appeal' }));
+
+    await waitFor(() => expect(posts).toBe(1));
+  });
+
+  it('brings the page up to date and says why when the deduction is gone meanwhile', async () => {
+    const user = userEvent.setup();
+    let deductions = [SORT, GLOBALS];
+    serve(() => graded({ deductions }));
+    server.use(
+      http.post('*/v1/submissions/:submissionId/appeals', () => {
+        deductions = [GLOBALS];
+        return problem(409, 'not-deducted', 'Not deducted', 'NO_STD_SORT is not a deduction.');
+      }),
     );
     open();
 
@@ -158,7 +212,60 @@ describe('student appeals', () => {
     );
     await user.click(within(dialog).getByRole('button', { name: 'Send appeal' }));
 
-    expect(await within(dialog).findByRole('alert')).toHaveTextContent('Appeals for lab 7 closed.');
+    await waitFor(() => expect(screen.queryByRole('heading', { name: 'NO_STD_SORT' })).toBeNull());
+    expect(screen.getByRole('alert')).toHaveTextContent('NO_STD_SORT is not a deduction.');
+    expect(screen.queryByRole('dialog')).toBeNull();
+  });
+
+  it('keeps the typed reason when reading the submission again fails', async () => {
+    const user = userEvent.setup();
+    serve(() => graded());
+    const { queryClient } = open();
+
+    await user.click(await screen.findByRole('button', { name: /Appeal NO_STD_SORT/ }));
+    await user.type(await screen.findByLabelText(/Why didn.t your code break/), 'It is dead code.');
+    server.use(
+      http.get('*/v1/submissions/:submissionId', () =>
+        problem(503, 'unavailable', 'Service unavailable', 'Try again in a moment.'),
+      ),
+    );
+    await act(async () => {
+      await queryClient.refetchQueries();
+      await sleep(50);
+    });
+
+    expect(screen.getByLabelText(/Why didn.t your code break/)).toHaveValue('It is dead code.');
+    expect(screen.getByText('Try again in a moment.')).toBeInTheDocument();
+  });
+
+  it("shows the server's problem when the window has closed meanwhile", async () => {
+    const user = userEvent.setup();
+    let appealsUntil = future(HOUR);
+    serve(() => graded({ appealsUntil }));
+    server.use(
+      http.post('*/v1/submissions/:submissionId/appeals', () => {
+        appealsUntil = past(1000);
+        return problem(
+          409,
+          'appeal-window-closed',
+          'Appeal window closed',
+          'Appeals for lab 7 closed.',
+        );
+      }),
+    );
+    open();
+
+    await user.click(await screen.findByRole('button', { name: /Appeal NO_STD_SORT/ }));
+    const dialog = await screen.findByRole('dialog');
+    await user.type(
+      within(dialog).getByLabelText(/Why didn.t your code break/),
+      'The call on line 12 sorts a copy that is never printed.',
+    );
+    await user.click(within(dialog).getByRole('button', { name: 'Send appeal' }));
+
+    expect(await screen.findByText(/Appeals closed on/)).toBeVisible();
+    expect(screen.getByRole('alert')).toHaveTextContent('Appeals for lab 7 closed.');
+    expect(screen.queryByRole('button', { name: /Appeal/ })).toBeNull();
   });
 
   it("shows a rejected appeal with the TA's reason, and offers no second appeal", async () => {
@@ -199,7 +306,8 @@ describe('student appeals', () => {
 
     expect(await screen.findByText('8')).toBeVisible();
     expect(screen.getByRole('heading', { name: 'Removed after appeal' })).toBeVisible();
-    expect(screen.getByText('+3')).toBeVisible();
+    // Not "+3": the score has a floor of 0, so the points given back can be fewer.
+    expect(screen.getByText('−3 removed')).toBeVisible();
     expect(screen.getByText('Agreed, that copy is dead code.')).toBeVisible();
     expect(screen.queryByRole('heading', { name: 'NO_STD_SORT' })).toBeNull();
   });

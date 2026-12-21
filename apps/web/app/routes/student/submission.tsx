@@ -1,8 +1,10 @@
 import { useQueryClient } from '@tanstack/react-query';
 import { ArrowLeft, Clock, Loader2, Undo2 } from 'lucide-react';
+import { useState } from 'react';
 import { Link, useParams } from 'react-router';
 import { $api } from '~/api/client';
-import { toApiProblemError } from '~/api/problem';
+import { toApiProblemError, type ApiProblemError } from '~/api/problem';
+import type { paths } from '~/api/schema';
 import { Badge } from '~/components/ui/badge';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '~/components/ui/card';
 import { PageHeader } from '~/components/ui/page-header';
@@ -25,20 +27,9 @@ export const POLL_MS = 1500;
 // A TA answers appeals by hand: check now and then while one is waiting.
 export const APPEAL_POLL_MS = 30_000;
 
-interface Marks {
-  score?: number;
-  appealsUntil?: string;
-  deductions?: {
-    constraint?: { code?: string; text?: string; deduction?: number };
-    evidence?: { line?: number; text?: string }[];
-  }[];
-}
-
-// `appeals` is not in the generated schema until the API serves docs/contract/appeals.md.
-function appealsOf(data: unknown): Appeal[] {
-  const appeals = (data as { appeals?: unknown } | undefined)?.appeals;
-  return Array.isArray(appeals) ? (appeals as Appeal[]) : [];
-}
+type Submission =
+  paths['/v1/submissions/{submissionId}']['get']['responses'][200]['content']['application/json'];
+type Marks = NonNullable<Submission['marks']>;
 
 type Publication = 'published' | 'unpublished' | 'loading' | 'unknown';
 
@@ -67,6 +58,7 @@ export default function StudentSubmissionPage() {
   const submissionId = useParams().submissionId ?? '';
 
   const queryClient = useQueryClient();
+  const [refused, setRefused] = useState<ApiProblemError | null>(null);
   const submissionQuery = $api.queryOptions('get', '/v1/submissions/{submissionId}', {
     params: { path: { submissionId } },
   });
@@ -80,7 +72,7 @@ export default function StudentSubmissionPage() {
       refetchInterval: ({ state }) => {
         if (state.status !== 'success') return false;
         if (isPending(state.data?.status)) return POLL_MS;
-        return appealsOf(state.data).some((a) => a.status === 'pending') ? APPEAL_POLL_MS : false;
+        return state.data?.appeals?.some((a) => a.status === 'pending') ? APPEAL_POLL_MS : false;
       },
     },
   );
@@ -92,14 +84,13 @@ export default function StudentSubmissionPage() {
     { enabled: labId !== undefined },
   );
 
-  if (submission.isPending) {
+  // A failed re-read keeps the page: replacing it would throw away an appeal being typed.
+  const data = submission.data;
+  if (!data) {
+    if (submission.isError) return <ProblemAlert error={toApiProblemError(submission.error)} />;
     return <div className="h-64 animate-pulse rounded-[6px] border border-border bg-surface" />;
   }
-  if (submission.isError) {
-    return <ProblemAlert error={toApiProblemError(submission.error)} />;
-  }
 
-  const data = submission.data;
   const pending = isPending(data.status);
   const tests = data.tests ?? [];
 
@@ -119,11 +110,15 @@ export default function StudentSubmissionPage() {
         actions={<StatusBadge status={data.status} />}
       />
 
+      {submission.isError ? <ProblemAlert error={toApiProblemError(submission.error)} /> : null}
+
       <Card>
         <CardHeader>
           <CardTitle>Judge result</CardTitle>
           <CardDescription aria-live="polite">
-            {pending ? (
+            {pending && submission.isError ? (
+              `${statusLabel(data.status)}. Reload the page to ask again.`
+            ) : pending ? (
               <span className="inline-flex items-center gap-1.5">
                 <Loader2 className="size-3.5 animate-spin" aria-hidden="true" />
                 {statusLabel(data.status)}… this page updates by itself.
@@ -167,14 +162,23 @@ export default function StudentSubmissionPage() {
         ) : null}
       </Card>
 
+      <ProblemAlert error={refused} />
       {pending ? null : (
         <MarksCard
           submissionId={submissionId}
           marks={data.marks ?? null}
-          appeals={appealsOf(data)}
+          appeals={data.appeals ?? []}
           publication={publicationOf(lab.data, lab.isError)}
           accepted={data.status === 'accepted'}
-          onAppealed={() => void queryClient.invalidateQueries(submissionQuery)}
+          onAppealed={() => {
+            setRefused(null);
+            void queryClient.invalidateQueries(submissionQuery);
+          }}
+          onOutdated={(problem) => {
+            // The appeal made from another tab shows on the page; the other refusals need a reason.
+            setRefused(problem.slug === 'appeal-exists' ? null : problem);
+            void queryClient.invalidateQueries(submissionQuery);
+          }}
         />
       )}
     </div>
@@ -188,6 +192,7 @@ function MarksCard({
   publication,
   accepted,
   onAppealed,
+  onOutdated,
 }: {
   submissionId: string;
   marks: Marks | null;
@@ -195,6 +200,7 @@ function MarksCard({
   publication: Publication;
   accepted: boolean;
   onAppealed: () => void;
+  onOutdated: (problem: ApiProblemError) => void;
 }) {
   if (!marks) {
     return (
@@ -212,7 +218,7 @@ function MarksCard({
 
   const deductions = marks.deductions ?? [];
   const appealOpen = isOpen(marks.appealsUntil);
-  const byCode = new Map(appeals.map((a) => [a.constraint.code, a]));
+  const byCode = new Map(appeals.map((a) => [a.constraint?.code, a]));
   const removed = appeals.filter((a) => a.status === 'accepted');
 
   return (
@@ -259,6 +265,7 @@ function MarksCard({
                           deduction: d.constraint?.deduction ?? 0,
                         }}
                         onAppealed={onAppealed}
+                        onOutdated={onOutdated}
                       />
                     ) : null}
                     <span className="font-mono text-sm text-danger tabular-nums">
@@ -293,10 +300,10 @@ function MarksCard({
                   <div className="flex items-center justify-between gap-2">
                     <span className="inline-flex items-center gap-1.5 font-mono text-sm font-semibold">
                       <Undo2 className="size-3.5 text-success" aria-hidden="true" />
-                      {a.constraint.code}
+                      {a.constraint?.code}
                     </span>
                     <span className="font-mono text-sm text-success tabular-nums">
-                      +{a.constraint.deduction}
+                      −{a.constraint?.deduction} removed
                     </span>
                   </div>
                   <AppealThread appeal={a} />
@@ -316,7 +323,7 @@ const APPEAL_BADGE = {
   rejected: { tone: 'neutral', label: 'Appeal rejected' },
 } as const;
 
-function AppealBadge({ status }: { status: Appeal['status'] }) {
+function AppealBadge({ status = 'pending' }: { status?: Appeal['status'] }) {
   const b = APPEAL_BADGE[status];
   return <Badge tone={b.tone}>{b.label}</Badge>;
 }

@@ -14,16 +14,23 @@ import {
 } from '~/components/ui/dialog';
 import { Field, FieldDescription, FieldError, FieldLabel, Textarea } from '~/components/ui/field';
 import { ProblemAlert } from '~/components/ui/problem-alert';
-import { createAppeal, REASON_MAX, validateReason } from './appeals';
+import { createAppeal, REASON_MAX, reasonLength, validateReason } from './appeals';
 import { RichText } from './rich-text';
 
 export interface AppealDialogProps {
   submissionId: string;
   constraint: { code: string; text: string; deduction: number };
   onAppealed: () => void;
+  /** The appeal is refused because the page is out of date (409): read it again. */
+  onOutdated: (problem: ApiProblemError) => void;
 }
 
-export function AppealDialog({ submissionId, constraint, onAppealed }: AppealDialogProps) {
+export function AppealDialog({
+  submissionId,
+  constraint,
+  onAppealed,
+  onOutdated,
+}: AppealDialogProps) {
   const [open, setOpen] = useState(false);
   const [reason, setReason] = useState('');
   const [reasonError, setReasonError] = useState<string | null>(null);
@@ -39,10 +46,11 @@ export function AppealDialog({ submissionId, constraint, onAppealed }: AppealDia
     },
     onError: (err) => {
       const apiError = toApiProblemError(err);
-      // Appealed already, from another tab: show what the server has.
-      if (apiError.slug === 'appeal-exists') {
+      // Every 409 of appeals.md §2.1 means the server knows something this page does not: appealed
+      // from another tab, the window closed, or the deduction is gone.
+      if (apiError.problem.status === 409) {
         setOpen(false);
-        onAppealed();
+        onOutdated(apiError);
         return;
       }
       setReasonError(apiError.fieldErrors().reason ?? null);
@@ -97,7 +105,7 @@ export function AppealDialog({ submissionId, constraint, onAppealed }: AppealDia
               className="min-h-32"
             />
             <FieldDescription>
-              {reason.length.toLocaleString()} / {REASON_MAX.toLocaleString()} characters
+              {reasonLength(reason).toLocaleString()} / {REASON_MAX.toLocaleString()} characters
             </FieldDescription>
             {reasonError ? <FieldError>{reasonError}</FieldError> : null}
           </Field>
