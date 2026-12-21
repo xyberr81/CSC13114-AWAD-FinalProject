@@ -416,8 +416,8 @@ POST /v1/labs/:labId/submissions
 pg-boss adds a `complete` span when a job ends.
 
 The spans go to the OpenTelemetry collector at `OTEL_EXPORTER_OTLP_ENDPOINT` (OTLP over HTTP). Without
-it nothing is traced, and a collector that is down costs spans, never a request or a job. Find a
-submission by `leetkob.submission_id`.
+it nothing is traced, also when only `OTEL_EXPORTER_OTLP_TRACES_ENDPOINT` is set. A collector that is
+down costs spans, never a request or a job. Find a submission by `leetkob.submission_id`.
 
 The rule of the logs holds here too, and it is enforced in one place: `src/telemetry.ts` sends only the
 attributes on its list, and no events or error messages, whatever a library writes to a span. The model
