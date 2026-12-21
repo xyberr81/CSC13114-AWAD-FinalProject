@@ -640,3 +640,17 @@ Kept: all five. `appeal-exists` is checked before `not-deducted`; an identical r
 Changed: nothing in the rules that come from the FAQ.
 Rejected: renaming the decision's `status` to `verdict` to match pa4-human-gate.md §2.1: it is the next status of the appeal, and a verdict is `pass`, `violation` or `unsure`. §3.2 now says so.
 By hand: Bình reviews #50 again.
+
+## 2026-12-21: API — appeals
+
+Tool: Claude Code (Claude Opus 5.5).
+Asked for: the API of `docs/contract/appeals.md` (#50), contract tests first.
+Kept: `POST /v1/submissions/{id}/appeals`, `GET /v1/labs/{id}/appeals`, `PUT /v1/appeals/{id}/decision`, and `appeals` and `marks.appealsUntil` in the student's submission. One table: a decided appeal never changes, so an accepted one is also the log of its score change (who, when, before, after). A unique constraint keeps one appeal per deduction; decisions on one submission take turns on a row lock.
+Changed:
+
+- The code refused a `constraintCode` of only spaces as a second error on the same field; the contract asks for 1–20 characters, nothing more. A contract test caught it, and the code was fixed.
+- The student's submission reads the appeals before the marks. The other way round, a page that stops polling once nothing is pending could show an accepted appeal next to the old score.
+
+Checked: the 37 new tests failed before the code. With the row lock, the conflict clause, the accepted-appeal filter, the rule order, the identical repeat or the 7-day window removed in turn, at least one test fails each time.
+Rejected: a separate score log table; nothing else changes a mark after Publish yet.
+By hand: Bình or Ngọc reviews the pull request.

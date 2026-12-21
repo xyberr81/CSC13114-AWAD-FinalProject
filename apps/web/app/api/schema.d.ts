@@ -899,7 +899,23 @@ export interface paths {
                                         text?: string;
                                     }[];
                                 }[];
+                                appealsUntil?: string;
                             } | null;
+                            appeals?: {
+                                id?: number;
+                                submissionId?: number;
+                                constraint?: {
+                                    code?: string;
+                                    text?: string;
+                                    deduction?: number;
+                                };
+                                reason?: string;
+                                /** @enum {string} */
+                                status?: "pending" | "accepted" | "rejected";
+                                createdAt?: string;
+                                response?: string | null;
+                                decidedAt?: string | null;
+                            }[];
                         };
                     };
                 };
@@ -1366,6 +1382,322 @@ export interface paths {
                 };
             };
         };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/submissions/{submissionId}/appeals": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Appeal a deduction, within 7 days of Publish (student) */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    submissionId: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        constraintCode: string;
+                        /** @description 10 to 2000 characters, not counting whitespace at both ends. */
+                        reason: string;
+                    };
+                };
+            };
+            responses: {
+                /** @description Default Response */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            id?: number;
+                            submissionId?: number;
+                            constraint?: {
+                                code?: string;
+                                text?: string;
+                                deduction?: number;
+                            };
+                            reason?: string;
+                            /** @enum {string} */
+                            status?: "pending" | "accepted" | "rejected";
+                            createdAt?: string;
+                            response?: string | null;
+                            decidedAt?: string | null;
+                        };
+                    };
+                };
+                /** @description Problem details (RFC 9457) */
+                "4XX": {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            type?: string;
+                            title?: string;
+                            status?: number;
+                            detail?: string;
+                            errors?: {
+                                pointer?: string;
+                                parameter?: string;
+                                detail?: string;
+                            }[];
+                        };
+                    };
+                };
+                /** @description Problem details (RFC 9457) */
+                "5XX": {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            type?: string;
+                            title?: string;
+                            status?: number;
+                            detail?: string;
+                            errors?: {
+                                pointer?: string;
+                                parameter?: string;
+                                detail?: string;
+                            }[];
+                        };
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/labs/{labId}/appeals": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The appeals of a lab (TA) */
+        get: {
+            parameters: {
+                query?: {
+                    /** @description pending, accepted or rejected. All three when left out. */
+                    status?: string;
+                    /** @description An integer from 1 to 2147483647, in digits. Default 1. */
+                    page?: string;
+                    /** @description An integer from 1 to 100, in digits. Default 20. */
+                    pageSize?: string;
+                };
+                header?: never;
+                path: {
+                    labId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Default Response */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            items?: {
+                                id?: number;
+                                submissionId?: number;
+                                constraint?: {
+                                    code?: string;
+                                    text?: string;
+                                    deduction?: number;
+                                };
+                                reason?: string;
+                                /** @enum {string} */
+                                status?: "pending" | "accepted" | "rejected";
+                                createdAt?: string;
+                                response?: string | null;
+                                decidedAt?: string | null;
+                                student?: {
+                                    id?: number;
+                                    email?: string;
+                                };
+                                decidedBy?: {
+                                    id?: number;
+                                    email?: string;
+                                } | null;
+                            }[];
+                            page?: number;
+                            pageSize?: number;
+                            total?: number;
+                            pending?: number;
+                        };
+                    };
+                };
+                /** @description Problem details (RFC 9457) */
+                "4XX": {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            type?: string;
+                            title?: string;
+                            status?: number;
+                            detail?: string;
+                            errors?: {
+                                pointer?: string;
+                                parameter?: string;
+                                detail?: string;
+                            }[];
+                        };
+                    };
+                };
+                /** @description Problem details (RFC 9457) */
+                "5XX": {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            type?: string;
+                            title?: string;
+                            status?: number;
+                            detail?: string;
+                            errors?: {
+                                pointer?: string;
+                                parameter?: string;
+                                detail?: string;
+                            }[];
+                        };
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/appeals/{appealId}/decision": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Accept or reject an appeal (TA) */
+        put: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    appealId: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        /** @enum {string} */
+                        status: "accepted" | "rejected";
+                        /** @description 1 to 2000 characters, not counting whitespace at both ends. */
+                        response: string;
+                    };
+                };
+            };
+            responses: {
+                /** @description Default Response */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            id?: number;
+                            submissionId?: number;
+                            constraint?: {
+                                code?: string;
+                                text?: string;
+                                deduction?: number;
+                            };
+                            reason?: string;
+                            /** @enum {string} */
+                            status?: "pending" | "accepted" | "rejected";
+                            createdAt?: string;
+                            response?: string | null;
+                            decidedAt?: string | null;
+                            student?: {
+                                id?: number;
+                                email?: string;
+                            };
+                            decidedBy?: {
+                                id?: number;
+                                email?: string;
+                            } | null;
+                        };
+                    };
+                };
+                /** @description Problem details (RFC 9457) */
+                "4XX": {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            type?: string;
+                            title?: string;
+                            status?: number;
+                            detail?: string;
+                            errors?: {
+                                pointer?: string;
+                                parameter?: string;
+                                detail?: string;
+                            }[];
+                        };
+                    };
+                };
+                /** @description Problem details (RFC 9457) */
+                "5XX": {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            type?: string;
+                            title?: string;
+                            status?: number;
+                            detail?: string;
+                            errors?: {
+                                pointer?: string;
+                                parameter?: string;
+                                detail?: string;
+                            }[];
+                        };
+                    };
+                };
+            };
+        };
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
