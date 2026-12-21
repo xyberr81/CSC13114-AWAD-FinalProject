@@ -21,9 +21,11 @@ import type { Service } from './log.js';
 import { useMeter } from './metrics.js';
 
 const METRICS_EVERY_MS = 15_000;
-// Retries included. The last export runs while the process stops, and Docker ends a container 10
-// seconds after asking it to stop.
+// The last export runs while the process stops, and Docker ends a container 10 seconds after asking it
+// to stop. The first limit is for one export, its retries included. The second is for the metrics as a
+// whole: before their export they are read, and that waits for the database.
 const EXPORT_WITHIN = { timeoutMillis: 3_000 };
+const STOP_WITHIN = { timeoutMillis: 5_000 };
 
 /** Besides these, only what is ours: `leetkob.*`. */
 const ALLOWED = new Set([
@@ -126,8 +128,8 @@ export function startTelemetry(
       await Promise.all([tracers.forceFlush(), meters.forceFlush()]);
     },
     stop: async () => {
-      // A collector that is down must not make the end of the process fail.
-      await Promise.allSettled([tracers.shutdown(), meters.shutdown()]);
+      // A collector or a database that is down must not make the end of the process fail.
+      await Promise.allSettled([tracers.shutdown(), meters.shutdown(STOP_WITHIN)]);
       useMeter();
       trace.disable();
       propagation.disable();

@@ -4,8 +4,10 @@
 import { createServer } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { context, SpanStatusCode, trace } from '@opentelemetry/api';
+import { AggregationTemporality, InMemoryMetricExporter } from '@opentelemetry/sdk-metrics';
 import { InMemorySpanExporter } from '@opentelemetry/sdk-trace';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { measureQueue } from '../../src/metrics.js';
 import { createAnthropicClient } from '../../src/review/anthropic.js';
 import type { ModelClient } from '../../src/review/review.js';
 import { startTelemetry, type Telemetry } from '../../src/telemetry.js';
@@ -167,6 +169,20 @@ describe('a collector that takes the connection and never answers', () => {
       server.close();
     }
   }, 15_000);
+});
+
+describe('a database that never answers', () => {
+  it('holds up the end of the process for a few seconds only', async () => {
+    const stuck = startTelemetry(
+      'api',
+      undefined,
+      new InMemoryMetricExporter(AggregationTemporality.CUMULATIVE),
+    );
+    measureQueue({ unfinished: () => new Promise(() => undefined) });
+    const asked = performance.now();
+    await stuck.stop();
+    expect(performance.now() - asked).toBeLessThan(7_000);
+  }, 20_000);
 });
 
 describe('without an address to send to', () => {
