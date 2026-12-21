@@ -10,7 +10,8 @@ named `PA3 §…` check an implementation against it. FAQ numbers refer to the p
 ## 1. Conventions
 
 §1 (ids, timestamps, unknown fields, tokens) and §2 (problem details) of post-lab-submissions.md
-apply to every endpoint here. Every endpoint needs a token, except `POST /v1/auth/login`.
+apply to every endpoint here. Every endpoint needs a token, except `POST /v1/auth/login` and
+`GET /v1/version` (§7.1).
 
 Text fields may not contain the character U+0000 or an unpaired surrogate (`\ud800`). Nothing is coerced: `"3"` is not a number.
 
@@ -233,6 +234,18 @@ constraint id, each with `constraint`, `verdict`, `evidence`, `source` and `unsu
 
 `GET /docs` is a Swagger UI of every `/v1` endpoint, with bearer authorization. It needs no token and
 is not part of `/v1`.
+
+### 7.1 `GET /v1/version`
+
+Added for PA#5. It names the commit the running server was built from, so that a deployment can check that
+the new version is the one that answers. It needs no token. `200`, with `Cache-Control: no-store`:
+
+```json
+{ "commit": "6a421fa0c1d2e3f405162738495a6b7c8d9e0f11" }
+```
+
+`commit` is the full hash, 40 lowercase hexadecimal digits, or `unknown` when the build was not given one,
+as on a development machine. The answer says nothing about the database or the workers.
 
 ## 8. Non-goals
 
