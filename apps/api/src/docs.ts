@@ -33,6 +33,12 @@ const ROUTES: Record<string, [tag: string, summary: string]> = {
     'review',
     'Publish the marks of a lab, once every queued verdict is decided (TA)',
   ],
+  'POST /v1/submissions/:submissionId/appeals': [
+    'appeals',
+    'Appeal a deduction, within 7 days of Publish (student)',
+  ],
+  'GET /v1/labs/:labId/appeals': ['appeals', 'The appeals of a lab (TA)'],
+  'PUT /v1/appeals/:appealId/decision': ['appeals', 'Accept or reject an appeal (TA)'],
 };
 
 /** Swagger UI can only send headers it knows. The route itself checks the key, so this requires none. */

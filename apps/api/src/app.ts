@@ -17,6 +17,7 @@ import type { Db } from './db/client.js';
 import { documentApi } from './docs.js';
 import type { JobQueue } from './queue/queue.js';
 import { adminRoutes } from './routes/admin.js';
+import { appealRoutes } from './routes/appeals.js';
 import { authRoutes } from './routes/auth.js';
 import { healthRoutes } from './routes/health.js';
 import { labRoutes } from './routes/labs.js';
@@ -81,6 +82,7 @@ export function buildApp(deps: AppDeps, opts: FastifyServerOptions = {}): Fastif
   void app.register(submissionResultRoutes, { prefix: '/v1', ...deps });
   void app.register(reviewQueueRoutes, { prefix: '/v1', ...deps });
   void app.register(gateRoutes, { prefix: '/v1', ...deps });
+  void app.register(appealRoutes, { prefix: '/v1', ...deps });
 
   return app;
 }
