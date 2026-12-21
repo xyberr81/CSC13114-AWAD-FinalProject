@@ -67,7 +67,9 @@ describe('Admin §1.2 the log of a password an admin sets', () => {
     expect(changes()).toEqual([
       expect.objectContaining({ adminId: admin!.id, accountId: target.id }),
     ]);
-    expect(changes()[0]!.time).toBeGreaterThanOrEqual(before);
+    // The contract asks for the time, not for its format: milliseconds and ISO 8601 both do.
+    const time = new Date(changes()[0]!.time as number | string).getTime();
+    expect(time).toBeGreaterThanOrEqual(before);
 
     const all = lines.join('');
     for (const secret of [wrong, adminPassword, newPassword, token, 'scrypt$']) {
