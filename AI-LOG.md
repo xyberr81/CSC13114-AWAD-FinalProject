@@ -622,3 +622,24 @@ Changed:
 Rejected: local-only findings and attacks that broke only on the `pa3` tag when already fixed on the live `pa4` deployment (the empty-comment evidence bypass in `pa3`'s `validate.ts`, the local-only `deidentify` harness, and the offline `validateAnswer` schema check), plus the extra fork-limit entry from the two teammates' separate pre-merge sessions (deduplicated to one fork bomb in `A3`), so every entry in the final report is reproducible against the live deployment.
 
 By hand: contacted the target team, approved the attack list before requests were sent, and decided to keep only live-verified attacks when merging into #45.
+
+## 2026-12-21: PA#6 — the API of the admin screens
+
+Tool: Claude Code (Opus 5.5).
+Asked for: a contract for what an admin still cannot do (`docs/contract/admin.md`, #64), then the
+tests and the code.
+Kept: six endpoints (list accounts, set a password, change your own, rename a class, list its members,
+remove a TA) and 59 contract tests, each written and seen failing before its code.
+Changed:
+
+- The first draft let an admin set the password of any account. Ngọc narrowed it to TAs and students,
+  asked that the admin confirm with their own password, and added the endpoint to change your own.
+- Four tests for an unknown account passed before the endpoint existed, because any unknown path is a
+  404 too. They now also check that the same request gets further for an account that exists.
+- The test of the log line compared the time as a number. Merged with #56, which writes ISO 8601, it
+  failed; it now reads both.
+
+Checked by breaking the code on purpose, 11 ways (no password confirmation, the new password in the log
+line, students removable): each time at least one test failed.
+
+By hand: Ngọc approved the contract and each part before it was committed.
