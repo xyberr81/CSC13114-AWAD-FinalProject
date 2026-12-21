@@ -17,18 +17,28 @@ type LoggedError = {
 };
 
 /**
+ * The frames of a stack. It starts with the message, which can hold lines that look like a frame, such
+ * as `    at = 0;` in a student's code. A stack that does not hold the message as it is now gives none.
+ */
+function framesOf({ message, stack = '' }: Error): string {
+  const start = stack.indexOf(message);
+  if (start === -1) return '';
+  const lines = stack.slice(start + message.length).split('\n');
+  return lines.filter((line) => /^\s+at /.test(line)).join('\n');
+}
+
+/**
  * Only the fields named here. Drizzle puts the parameters of a failed query in its message, its stack
  * and a field, and PostgreSQL puts the row in `detail`.
  */
 function describeError(error: unknown, depth = 0): LoggedError {
   if (!(error instanceof Error)) return { type: typeof error, message: 'not an Error', stack: '' };
   const { code } = error as { code?: unknown };
-  const frames = error.stack?.split('\n').filter((line) => /^\s+at /.test(line)) ?? [];
   return {
     type: error.constructor.name,
     message: error instanceof DrizzleQueryError ? `Failed query: ${error.query}` : error.message,
     ...(typeof code === 'string' ? { code } : {}),
-    stack: frames.join('\n'),
+    stack: framesOf(error),
     ...(error.cause !== undefined && depth < 3
       ? { cause: describeError(error.cause, depth + 1) }
       : {}),

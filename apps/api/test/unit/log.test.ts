@@ -86,6 +86,31 @@ describe('createLogger()', () => {
     expect(text()).not.toContain(EMAIL);
   });
 
+  it('does not take a line of the parameters for a stack frame', () => {
+    const { stream, text, lines } = capture();
+    const error = new DrizzleQueryError(
+      'insert into "submissions" ("code") values ($1)',
+      ['int main() {\n    at = 0;\n}'],
+      new Error('connection lost'),
+    );
+    createLogger('api', 'info', stream).error({ err: error }, 'unhandled error');
+    expect(text()).not.toContain('at = 0;');
+    expect(lines()[0]).toMatchObject({
+      err: { stack: expect.stringContaining('log.test.ts') as string },
+    });
+  });
+
+  it('writes no stack when the message was changed after the error was made', () => {
+    const { stream, text } = capture();
+    const error = new Error('int main() {\n    at = 0;\n}');
+    // Read once, the stack is fixed and keeps the first message.
+    expect(error.stack).toContain('at = 0;');
+    error.message = 'rewritten';
+    createLogger('api', 'info', stream).error({ err: error }, 'unhandled error');
+    expect(text()).toContain('rewritten');
+    expect(text()).not.toContain('at = 0;');
+  });
+
   it('does not write what was thrown when it is not an Error', () => {
     const { stream, text } = capture();
     createLogger('api', 'info', stream).error({ err: { email: EMAIL } }, 'unhandled error');

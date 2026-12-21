@@ -356,16 +356,24 @@ The API and the workers write one JSON object per line, with `time`, `level`, `s
 `judge-worker`, `review-worker`, or `worker` for one that does both) and `msg`. Every line about a
 submission has its `submissionId`, in this order when nothing fails:
 
-| `msg`                 | Service | Also in the line                                               |
-| --------------------- | ------- | -------------------------------------------------------------- |
-| `submission received` | API     | `labId`, `reqId`                                               |
-| `judging started`     | judge   | `labId`, `tests`                                               |
-| `judged`              | judge   | `status`, `durationMs`                                         |
-| `review started`      | review  | `labId`, `constraints`                                         |
-| `model call`          | review  | `model`, `providerRequestId`, tokens, `costUsd`, `outcome`     |
-| `verdicts stored`     | review  | `verdicts` (constraint, verdict, source, reason), `durationMs` |
+| `msg`                 | Service | Also in the line                                                       |
+| --------------------- | ------- | ---------------------------------------------------------------------- |
+| `submission received` | API     | `labId`, `reqId`                                                       |
+| `judging started`     | judge   | `labId`, `tests`                                                       |
+| `judged`              | judge   | `status`, `durationMs`                                                 |
+| `review started`      | review  | `labId`, `constraints`                                                 |
+| `model call`          | review  | `model`, `providerRequestId`, tokens, `costUsd`, `outcome`             |
+| `verdicts stored`     | review  | `verdicts` (constraint, verdict, source, `unsureReason`), `durationMs` |
 
 A job that fails is an `error` line, `job failed, will be retried`, and its lines start again.
+
+These lines say that something came twice, and that nothing was done twice:
+
+| `msg`                                                              | Service       | When                                                                    |
+| ------------------------------------------------------------------ | ------------- | ----------------------------------------------------------------------- |
+| `submission replayed`                                              | API           | the student sent the same `Idempotency-Key` again                       |
+| `already judged, nothing to do`, `already reviewed, nothing to do` | judge, review | the job was delivered again after its result was stored                 |
+| `another run finished first, result dropped`                       | judge         | two workers judged it at the same time, and the other stored its result |
 
 To follow submission 42 on the server:
 

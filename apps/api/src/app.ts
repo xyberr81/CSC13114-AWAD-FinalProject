@@ -35,7 +35,10 @@ export interface AppDeps {
   queue?: JobQueue;
 }
 
-export function buildApp(deps: AppDeps, opts: FastifyServerOptions = {}): FastifyInstance {
+/** Without `loggerInstance`: a logger made elsewhere would not have the rules of log.ts. */
+export type AppOptions = FastifyServerOptions & { loggerInstance?: never };
+
+export function buildApp(deps: AppDeps, opts: AppOptions = {}): FastifyInstance {
   const { logger } = opts;
   // allErrors: a validation problem lists every broken field, not just the first.
   // coerceTypes off: Fastify's default would accept `"code": 12345` as the string "12345".
