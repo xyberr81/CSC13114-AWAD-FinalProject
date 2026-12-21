@@ -637,9 +637,14 @@ Changed:
 - The assistant wrote that the health check answered `200` during the whole incident. It had only been
   measured before the first submission, so the sentence was removed.
 
-Checked by running: the old judge code again, with 4 submissions and the new alerts, on a development
-machine. The alert for the oldest job fired after 149 seconds. The SLO alert did not fire until the worker
-was fixed, because it counts only submissions with a result.
-Not done: a check after each deployment that submits a program. It is an open follow-up.
+- The review of #63 found that a line of the follow-up still said the API answered during the incident, and
+  that the text took it for granted that somebody watches the alerts. Both are corrected. The appendix now has
+  the commands for the counts and the steps of the second run.
+
+Checked by running: the old check of the start mark again, with 4 submissions and the new alerts, on a
+development machine. The alert for the oldest job fired after 149 seconds. The SLO alert did not fire until
+the worker was fixed, because it counts only submissions with a result.
+Not done: a check after each deployment that submits a program, and alerts that send a message. Both are open
+follow-ups.
 
 By hand: Ngọc read the draft and approved it.

@@ -12,8 +12,9 @@ did not start. The first failure was at 20:15:29, and a worker with the fix was 
 
 - Affected: 6 submissions of one temporary test account. We sent them ourselves, to try the attack programs
   through the new deployment. No student or TA had an account on the server yet.
-- For 18 minutes and 47 seconds the server could not judge anything. The 6 submissions were tried 63 times
-  and stayed in `judging`. The API went on accepting new ones.
+- From the first failure to the fixed worker it took 18 minutes and 47 seconds. The worker had been broken
+  since it started, 20 minutes and 45 seconds before the fix. The 6 submissions were tried 63 times and
+  stayed in `judging`. The API went on accepting new ones.
 - No mark was wrong at any point. A sandbox that fails is not a verdict: the job is retried, and nothing is
   stored.
 - The 6 submissions never got a result. They were deleted with the other test data at 20:24:58, before the
@@ -22,6 +23,8 @@ did not start. The first failure was at 20:15:29, and a worker with the fix was 
 ## 3. Timeline
 
 The log lines are in the appendix. "Journal" is the systemd journal of the server.
+The times marked "Output of the script" come from our laptop. For the start of the same script the laptop is
+about 2 seconds earlier than the journal.
 
 | Time     | What happened                                                                            | Evidence                                                                                                             |
 | -------- | ---------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------- |
@@ -50,19 +53,19 @@ workers. The script was slow to tell us too: it waited 90 seconds for each progr
 at the end.
 
 Would our alerts catch it today? We ran the incident again on 2026-12-21, on a development machine: the old
-judge code, a Docker client that prints a warning, 4 submissions, and the dashboard and alerts of
-[#60](https://github.com/xyberr81/CSC13114-AWAD-FinalProject/pull/60).
+check of the start mark, a Docker client that prints a warning, 4 submissions, and the dashboard and alerts of
+[#60](https://github.com/xyberr81/CSC13114-AWAD-FinalProject/pull/60). The steps are in the appendix.
 
 - `A job is not finished after 2 minutes` fired 149 seconds after the first submission. Its text says to look
-  for "job failed" in the log of the worker, which is where the cause was. On the day of the incident that
-  would have been about 6 minutes earlier than we were.
+  for "job failed" in the log of the worker, which is where the cause was. If somebody had been
+  watching the dashboard that evening, they would have known about 6 minutes earlier than we did.
 - `SLO missed: less than 95% judged within 60 s` stayed silent while nothing was judged. It counts only
   submissions that have a result. It fired after the fixed worker had judged them, late. The SLO alert alone
   would have missed this incident.
 - The 4 submissions were judged about a minute after the fixed worker started, without being sent again.
 
-The alerts are not on the server yet, see the follow-up. They show on the dashboard and send no message, so
-somebody has to look at it.
+The alerts are not on the server yet, see the follow-up. They show on the dashboard and send no message.
+While nobody looks at it, they change nothing.
 
 ## 5. Root cause
 
@@ -96,20 +99,23 @@ other warnings, and the service has no need for `/home`.
 
 How we checked it:
 
-- The new test `apps/api/test/sandbox/client.test.ts` gives the Docker client a broken settings file. It
-  failed with the same error before the fix. It passes now, here and in CI.
+- The new test `apps/api/test/sandbox/client.test.ts` gives the Docker client a settings file that is
+  not JSON. The client then prints another warning than on the server (`Error parsing config file`), also
+  before the start mark. The test failed with `The sandbox did not start` before the fix. It passes now, here
+  and in CI.
 - The same script on the server, at 20:34:22: 13 attack programs and 4 with a wrong expected output, all with
   the right result. It also stopped and started the worker, and sent 10 submissions at once.
 - The journal of the judge worker has no `did not start` after 20:34:16, up to 2026-12-21.
 
 ## 7. Follow-up
 
-| Action                                                                                                                                                     | Owner | Status                                                                                                                                                     |
-| ---------------------------------------------------------------------------------------------------------------------------------------------------------- | ----- | ---------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Test the sandbox with a Docker client that prints a warning, on every pull request                                                                         | Ngọc  | Done, [`df456b8`](https://github.com/xyberr81/CSC13114-AWAD-FinalProject/commit/df456b8)                                                                   |
-| Deploy only what passed CI. The fix itself was deployed 1 minute and 49 seconds before its tests ended.                                                    | Bình  | Done, [#24](https://github.com/xyberr81/CSC13114-AWAD-FinalProject/pull/24)                                                                                |
-| An alert when a job is not finished after 2 minutes                                                                                                        | Ngọc  | In review, [#58](https://github.com/xyberr81/CSC13114-AWAD-FinalProject/pull/58) and [#60](https://github.com/xyberr81/CSC13114-AWAD-FinalProject/pull/60) |
-| After each deployment, submit one program and wait for its result. Today the workflow only checks that the API answers, which it did during this incident. | Ngọc  | Open                                                                                                                                                       |
+| Action                                                                                                                                                                                     | Owner | Status                                                                                                                                                     |
+| ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ----- | ---------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Test the sandbox with a Docker client that prints a warning, on every pull request                                                                                                         | Ngọc  | Done, [`df456b8`](https://github.com/xyberr81/CSC13114-AWAD-FinalProject/commit/df456b8)                                                                   |
+| Deploy a merge to `main` only after its CI passed. The fix itself was deployed by hand, 1 minute and 49 seconds before its tests ended. `deploy.sh` run by hand still does not look at CI. | Bình  | Done, [#24](https://github.com/xyberr81/CSC13114-AWAD-FinalProject/pull/24)                                                                                |
+| An alert when a job is not finished after 2 minutes                                                                                                                                        | Ngọc  | In review, [#58](https://github.com/xyberr81/CSC13114-AWAD-FinalProject/pull/58) and [#60](https://github.com/xyberr81/CSC13114-AWAD-FinalProject/pull/60) |
+| After each deployment, submit one program and wait for its result. Today the workflow only checks that the API answers. During this incident the API went on accepting submissions.        | Ngọc  | Open                                                                                                                                                       |
+| Send the alerts to somebody, by email or chat. Today they only show on the dashboard.                                                                                                      | Ngọc  | Open                                                                                                                                                       |
 
 ## Appendix: log lines
 
@@ -140,6 +146,20 @@ Failures per submission, counted in the same journal:
 |          5 |        8 | 20:21:28 | 20:24:08 |
 |          6 |        7 | 20:22:58 | 20:24:43 |
 
+The commands for these counts, run on the server again on 2026-12-21:
+
+```sh
+export TZ=Asia/Ho_Chi_Minh
+# 63
+sudo journalctl -u leetkob-judge --since '2026-11-24 20:10' --until '2026-11-24 20:34:15' -o cat |
+  grep -c 'did not start'
+# the column "Failures"
+sudo journalctl -u leetkob-judge --since '2026-11-24 20:10' --until '2026-11-24 20:34:15' -o cat |
+  grep 'did not start' | grep -o '"submissionId":[0-9]*' | sort | uniq -c
+# 0: no failure since the worker with the fix started
+sudo journalctl -u leetkob-judge --since '2026-11-24 20:34:16' -o cat | grep -c 'did not start'
+```
+
 Output of the script, first run (20:15:24 to 20:24:26) and second run (20:34:20 to 20:35:52, shortened):
 
 ```text
@@ -162,3 +182,26 @@ ok   worker started: accepted
 ok   10 submissions at once: 10
 ALL OK
 ```
+
+## Appendix: the incident again, on 2026-12-21
+
+1. Start Grafana with the dashboard and the alerts of #60 (`404f52e`), and an empty PostgreSQL 17 with the
+   migrations.
+2. Build the API of #58 (`1783362`). In a copy of the build, put back the two lines that `df456b8` changed in
+   `sandbox/docker.js`: `stderr.startsWith(START_MARK)` and `stderr.slice(START_MARK.length)`.
+3. Write `not json` in a file `config.json`, and set `DOCKER_CONFIG` to its folder.
+4. Start the API, the judge worker from the copy with that `DOCKER_CONFIG`, and a review worker with a fake
+   model. All three send their metrics to Grafana (`OTEL_EXPORTER_OTLP_ENDPOINT`).
+5. Wait until no alert fires, then send 4 submissions.
+6. When the alert fires, stop the judge worker and start the one from the unchanged build, with the same
+   `DOCKER_CONFIG`.
+
+What we saw, in seconds after the first submission, read every 3 seconds:
+
+| Seconds | Submissions             | `A job is not finished after 2 minutes` | `SLO missed` |
+| ------: | ----------------------- | --------------------------------------- | ------------ |
+|       4 | 4 judging               | silent                                  | silent       |
+|     149 | 4 judging               | fires, the fixed worker is started      | silent       |
+|     170 | 3 judging, 1 `accepted` | fires                                   | silent       |
+|     209 | 4 `accepted`            | fires                                   | silent       |
+|     216 | 4 `accepted`            | fires                                   | fires        |
