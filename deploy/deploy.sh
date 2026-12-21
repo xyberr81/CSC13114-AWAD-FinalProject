@@ -88,8 +88,13 @@ echo "running $running"
 
 # Last: a version whose monitoring does not start is running all the same, and the deployment says so.
 if [ ! -e /etc/leetkob/grafana.env ]; then
-  (umask 077 && printf 'GF_SECURITY_ADMIN_PASSWORD=%s\nGRAFANA_VIEWER_PASSWORD=%s\n' \
-    "$(openssl rand -hex 24)" "$(openssl rand -hex 12)" >/etc/leetkob/grafana.env)
+  # In variables first: a failure inside the arguments of printf would not stop the script.
+  admin_password=$(openssl rand -hex 24)
+  viewer_password=$(openssl rand -hex 12)
+  tmp=$(mktemp /etc/leetkob/.grafana.env.XXXXXX)
+  printf 'GF_SECURITY_ADMIN_PASSWORD=%s\nGRAFANA_VIEWER_PASSWORD=%s\n' \
+    "$admin_password" "$viewer_password" >"$tmp"
+  mv "$tmp" /etc/leetkob/grafana.env
 fi
 docker compose -f deploy/compose.yml up -d --wait grafana
 docker compose -f deploy/compose.yml exec -T grafana bash -s <deploy/grafana/setup.sh

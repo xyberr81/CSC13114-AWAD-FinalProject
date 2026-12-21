@@ -322,7 +322,8 @@ deploys `main` again; revert the bad change there too.
 <https://leetkob-awad.centralindia.cloudapp.azure.com/grafana/d/leetkob>: requests and errors, the queue,
 the judge, the model, `unsure` verdicts, the cost of a lab next to its cap, and the trace of one
 submission. The account `viewer` can look at everything and change nothing. `deploy.sh` makes the
-passwords of `viewer` and `admin` once, in `/etc/leetkob/grafana.env`, which only root can read.
+passwords of `viewer` and `admin` once, in `/etc/leetkob/grafana.env`, which only root can read. To
+change them, delete that file and deploy again. Without it Grafana does not start.
 
 The SLO: 95% of the submissions have their judge result within 60 seconds, counted from the submission,
 the wait in the queue included.
