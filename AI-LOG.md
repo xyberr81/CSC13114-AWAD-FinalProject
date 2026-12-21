@@ -622,3 +622,18 @@ Changed:
 Rejected: local-only findings and attacks that broke only on the `pa3` tag when already fixed on the live `pa4` deployment (the empty-comment evidence bypass in `pa3`'s `validate.ts`, the local-only `deidentify` harness, and the offline `validateAnswer` schema check), plus the extra fork-limit entry from the two teammates' separate pre-merge sessions (deduplicated to one fork bomb in `A3`), so every entry in the final report is reproducible against the live deployment.
 
 By hand: contacted the target team, approved the attack list before requests were sent, and decided to keep only live-verified attacks when merging into #45.
+
+## 2026-12-22: PA#5 — a correct program got `time_limit`
+
+Tool: Claude Code (Opus 5.5).
+Asked for: why one correct program of 80 got `time_limit` in the local load test of #61.
+Kept: the wall clock of the worker also counts the time Docker needs to report that a container has ended.
+In 252 runs of the same program on a development machine, no program ran longer than 20 ms, and Docker took
+up to 555 ms more to report the end. With a Docker client that exits 3.5 seconds late, a program that ended after 2 ms
+with exit code 0 got `time_limit`. Now a run is over the wall clock only when our kill ended it.
+Not proven: that this is what happened to that one program. The times of its tests were not kept, and none
+of the 252 runs failed.
+Checked by running: the new test fails on the old code with `time_limit`, and a program that sleeps is still
+over the limit.
+
+By hand: Ngọc decided to fix it before the `pa5` tag.
