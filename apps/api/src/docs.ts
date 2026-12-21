@@ -11,7 +11,13 @@ const ROUTES: Record<string, [tag: string, summary: string]> = {
   'GET /v1/health': ['meta', 'Is the server up'],
   'POST /v1/auth/login': ['accounts', 'Log in with an email and a password'],
   'GET /v1/me': ['accounts', 'The caller'],
+  'PUT /v1/me/password': ['accounts', 'Change your own password'],
   'POST /v1/users': ['accounts', 'Create an account (admin)'],
+  'GET /v1/users': ['accounts', 'Search the accounts, newest first (admin)'],
+  'PUT /v1/users/:userId/password': [
+    'accounts',
+    "Set the password of a TA or a student, confirmed with the admin's own (admin)",
+  ],
   'POST /v1/classes': ['classes', 'Create a class (admin)'],
   'GET /v1/classes': ['classes', "The caller's classes; every class for an admin"],
   'POST /v1/classes/:classId/members': [

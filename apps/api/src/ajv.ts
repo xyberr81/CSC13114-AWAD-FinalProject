@@ -83,6 +83,27 @@ const instant: Check<string> = (_schema, data, _parent, cxt) =>
     cxt?.instancePath,
   );
 
+/** The number if `raw` is digits from 1 to `max` (leading zeros allowed), else null. */
+export function parseDigits(raw: string, max: number): number | null {
+  if (!/^[0-9]+$/.test(raw)) return null;
+  const digits = raw.replace(/^0+/, '');
+  // Compare the length first: Number() of a long digit string loses digits, never errors.
+  if (digits.length === 0 || digits.length > String(max).length) return null;
+  const n = Number(digits);
+  return n <= max ? n : null;
+}
+
+/** A query value that is an integer from 1 to `max`, in digits. */
+const digits: Check<string> = (max, data, _parent, cxt) =>
+  report(
+    digits,
+    'x-digits',
+    parseDigits(data, max as number) === null
+      ? [['', `must be an integer from 1 to ${String(max)}, in digits`]]
+      : [],
+    cxt?.instancePath,
+  );
+
 /** An array of objects whose `code` differs; each repeat gets an error at its own `code`. */
 const uniqueCode: Check<{ code?: unknown }[]> = (_schema, data, _parent, cxt) => {
   const seen = new Set<unknown>();
@@ -110,6 +131,13 @@ export const keywords = [
     schemaType: 'boolean' as const,
     errors: true,
     validate: instant,
+  },
+  {
+    keyword: 'x-digits',
+    type: 'string' as const,
+    schemaType: 'number' as const,
+    errors: true,
+    validate: digits,
   },
   {
     keyword: 'x-unique-code',
