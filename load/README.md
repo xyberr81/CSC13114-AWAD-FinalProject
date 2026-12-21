@@ -29,7 +29,8 @@ docker run --rm -e BASE_URL=https://leetkob-awad.centralindia.cloudapp.azure.com
   -e LOADTEST_PASSWORD -e ADMIN_EMAIL -e ADMIN_PASSWORD leetkob-load setup.js
 ```
 
-Running it again changes nothing, the password of an existing account included.
+Running it again changes nothing, the password of an existing account included. It logs in every account
+at the end, so it fails when one has another password.
 
 ## What the numbers mean
 

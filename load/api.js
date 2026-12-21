@@ -19,6 +19,14 @@ export function setting(name) {
 }
 
 export const BASE_URL = setting('BASE_URL').replace(/\/+$/, '');
+const { protocol, hostname } = new URL(BASE_URL);
+if (
+  protocol !== 'https:' &&
+  !['localhost', '127.0.0.1', 'host.docker.internal'].includes(hostname)
+) {
+  console.error('BASE_URL must start with https://, because passwords are sent to it.');
+  process.exit(2);
+}
 
 /** One request. Resolves for every HTTP status; rejects when there is no answer. */
 export async function request(method, path, { token, body, headers } = {}) {

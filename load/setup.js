@@ -30,4 +30,6 @@ const ta = await login(TA_EMAIL, password);
 await inParallel(emails, 4, (email) =>
   must('POST', members, { token: ta, body: { email, role: 'student' } }, 200),
 );
+// An account that was there before may have another password.
+await inParallel(emails, 8, (email) => login(email, password));
 console.log(`Ready: class ${CLASS_CODE}, ${TA_EMAIL} and ${STUDENTS} students.`);
