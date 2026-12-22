@@ -1,6 +1,7 @@
 import { useState, type FormEvent } from 'react';
 import { $api } from '~/api/client';
 import { toApiProblemError, type ApiProblemError } from '~/api/problem';
+import { Badge } from '~/components/ui/badge';
 import { Button } from '~/components/ui/button';
 import {
   Dialog,
@@ -12,6 +13,8 @@ import {
 } from '~/components/ui/dialog';
 import { Field, FieldDescription, FieldError, FieldLabel, Textarea } from '~/components/ui/field';
 import { ProblemAlert } from '~/components/ui/problem-alert';
+import { VERDICT_META, effectiveVerdict, formatDateTime } from '../shared/domain';
+import type { ReviewQueueItem } from '../shared/queue-loader';
 import {
   APPEAL_RESPONSE_MAX,
   appealResponseLength,
@@ -22,6 +25,7 @@ import {
 
 export interface AppealDecisionDialogProps {
   appeal: TaAppealItem | null;
+  originalReview?: ReviewQueueItem | null;
   decision: AppealDecisionStatus | null;
   open: boolean;
   onOpenChange: (open: boolean) => void;
@@ -31,6 +35,7 @@ export interface AppealDecisionDialogProps {
 
 export function AppealDecisionDialog({
   appeal,
+  originalReview = null,
   decision,
   open,
   onOpenChange,
@@ -110,6 +115,49 @@ export function AppealDecisionDialog({
 
         <form onSubmit={(e) => void handleSubmit(e)} className="mt-4 space-y-4" noValidate>
           <ProblemAlert error={problemError} />
+
+          {originalReview ? (
+            <div className="space-y-1.5 rounded-[5px] border border-border bg-surface-muted/50 px-3 py-2.5 text-xs">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="flex items-center gap-2">
+                  <span className="font-medium text-foreground">
+                    {originalReview.decision ? 'Original TA judgement' : 'Original checker verdict'}
+                  </span>
+                  <Badge tone={VERDICT_META[effectiveVerdict(originalReview).kind].tone}>
+                    {VERDICT_META[effectiveVerdict(originalReview).kind].label}
+                  </Badge>
+                </div>
+                {originalReview.decision ? (
+                  <span className="font-mono text-muted tabular-nums">
+                    {originalReview.decision.by?.email ?? 'TA'} ·{' '}
+                    {formatDateTime(originalReview.decision.at)}
+                  </span>
+                ) : null}
+              </div>
+              {(
+                (originalReview.decision
+                  ? originalReview.decision.evidence
+                  : originalReview.evidence) ?? []
+              ).length > 0 ? (
+                <ul className="space-y-1 font-mono text-foreground">
+                  {(
+                    (originalReview.decision
+                      ? originalReview.decision.evidence
+                      : originalReview.evidence) ?? []
+                  ).map((entry, idx) => (
+                    <li key={`${entry.line ?? 'x'}-${idx}`} className="flex items-baseline gap-2">
+                      {typeof entry.line === 'number' ? (
+                        <span className="shrink-0 text-muted tabular-nums">L{entry.line}</span>
+                      ) : null}
+                      <code className="min-w-0 truncate text-foreground/90">
+                        {entry.text ?? '—'}
+                      </code>
+                    </li>
+                  ))}
+                </ul>
+              ) : null}
+            </div>
+          ) : null}
 
           <Field name="response" invalid={Boolean(responseError)}>
             <FieldLabel>{isAccept ? 'Reason for accepting' : 'Reason for rejecting'}</FieldLabel>

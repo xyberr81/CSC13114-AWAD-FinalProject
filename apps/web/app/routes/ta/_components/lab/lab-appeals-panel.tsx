@@ -8,14 +8,15 @@ import {
   MessageSquareText,
   Search,
 } from 'lucide-react';
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { Link } from 'react-router';
 import { toApiProblemError, type ApiProblemError } from '~/api/problem';
 import { Badge } from '~/components/ui/badge';
 import { Button } from '~/components/ui/button';
 import { EmptyState } from '~/components/ui/empty-state';
 import { ProblemAlert } from '~/components/ui/problem-alert';
-import { formatDateTime } from '../shared/domain';
+import { VERDICT_META, effectiveVerdict, formatDateTime, normalizeVerdict } from '../shared/domain';
+import type { ReviewQueueItem } from '../shared/queue-loader';
 import { AppealDecisionDialog } from './appeal-decision-dialog';
 import {
   APPEAL_STATUS_META,
@@ -38,6 +39,7 @@ export interface LabAppealsPanelProps {
   page: number;
   pageSize: number;
   items: TaAppealItem[];
+  queueItems?: ReviewQueueItem[];
   total: number;
   pending: number;
   isPending: boolean;
@@ -46,12 +48,64 @@ export interface LabAppealsPanelProps {
   onPageChange: (page: number) => void;
 }
 
+function reviewKey(submissionId?: number, constraintCode?: string): string {
+  return `${submissionId ?? ''}:${constraintCode ?? ''}`;
+}
+
+function OriginalJudgementBlock({ item }: { item: ReviewQueueItem }) {
+  const effective = effectiveVerdict(item);
+  const verdictMeta = VERDICT_META[effective.kind];
+  const evidence = (item.decision ? item.decision.evidence : item.evidence) ?? [];
+  const checkerKind = normalizeVerdict(item.verdict);
+  const overridden = Boolean(item.decision && checkerKind !== effective.kind);
+  const sourceLabel = item.source === 'hard_rule' ? 'hard rule' : item.source ? 'model' : null;
+
+  return (
+    <div className="space-y-1.5 rounded-[5px] border border-border bg-surface-muted/40 px-3.5 py-2.5">
+      <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+        <div className="flex flex-wrap items-center gap-2">
+          <span className="font-medium text-foreground">
+            {item.decision ? 'Original TA judgement' : 'Original checker verdict'}
+          </span>
+          <Badge tone={verdictMeta.tone}>{verdictMeta.label}</Badge>
+          {overridden ? (
+            <span className="text-muted">(overrode {VERDICT_META[checkerKind].label})</span>
+          ) : sourceLabel ? (
+            <span className="text-muted">({sourceLabel})</span>
+          ) : null}
+        </div>
+        {item.decision ? (
+          <span className="font-mono text-muted tabular-nums">
+            {item.decision.by?.email ?? 'TA'} · {formatDateTime(item.decision.at)}
+          </span>
+        ) : null}
+      </div>
+
+      {evidence.length > 0 ? (
+        <ul className="space-y-1 font-mono text-xs text-foreground">
+          {evidence.map((entry, idx) => (
+            <li key={`${entry.line ?? 'x'}-${idx}`} className="flex items-baseline gap-2">
+              {typeof entry.line === 'number' ? (
+                <span className="shrink-0 text-muted tabular-nums">L{entry.line}</span>
+              ) : null}
+              <code className="min-w-0 truncate text-foreground/90">{entry.text ?? '—'}</code>
+            </li>
+          ))}
+        </ul>
+      ) : (
+        <p className="text-xs text-muted">No evidence lines recorded.</p>
+      )}
+    </div>
+  );
+}
+
 export function LabAppealsPanel({
   isPublished,
   statusFilter,
   page,
   pageSize,
   items,
+  queueItems = [],
   total,
   pending,
   isPending,
@@ -64,6 +118,21 @@ export function LabAppealsPanel({
   const [selectedDecision, setSelectedDecision] = useState<AppealDecisionStatus | null>(null);
   const [dialogOpen, setDialogOpen] = useState(false);
   const [conflictError, setConflictError] = useState<ApiProblemError | null>(null);
+
+  const reviewByKey = useMemo(() => {
+    const map = new Map<string, ReviewQueueItem>();
+    for (const item of queueItems) {
+      if (item.submissionId !== undefined && item.constraint?.code) {
+        map.set(reviewKey(item.submissionId, item.constraint.code), item);
+      }
+    }
+    return map;
+  }, [queueItems]);
+
+  const selectedOriginalReview = selectedAppeal
+    ? (reviewByKey.get(reviewKey(selectedAppeal.submissionId, selectedAppeal.constraint?.code)) ??
+      null)
+    : null;
 
   const totalPages = Math.max(1, Math.ceil(total / pageSize));
 
@@ -151,6 +220,17 @@ export function LabAppealsPanel({
             {items.map((appeal) => {
               const status = normalizeAppealStatus(appeal.status);
               const meta = APPEAL_STATUS_META[status];
+              const originalReview = reviewByKey.get(
+                reviewKey(appeal.submissionId, appeal.constraint?.code),
+              );
+              const submissionHref =
+                appeal.submissionId !== undefined
+                  ? `/ta/submissions/${appeal.submissionId}${
+                      appeal.constraint?.code
+                        ? `?constraint=${encodeURIComponent(appeal.constraint.code)}`
+                        : ''
+                    }`
+                  : null;
               return (
                 <article
                   key={appeal.id}
@@ -163,9 +243,9 @@ export function LabAppealsPanel({
                         <span className="font-mono text-sm font-medium text-foreground break-all">
                           {appeal.student?.email ?? '—'}
                         </span>
-                        {appeal.submissionId !== undefined ? (
+                        {submissionHref ? (
                           <Link
-                            to={`/ta/submissions/${appeal.submissionId}`}
+                            to={submissionHref}
                             className="inline-flex items-center gap-1 font-mono text-xs font-medium text-muted underline-offset-4 transition hover:text-foreground hover:underline"
                           >
                             Submission #{appeal.submissionId}
@@ -195,6 +275,8 @@ export function LabAppealsPanel({
                       </span>
                     </div>
                   </div>
+
+                  {originalReview ? <OriginalJudgementBlock item={originalReview} /> : null}
 
                   <div className="space-y-1">
                     <p className="text-xs font-medium text-muted">Student reason</p>
@@ -277,6 +359,7 @@ export function LabAppealsPanel({
 
       <AppealDecisionDialog
         appeal={selectedAppeal}
+        originalReview={selectedOriginalReview}
         decision={selectedDecision}
         open={dialogOpen}
         onOpenChange={setDialogOpen}

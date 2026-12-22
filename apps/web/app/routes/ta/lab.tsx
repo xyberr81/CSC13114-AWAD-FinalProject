@@ -384,6 +384,7 @@ export default function TaLabPage() {
             page={appealPage}
             pageSize={appealsPageSize}
             items={appealsItems}
+            queueItems={allItems}
             total={appealsTotal}
             pending={appealsPending}
             isPending={appealsQuery.isPending}

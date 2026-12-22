@@ -182,7 +182,7 @@ describe('TaLabPage appeals tab', () => {
     expect(within(aliceCard).getByText('alice@leetkob.local')).toBeInTheDocument();
     expect(within(aliceCard).getByRole('link', { name: /Submission #401/ })).toHaveAttribute(
       'href',
-      '/ta/submissions/401',
+      '/ta/submissions/401?constraint=C1',
     );
     expect(within(aliceCard).getByText('C1')).toBeInTheDocument();
     expect(within(aliceCard).getByText('-3')).toBeInTheDocument();
@@ -494,5 +494,60 @@ describe('TaLabPage appeals tab', () => {
     expect(within(dialog).getAllByText('Response is not allowed.').length).toBeGreaterThanOrEqual(
       1,
     );
+  });
+
+  it('shows the original TA judgement and evidence on the appeal card and inside the decision dialog', async () => {
+    const user = userEvent.setup();
+    const appealsRef = { current: makeInitialAppeals() };
+
+    mockLabWithAppeals(87, appealsRef);
+    server.use(
+      http.get('*/v1/labs/87/review-queue', () =>
+        HttpResponse.json({
+          provisional: false,
+          page: 1,
+          pageSize: 100,
+          total: 1,
+          pending: 0,
+          items: [
+            {
+              submissionId: 401,
+              student: { id: 1, email: 'alice@leetkob.local' },
+              submittedAt: '2026-12-01T10:00:00.000Z',
+              constraint: { code: 'C1', text: 'Do not call std::sort.', deduction: 3 },
+              verdict: 'unsure',
+              evidence: [{ line: 12, text: 'std::sort(a.begin(), a.end());' }],
+              source: 'model',
+              unsureReason: 'model_unsure',
+              decision: {
+                verdict: 'violation',
+                evidence: [{ line: 12, text: 'std::sort(a.begin(), a.end());' }],
+                by: { id: 7, email: 'original-ta@leetkob.local' },
+                at: '2026-12-02T09:00:00.000Z',
+              },
+            },
+          ],
+        }),
+      ),
+    );
+
+    renderLab('/ta/labs/87?tab=appeals');
+
+    const aliceCard = await screen.findByRole('article', {
+      name: /Appeal #11 by alice@leetkob.local/i,
+    });
+    expect(await within(aliceCard).findByText('Original TA judgement')).toBeInTheDocument();
+    expect(within(aliceCard).getByText(/original-ta@leetkob.local/)).toBeInTheDocument();
+    expect(within(aliceCard).getByText('L12')).toBeInTheDocument();
+    expect(within(aliceCard).getByText('std::sort(a.begin(), a.end());')).toBeInTheDocument();
+    expect(within(aliceCard).getByRole('link', { name: /Submission #401/ })).toHaveAttribute(
+      'href',
+      '/ta/submissions/401?constraint=C1',
+    );
+
+    await user.click(within(aliceCard).getByRole('button', { name: 'Accept' }));
+    const dialog = await screen.findByRole('dialog');
+    expect(within(dialog).getByText('Original TA judgement')).toBeInTheDocument();
+    expect(within(dialog).getByText('std::sort(a.begin(), a.end());')).toBeInTheDocument();
   });
 });
