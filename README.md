@@ -94,6 +94,8 @@ contract. A contract is changed only by its own pull request, never together wit
 │   │   │   ├── server.ts    # entry point: reads config, connects to PostgreSQL, listens
 │   │   │   ├── config.ts    # environment variables → typed config
 │   │   │   ├── log.ts       # the log format, and what may not be in a log
+│   │   │   ├── trace.ts     # spans of the requests and the jobs
+│   │   │   ├── telemetry.ts # sends the spans to a collector, and what may not be in them
 │   │   │   ├── problem.ts   # the error model: problem types, ProblemError
 │   │   │   ├── auth.ts      # bearer tokens (HS256 JWT), id parsing
 │   │   │   ├── idempotency.ts # Idempotency-Key rules, request fingerprint
@@ -354,7 +356,8 @@ before you trust it.
 
 The API and the workers write one JSON object per line, with `time`, `level`, `service` (`api`,
 `judge-worker`, `review-worker`, or `worker` for one that does both) and `msg`. Every line about a
-submission has its `submissionId`, in this order when nothing fails:
+submission has its `submissionId`, and the `traceId` of its trace (below), in this order when nothing
+fails:
 
 | `msg`                 | Service | Also in the line                                                       |
 | --------------------- | ------- | ---------------------------------------------------------------------- |
@@ -387,6 +390,38 @@ No log holds an email, a student's code, a prompt, an answer of the model, a tok
 the risk: Drizzle puts the parameters of a failed query in its message. `src/log.ts` therefore writes
 only named fields of an error, and `buildApp` sets it for every logger of the API.
 `test/unit/log.test.ts` and `test/queue/logs.test.ts` check it.
+
+## Traces
+
+One submission is one trace, although the API and two workers handle it. A job carries the trace of the
+request that sent it, and pg-boss stores it with the job:
+
+```
+POST /v1/labs/:labId/submissions
+└─ send judge
+   └─ process judge            a failed attempt and its retry are two of these
+      ├─ wait in queue
+      ├─ judge
+      │  ├─ compile
+      │  └─ run test           one per test
+      └─ store result
+         └─ send review
+            └─ process review
+               ├─ wait in queue
+               ├─ review
+               │  └─ model call   model, tokens, cost, request id, outcome
+               └─ store verdicts
+```
+
+pg-boss adds a `complete` span when a job ends.
+
+The spans go to the OpenTelemetry collector at `OTEL_EXPORTER_OTLP_ENDPOINT` (OTLP over HTTP). Without
+it nothing is traced, also when only `OTEL_EXPORTER_OTLP_TRACES_ENDPOINT` is set. A collector that is
+down costs spans, never a request or a job. Find a submission by `leetkob.submission_id`.
+
+The rule of the logs holds here too, and it is enforced in one place: `src/telemetry.ts` sends only the
+attributes on its list, and no events or error messages, whatever a library writes to a span. The model
+provider does not receive our trace id.
 
 ## Model and cost
 

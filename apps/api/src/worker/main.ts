@@ -5,13 +5,16 @@ import { createQueue } from '../queue/queue.js';
 import { review } from '../review/review.js';
 import { removeLeftoverContainers } from '../sandbox/docker.js';
 import { judge } from '../sandbox/judge.js';
+import { startTelemetry } from '../telemetry.js';
 import { loadWorkerConfig } from './config.js';
 import { workerModel } from './model.js';
 import { startWorker } from './worker.js';
 
 const config = loadWorkerConfig();
 const [job, ...others] = config.jobs;
-const log = createLogger(job && others.length === 0 ? `${job}-worker` : 'worker', config.logLevel);
+const service = job && others.length === 0 ? (`${job}-worker` as const) : 'worker';
+const log = createLogger(service, config.logLevel);
+const telemetry = startTelemetry(service);
 const model = workerModel(config);
 const { db, pool } = createDb(config.databaseUrl);
 const queue = createQueue(config.databaseUrl, {
@@ -49,5 +52,6 @@ const stop = async () => {
   await worker.stop();
   await queue.stop();
   await pool.end();
+  await telemetry.stop();
 };
 for (const signal of ['SIGINT', 'SIGTERM'] as const) process.on(signal, () => void stop());

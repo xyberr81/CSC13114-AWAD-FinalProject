@@ -1,5 +1,6 @@
 // The job queue: pg-boss in the application's own PostgreSQL. Jobs are sent inside the caller's
 // transaction, so a submission and its job are stored together or not at all.
+import { W3CTraceContextPropagator } from '@opentelemetry/core';
 import { sql } from 'drizzle-orm';
 import { fromDrizzle, PgBoss } from 'pg-boss';
 import type { Db } from '../db/client.js';
@@ -53,6 +54,8 @@ export function createQueue(databaseUrl: string, settings: QueueSettings = {}): 
     schedule: false,
     monitorIntervalSeconds: 30,
     application_name: 'leetkob-queue',
+    // A job carries the trace of the request that sent it, so the worker goes on with the same one.
+    openTelemetry: { propagateContext: true, propagator: new W3CTraceContextPropagator() },
   });
   // Without a listener an error of a background connection would end the process.
   boss.on('error', onError);

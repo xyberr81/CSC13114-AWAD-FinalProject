@@ -2,8 +2,9 @@ import { and, asc, eq, inArray } from 'drizzle-orm';
 import type { Db } from '../db/client.js';
 import { labs, labTests, submissions, submissionTestResults } from '../db/schema.js';
 import type { Logger } from '../log.js';
-import type { JobQueue } from '../queue/queue.js';
+import type { JobQueue, Tx } from '../queue/queue.js';
 import type { Judge } from '../sandbox/judge.js';
+import { inSpan } from '../trace.js';
 
 export interface JudgeDeps {
   db: Db;
@@ -50,10 +51,14 @@ export async function handleJudge(
 
   log?.info({ labId: submission.labId, tests: tests.length }, 'judging started');
   const started = Date.now();
-  const result = await judge(submission.code, tests, lab);
+  const result = await inSpan('judge', {}, async (span) => {
+    const judged = await judge(submission.code, tests, lab);
+    span.setAttribute('leetkob.status', judged.status);
+    return judged;
+  });
   const durationMs = Date.now() - started;
 
-  const kept = await db.transaction(async (tx) => {
+  const store = async (tx: Tx) => {
     const stored = await tx
       .update(submissions)
       .set({ status: result.status })
@@ -67,7 +72,8 @@ export async function handleJudge(
     }
     if (result.status === 'accepted') await queue.sendReview(tx, submissionId);
     return true;
-  });
+  };
+  const kept = await inSpan('store result', {}, () => db.transaction(store));
   log?.info(
     { status: result.status, durationMs },
     kept ? 'judged' : 'another run finished first, result dropped',

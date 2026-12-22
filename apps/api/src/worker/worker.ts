@@ -1,5 +1,7 @@
+import type { JobWithMetadata } from 'pg-boss';
 import type { Logger } from '../log.js';
 import type { JobName, Queue, SubmissionJob } from '../queue/queue.js';
+import { annotate, pastSpan, SUBMISSION_ID } from '../trace.js';
 import { handleJudge, type JudgeDeps } from './judge-job.js';
 import { handleReview, type ReviewDeps } from './review-job.js';
 
@@ -25,11 +27,19 @@ export async function startWorker(deps: WorkerDeps): Promise<Worker> {
   };
 
   for (const name of jobs) {
-    await queue.boss.work<SubmissionJob>(
+    await queue.boss.work(
       name,
-      { batchSize: 1, localConcurrency: concurrency, pollingIntervalSeconds: pollingSeconds },
-      async (batch) => {
-        for (const { data } of batch) {
+      {
+        batchSize: 1,
+        localConcurrency: concurrency,
+        pollingIntervalSeconds: pollingSeconds,
+        includeMetadata: true,
+      },
+      async (batch: JobWithMetadata<SubmissionJob>[]) => {
+        for (const { data, createdOn, startAfter, startedOn } of batch) {
+          annotate({ [SUBMISSION_ID]: data.submissionId });
+          // A retry is put off on purpose; its wait starts when that time is over.
+          pastSpan('wait in queue', createdOn > startAfter ? createdOn : startAfter, startedOn);
           try {
             await handlers[name](data.submissionId);
           } catch (error) {

@@ -8,6 +8,8 @@ import {
   type review,
   type ReviewOptions,
 } from '../review/review.js';
+import { inSpan } from '../trace.js';
+import { tracedModel } from './traced-model.js';
 
 export interface ReviewDeps {
   db: Db;
@@ -56,14 +58,14 @@ export async function handleReview(
 
   log?.info({ labId: submission.labId, constraints: constraints.length }, 'review started');
   const started = Date.now();
-  const reviewed = await review(
-    {
-      statement: submission.statement,
-      constraints: constraints.map(({ code, text }) => ({ code, text })),
-      code: submission.code,
-    },
-    {
-      model,
+  const input = {
+    statement: submission.statement,
+    constraints: constraints.map(({ code, text }) => ({ code, text })),
+    code: submission.code,
+  };
+  const reviewed = await inSpan('review', {}, () =>
+    review(input, {
+      model: tracedModel(model),
       modelOff,
       // Read before every call, so calls of this review and of reviews running beside it count.
       costCap: { capUsd: labCostCapUsd, spentUsd: () => labSpentUsd(db, submission.labId) },
@@ -86,40 +88,43 @@ export async function handleReview(
           costUsd: costUsd === null ? null : costUsd.toFixed(6),
         });
       },
-    },
+    }),
   );
 
   const byCode = new Map(reviewed.map((verdict) => [verdict.constraint, verdict]));
   const missing: string[] = [];
   const stored: object[] = [];
-  for (const { id, code } of constraints) {
-    const verdict = byCode.get(code);
-    if (!verdict) {
-      missing.push(code);
-      continue;
+  const store = async () => {
+    for (const { id, code } of constraints) {
+      const verdict = byCode.get(code);
+      if (!verdict) {
+        missing.push(code);
+        continue;
+      }
+      const rows = await db
+        .insert(verdicts)
+        .values({
+          submissionId,
+          constraintId: id,
+          verdict: verdict.verdict,
+          evidence: verdict.evidence,
+          source: verdict.source,
+          unsureReason: verdict.unsureReason,
+          explanation: verdict.explanation,
+        })
+        .onConflictDoNothing()
+        .returning({ id: verdicts.id });
+      if (rows.length > 0) {
+        stored.push({
+          constraint: code,
+          verdict: verdict.verdict,
+          source: verdict.source,
+          unsureReason: verdict.unsureReason,
+        });
+      }
     }
-    const rows = await db
-      .insert(verdicts)
-      .values({
-        submissionId,
-        constraintId: id,
-        verdict: verdict.verdict,
-        evidence: verdict.evidence,
-        source: verdict.source,
-        unsureReason: verdict.unsureReason,
-        explanation: verdict.explanation,
-      })
-      .onConflictDoNothing()
-      .returning({ id: verdicts.id });
-    if (rows.length > 0) {
-      stored.push({
-        constraint: code,
-        verdict: verdict.verdict,
-        source: verdict.source,
-        unsureReason: verdict.unsureReason,
-      });
-    }
-  }
+  };
+  await inSpan('store verdicts', {}, store);
   log?.info({ verdicts: stored, durationMs: Date.now() - started }, 'verdicts stored');
   if (missing.length > 0) {
     throw new Error(`Submission ${submissionId} got no verdict for ${missing.join(', ')}`);
