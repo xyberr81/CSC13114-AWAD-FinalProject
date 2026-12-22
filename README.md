@@ -64,6 +64,7 @@ ever sent to the model.
 | `POST /v1/labs/{labId}/submissions`            | [`docs/contract/post-lab-submissions.md`](docs/contract/post-lab-submissions.md) |
 | accounts, classes, labs, results, review queue | [`docs/contract/pa3-api.md`](docs/contract/pa3-api.md)                           |
 | `GET /v1/health`                               | liveness only, no contract                                                       |
+| `GET /v1/version`                              | [`docs/contract/pa3-api.md`](docs/contract/pa3-api.md) §7.1                      |
 
 The API documentation is served at `/docs` (Swagger UI) and `/docs/json` (OpenAPI).
 
@@ -93,6 +94,9 @@ contract. A contract is changed only by its own pull request, never together wit
 │   │   │   ├── app.ts       # builds the Fastify app: JSON parsing, problem+json errors, routes
 │   │   │   ├── server.ts    # entry point: reads config, connects to PostgreSQL, listens
 │   │   │   ├── config.ts    # environment variables → typed config
+│   │   │   ├── log.ts       # the log format, and what may not be in a log
+│   │   │   ├── trace.ts     # spans of the requests and the jobs
+│   │   │   ├── telemetry.ts # sends the spans to a collector, and what may not be in them
 │   │   │   ├── problem.ts   # the error model: problem types, ProblemError
 │   │   │   ├── auth.ts      # bearer tokens (HS256 JWT), id parsing
 │   │   │   ├── idempotency.ts # Idempotency-Key rules, request fingerprint
@@ -112,7 +116,7 @@ contract. A contract is changed only by its own pull request, never together wit
 │   │   ├── tsconfig.json    # type check (src, test, configs); tsconfig.build.json: src → dist
 │   │   └── vitest.config.ts # test projects: unit, contract, queue, sandbox
 │   └── web/                 # the frontend (PA#4 onwards; not started)
-├── deploy/                  # the public deployment: Compose, systemd units, scripts
+├── deploy/                  # the public deployment: Compose, systemd units, scripts, Grafana
 ├── load/                    # the load test: 80 students submit within 10 seconds
 ├── eval/                    # the published dev set (never edited) and our own cases
 ├── Dockerfile.checker       # the checker image
@@ -292,15 +296,52 @@ the 4000 output tokens ran out, so it was not valid JSON.
 
 ## Deployment
 
-<https://leetkob-awad.centralindia.cloudapp.azure.com>: one Ubuntu server. Caddy (HTTPS), the API and
-PostgreSQL run in Docker Compose; the two workers run on the host under systemd, so no container
-mounts the Docker socket. The model settings are in `/etc/leetkob/model.env`, which systemd gives to
+<https://leetkob-awad.centralindia.cloudapp.azure.com>: one Ubuntu server. Caddy (HTTPS and the web
+app), the API and PostgreSQL run in Docker Compose; the two workers run on the host under systemd, so
+no container mounts the Docker socket. The model settings are in `/etc/leetkob/model.env`, which systemd gives to
 the review worker only; each deployment from GitHub writes that file (below).
 
 ```bash
 sudo deploy/setup.sh <dns-name> [deploy-key.pub]   # once, on a fresh Ubuntu 24.04; safe to rerun
-sudo /opt/leetkob/deploy/deploy.sh main            # by hand: a branch or a tag
+sudo /opt/leetkob/deploy/deploy.sh main            # by hand: a branch, a tag or a commit
 ```
+
+The web app and the API share one address: Caddy sends `/v1` and `/docs` to the API, and every other
+path to the files that `npm run build` leaves in `apps/web/build/client`. `deploy.sh` builds the web app
+next to the one being served and swaps the two once the new API answers.
+
+Every version names its commit: the footer of the web app, and `GET /v1/version` for the API.
+`deploy.sh` fails when the API does not answer the commit it has just deployed.
+
+Rolling back is deploying an older version: `sudo /opt/leetkob/deploy/deploy.sh <tag-or-commit>`.
+Migrations are not undone, so the older code must still work with the newer tables. A version from
+before `GET /v1/version` starts, and then the script fails on its last check. The next push to `main`
+deploys `main` again; revert the bad change there too.
+
+### Dashboard and alerts
+
+<https://leetkob-awad.centralindia.cloudapp.azure.com/grafana/d/leetkob>: requests and errors, the queue,
+the judge, the model, `unsure` verdicts, the cost of a lab next to its cap, and the trace of one
+submission. The account `viewer` can look at everything and change nothing. `deploy.sh` makes the
+passwords of `viewer` and `admin` once, in `/etc/leetkob/grafana.env`, which only root can read. To
+change them, delete that file and deploy again. Without it Grafana does not start.
+
+The SLO: 95% of the submissions have their judge result within 60 seconds, counted from the submission,
+the wait in the queue included.
+
+| Alert                                 | Fires when                                                        |
+| ------------------------------------- | ----------------------------------------------------------------- |
+| SLO missed                            | under 95% within 60 seconds, over the submissions of 30 minutes   |
+| A job is not finished after 2 minutes | the oldest judge or review job is older, or the API sends no data |
+
+The second one is for a worker that is down or fails every job: such a submission has no result, so the
+SLO does not count it. An alert shows on the dashboard and in its history. It is not sent to anyone.
+
+- Everything is in `deploy/grafana/`, and a change there is live after the next deployment. Grafana
+  does not save changes made on the page.
+- Grafana, Prometheus, Tempo and the OpenTelemetry collector run in one container, held to 1.2 GB of
+  memory. Without it the API and the workers do their work; only the numbers of that time are missing.
+- Metrics are kept for 30 days or 2 GB, traces for 14 days.
 
 A new server has no account. Make the first admin once, after the first deployment, from a bash
 shell (`read -s` keeps the password off the screen and out of the history):
@@ -313,8 +354,9 @@ sudo env ADMIN_EMAIL="$ADMIN_EMAIL" ADMIN_PASSWORD="$ADMIN_PASSWORD" \
 ```
 
 Continuous deployment: when CI is green on a push to `main`, `.github/workflows/deploy.yml` logs in
-as the `deploy` user and runs `deploy.sh main`, then checks that `/v1/health` and `/docs/json`
-answer. Its key can do nothing else: `setup.sh` puts it in `authorized_keys` with
+as the `deploy` user and runs `deploy.sh main`, then checks that `/v1/health`, `/docs/json`,
+`/v1/version` and the web app answer. Its key can do nothing else: `setup.sh` puts it in
+`authorized_keys` with
 `restrict,command="sudo -n /opt/leetkob/deploy/deploy.sh main --model-env-on-stdin"`, and sudo allows
 that one command.
 
@@ -349,6 +391,102 @@ it to `main` each time. To give the server a new deploy key, rerun `setup.sh` wi
 
 Compare the scanned key with `ssh-keygen -lf /etc/ssh/ssh_host_ed25519_key.pub` on the server
 before you trust it.
+
+## Logs
+
+The API and the workers write one JSON object per line, with `time`, `level`, `service` (`api`,
+`judge-worker`, `review-worker`, or `worker` for one that does both) and `msg`. Every line about a
+submission has its `submissionId`, and the `traceId` of its trace (below), in this order when nothing
+fails:
+
+| `msg`                 | Service | Also in the line                                                       |
+| --------------------- | ------- | ---------------------------------------------------------------------- |
+| `submission received` | API     | `labId`, `reqId`                                                       |
+| `judging started`     | judge   | `labId`, `tests`                                                       |
+| `judged`              | judge   | `status`, `durationMs`                                                 |
+| `review started`      | review  | `labId`, `constraints`                                                 |
+| `model call`          | review  | `model`, `providerRequestId`, tokens, `costUsd`, `outcome`             |
+| `verdicts stored`     | review  | `verdicts` (constraint, verdict, source, `unsureReason`), `durationMs` |
+
+A job that fails is an `error` line, `job failed, will be retried`, and its lines start again.
+
+These lines say that something came twice, and that nothing was done twice:
+
+| `msg`                                                              | Service       | When                                                                    |
+| ------------------------------------------------------------------ | ------------- | ----------------------------------------------------------------------- |
+| `submission replayed`                                              | API           | the student sent the same `Idempotency-Key` again                       |
+| `already judged, nothing to do`, `already reviewed, nothing to do` | judge, review | the job was delivered again after its result was stored                 |
+| `another run finished first, result dropped`                       | judge         | two workers judged it at the same time, and the other stored its result |
+
+To follow submission 42 on the server:
+
+```bash
+cd /opt/leetkob
+(sudo docker compose -f deploy/compose.yml logs --no-log-prefix api
+ sudo journalctl -o cat -u leetkob-judge -u leetkob-review) | grep '"submissionId":42[,}]'
+```
+
+No log holds an email, a student's code, a prompt, an answer of the model, a token or a key. Errors are
+the risk: Drizzle puts the parameters of a failed query in its message. `src/log.ts` therefore writes
+only named fields of an error, and `buildApp` sets it for every logger of the API.
+`test/unit/log.test.ts` and `test/queue/logs.test.ts` check it.
+
+## Traces
+
+One submission is one trace, although the API and two workers handle it. A job carries the trace of the
+request that sent it, and pg-boss stores it with the job:
+
+```
+POST /v1/labs/:labId/submissions
+└─ send judge
+   └─ process judge            a failed attempt and its retry are two of these
+      ├─ wait in queue
+      ├─ judge
+      │  ├─ compile
+      │  └─ run test           one per test
+      └─ store result
+         └─ send review
+            └─ process review
+               ├─ wait in queue
+               ├─ review
+               │  └─ model call   model, tokens, cost, request id, outcome
+               └─ store verdicts
+```
+
+pg-boss adds a `complete` span when a job ends.
+
+The spans go to the OpenTelemetry collector at `OTEL_EXPORTER_OTLP_ENDPOINT` (OTLP over HTTP). Without
+it nothing is traced, also when only `OTEL_EXPORTER_OTLP_TRACES_ENDPOINT` is set. A collector that is
+down costs spans, never a request or a job. Find a submission by `leetkob.submission_id`.
+
+The rule of the logs holds here too, and it is enforced in one place: `src/telemetry.ts` sends only the
+attributes on its list, and no events or error messages, whatever a library writes to a span. The model
+provider does not receive our trace id.
+
+## Metrics
+
+The API and the workers send these every 15 seconds, to the same address as the traces:
+
+| Metric                              | From          | Labels                                        |
+| ----------------------------------- | ------------- | --------------------------------------------- |
+| `http.server.request.duration`      | API           | method, route, status code                    |
+| `leetkob.queue.jobs`                | API           | queue, state (`waiting`, `running`, `failed`) |
+| `leetkob.queue.oldest_job.age`      | API           | queue                                         |
+| `leetkob.submission.time_to_result` | judge worker  |                                               |
+| `leetkob.judge.duration`            | judge worker  | status of the result                          |
+| `leetkob.model.call.duration`       | review worker | model, outcome                                |
+| `leetkob.model.cost`                | review worker | model                                         |
+| `leetkob.verdicts`                  | review worker | verdict, source, `unsure` reason              |
+| `leetkob.lab.cost`                  | review worker | lab, for the five that cost most              |
+| `leetkob.lab.cost_cap`              | review worker |                                               |
+
+- `time_to_result` is what a student waits for: from the submission to its judge result, the queue
+  included. `judge.duration` is only the compiling and the tests.
+- The API reports the queue, not the workers, so the numbers are there when a worker is down.
+- The age of a job counts from when it was sent. A job that fails and is retried keeps getting older.
+  So does one that is out of retries, state `failed`: its submission has no result. It counts until it is
+  sent again or pg-boss deletes it, after 7 days.
+- `src/metrics.ts` has every metric and every label. Libraries cannot add their own.
 
 ## Model and cost
 

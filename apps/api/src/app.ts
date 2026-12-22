@@ -15,6 +15,9 @@ import {
 import { keywords } from './ajv.js';
 import type { Db } from './db/client.js';
 import { documentApi } from './docs.js';
+import { loggerOptions } from './log.js';
+import { measureRequests } from './metrics.js';
+import { traceRequests } from './trace.js';
 import type { JobQueue } from './queue/queue.js';
 import { adminRoutes } from './routes/admin.js';
 import { authRoutes } from './routes/auth.js';
@@ -24,6 +27,7 @@ import { gateRoutes } from './routes/gate.js';
 import { reviewQueueRoutes } from './routes/review-queue.js';
 import { submissionResultRoutes } from './routes/submission-results.js';
 import { submissionRoutes } from './routes/submissions.js';
+import { versionRoutes } from './routes/version.js';
 
 const PROBLEM_JSON = 'application/problem+json';
 
@@ -32,14 +36,22 @@ export interface AppDeps {
   jwtSecret: string;
   /** Left out only by tests that do not judge: submissions then stay queued. */
   queue?: JobQueue;
+  /** Shown by GET /v1/version. */
+  commit?: string;
 }
 
-export function buildApp(deps: AppDeps, opts: FastifyServerOptions = {}): FastifyInstance {
+/** Without `loggerInstance`: a logger made elsewhere would not have the rules of log.ts. */
+export type AppOptions = FastifyServerOptions & { loggerInstance?: never };
+
+export function buildApp(deps: AppDeps, opts: AppOptions = {}): FastifyInstance {
+  const { logger } = opts;
   // allErrors: a validation problem lists every broken field, not just the first.
   // coerceTypes off: Fastify's default would accept `"code": 12345` as the string "12345".
   // Query strings and path params are therefore parsed by hand (see parseId).
   const app = Fastify({
     ...opts,
+    // Set here, so that no caller can log without the rules of log.ts.
+    ...(logger ? { logger: { ...(logger === true ? {} : logger), ...loggerOptions('api') } } : {}),
     ajv: { customOptions: { allErrors: true, coerceTypes: false, keywords } },
     // A long id must reach its route's checks, so the token is checked first. Node's 16 KiB header
     // limit bounds the URL.
@@ -71,9 +83,12 @@ export function buildApp(deps: AppDeps, opts: FastifyServerOptions = {}): Fastif
     void parseJson(request, body as string, done);
   });
 
+  traceRequests(app);
+  measureRequests(app);
   documentApi(app);
 
   void app.register(healthRoutes, { prefix: '/v1' });
+  void app.register(versionRoutes, { prefix: '/v1', commit: deps.commit });
   void app.register(authRoutes, { prefix: '/v1', ...deps });
   void app.register(adminRoutes, { prefix: '/v1', ...deps });
   void app.register(labRoutes, { prefix: '/v1', ...deps });
