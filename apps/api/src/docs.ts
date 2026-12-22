@@ -9,6 +9,7 @@ const BEARER = 'bearerAuth';
 /** `METHOD url` as Fastify reports it, to the tag and the summary. */
 const ROUTES: Record<string, [tag: string, summary: string]> = {
   'GET /v1/health': ['meta', 'Is the server up'],
+  'GET /v1/version': ['meta', 'The commit the server was built from'],
   'POST /v1/auth/login': ['accounts', 'Log in with an email and a password'],
   'GET /v1/me': ['accounts', 'The caller'],
   'POST /v1/users': ['accounts', 'Create an account (admin)'],
@@ -50,8 +51,8 @@ const IDEMPOTENCY_HEADER = {
   },
 };
 
-/** Without a token: the two routes a client can call before it has one. */
-const OPEN = new Set(['GET /v1/health', 'POST /v1/auth/login']);
+/** Without a token: the routes a client can call before it has one. */
+const OPEN = new Set(['GET /v1/health', 'GET /v1/version', 'POST /v1/auth/login']);
 
 /** An onRoute hook: fills in tags, summary and security of each route that has no own. */
 function describeRoute(route: RouteOptions) {
