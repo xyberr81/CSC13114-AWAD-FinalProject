@@ -1,5 +1,6 @@
 // `npm run worker`: a process of its own that judges and reviews what the API puts on the queue.
 import { createDb } from '../db/client.js';
+import { createLogger } from '../log.js';
 import { createQueue } from '../queue/queue.js';
 import { review } from '../review/review.js';
 import { removeLeftoverContainers } from '../sandbox/docker.js';
@@ -8,23 +9,19 @@ import { loadWorkerConfig } from './config.js';
 import { workerModel } from './model.js';
 import { startWorker } from './worker.js';
 
-const log = (level: 'info' | 'error', msg: string, extra: object = {}) =>
-  console[level](JSON.stringify({ time: new Date().toISOString(), level, msg, ...extra }));
-const describe = (error: unknown) => ({
-  error: error instanceof Error ? error.message : String(error),
-});
-
 const config = loadWorkerConfig();
+const [job, ...others] = config.jobs;
+const log = createLogger(job && others.length === 0 ? `${job}-worker` : 'worker', config.logLevel);
 const model = workerModel(config);
 const { db, pool } = createDb(config.databaseUrl);
 const queue = createQueue(config.databaseUrl, {
   supervise: true,
-  onError: (error) => log('error', 'queue error', describe(error)),
+  onError: (err) => log.error({ err }, 'queue error'),
 });
 
 if (config.jobs.includes('judge')) {
   const removed = await removeLeftoverContainers();
-  if (removed > 0) log('info', 'removed containers of an earlier worker', { removed });
+  if (removed > 0) log.info({ removed }, 'removed containers of an earlier worker');
 }
 await queue.start();
 const worker = await startWorker({
@@ -37,20 +34,18 @@ const worker = await startWorker({
   labCostCapUsd: config.labCostCapUsd,
   jobs: config.jobs,
   concurrency: config.concurrency,
-  onFailure: (job, submissionId, error) =>
-    log('error', 'job failed, will be retried', { job, submissionId, ...describe(error) }),
+  log,
 });
-log('info', 'worker started', {
-  jobs: config.jobs,
-  concurrency: config.concurrency,
-  model: model.name,
-});
+log.info(
+  { jobs: config.jobs, concurrency: config.concurrency, model: model.name },
+  'worker started',
+);
 
 let stopping = false;
 const stop = async () => {
   if (stopping) return;
   stopping = true;
-  log('info', 'worker stopping');
+  log.info('worker stopping');
   await worker.stop();
   await queue.stop();
   await pool.end();

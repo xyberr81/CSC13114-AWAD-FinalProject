@@ -93,6 +93,7 @@ contract. A contract is changed only by its own pull request, never together wit
 │   │   │   ├── app.ts       # builds the Fastify app: JSON parsing, problem+json errors, routes
 │   │   │   ├── server.ts    # entry point: reads config, connects to PostgreSQL, listens
 │   │   │   ├── config.ts    # environment variables → typed config
+│   │   │   ├── log.ts       # the log format, and what may not be in a log
 │   │   │   ├── problem.ts   # the error model: problem types, ProblemError
 │   │   │   ├── auth.ts      # bearer tokens (HS256 JWT), id parsing
 │   │   │   ├── idempotency.ts # Idempotency-Key rules, request fingerprint
@@ -348,6 +349,44 @@ it to `main` each time. To give the server a new deploy key, rerun `setup.sh` wi
 
 Compare the scanned key with `ssh-keygen -lf /etc/ssh/ssh_host_ed25519_key.pub` on the server
 before you trust it.
+
+## Logs
+
+The API and the workers write one JSON object per line, with `time`, `level`, `service` (`api`,
+`judge-worker`, `review-worker`, or `worker` for one that does both) and `msg`. Every line about a
+submission has its `submissionId`, in this order when nothing fails:
+
+| `msg`                 | Service | Also in the line                                                       |
+| --------------------- | ------- | ---------------------------------------------------------------------- |
+| `submission received` | API     | `labId`, `reqId`                                                       |
+| `judging started`     | judge   | `labId`, `tests`                                                       |
+| `judged`              | judge   | `status`, `durationMs`                                                 |
+| `review started`      | review  | `labId`, `constraints`                                                 |
+| `model call`          | review  | `model`, `providerRequestId`, tokens, `costUsd`, `outcome`             |
+| `verdicts stored`     | review  | `verdicts` (constraint, verdict, source, `unsureReason`), `durationMs` |
+
+A job that fails is an `error` line, `job failed, will be retried`, and its lines start again.
+
+These lines say that something came twice, and that nothing was done twice:
+
+| `msg`                                                              | Service       | When                                                                    |
+| ------------------------------------------------------------------ | ------------- | ----------------------------------------------------------------------- |
+| `submission replayed`                                              | API           | the student sent the same `Idempotency-Key` again                       |
+| `already judged, nothing to do`, `already reviewed, nothing to do` | judge, review | the job was delivered again after its result was stored                 |
+| `another run finished first, result dropped`                       | judge         | two workers judged it at the same time, and the other stored its result |
+
+To follow submission 42 on the server:
+
+```bash
+cd /opt/leetkob
+(sudo docker compose -f deploy/compose.yml logs --no-log-prefix api
+ sudo journalctl -o cat -u leetkob-judge -u leetkob-review) | grep '"submissionId":42[,}]'
+```
+
+No log holds an email, a student's code, a prompt, an answer of the model, a token or a key. Errors are
+the risk: Drizzle puts the parameters of a failed query in its message. `src/log.ts` therefore writes
+only named fields of an error, and `buildApp` sets it for every logger of the API.
+`test/unit/log.test.ts` and `test/queue/logs.test.ts` check it.
 
 ## Model and cost
 

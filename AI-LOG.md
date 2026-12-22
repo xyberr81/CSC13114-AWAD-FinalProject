@@ -622,3 +622,25 @@ Changed:
 Rejected: local-only findings and attacks that broke only on the `pa3` tag when already fixed on the live `pa4` deployment (the empty-comment evidence bypass in `pa3`'s `validate.ts`, the local-only `deidentify` harness, and the offline `validateAnswer` schema check), plus the extra fork-limit entry from the two teammates' separate pre-merge sessions (deduplicated to one fork bomb in `A3`), so every entry in the final report is reproducible against the live deployment.
 
 By hand: contacted the target team, approved the attack list before requests were sent, and decided to keep only live-verified attacks when merging into #45.
+
+## 2026-12-21: PA#5 — one log format, and an email found in the old one
+
+Tool: Claude Code (Opus 5.5).
+Asked for: structured logs in the API and both workers, to follow one submission by its id, without
+anything that identifies a student.
+Kept:
+
+- `src/log.ts`, used by the API and the workers; one line per step of a submission.
+- Errors are logged by a list of named fields. A probe with the database down showed that the API wrote
+  the email of a login into its log: Drizzle puts the parameters of a failed query in the message and
+  the stack. The same would have happened to submitted code and to prompts.
+- `buildApp` sets the log options itself, so a caller cannot leave them out.
+- `pino` declared in `apps/api/package.json`: the version Fastify already installs. `npm install`
+  rewrote unrelated lines of `package-lock.json`; they were put back, and `npm ci` accepts the file.
+
+Checked by running: the tests, the same tests with each of four rules of the filter removed (each
+time at least one fails), and the built API and review worker.
+
+Not tested: the commands of the README section on the server.
+
+By hand: Ngọc approved declaring `pino`.
