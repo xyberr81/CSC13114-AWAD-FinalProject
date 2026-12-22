@@ -10,17 +10,17 @@ appeals is [`docs/contract/appeals.md`](docs/contract/appeals.md), and Publish i
 
 ### The six steps, page by page
 
-| Step | Who       | Page                                                        | What you see                                                                                                                                                                                                                   |
-| ---- | --------- | ----------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| 1    | TA        | class → **New lab** (`/ta/classes/:classId/labs/new`)       | Tests and constraints, each with a deduction.                                                                                                                                                                                  |
-| 2    | student   | lab → **Submit** → result (`/student/submissions/:id`)      | The status changes from `queued` through `judging` to the final result without a reload: the page reads the submission every 1.5 s until judging ends. Before Publish the student sees only the test results (FAQ-02, FAQ-08). |
-| 2    | student 2 | the same result page                                        | Before Publish there is no **Appeal** button. The page says "Not published yet". The API refuses the appeal with `409 lab-not-published` ([below](#the-refusals-in-step-2-and-step-6)).                                        |
-| 3    | TA        | lab → review queue → **Publish** (`/ta/labs/:labId`)        | Publish works only after the deadline, once every item in the queue has a TA decision (FAQ-12).                                                                                                                                |
-| 4    | student   | result page                                                 | The mark (10 minus the deductions, at least 0; FAQ-11) and each deduction: the constraint, the deduction, the lines of evidence and the reason (FAQ-08).                                                                       |
-| 5    | student 2 | result page → **Appeal** on a deduction                     | A reason of at least 10 characters. The appeal shows as pending.                                                                                                                                                               |
-| 5    | TA        | lab → **Appeals** tab → **Review & decide**                 | The code with the evidence on the left. On the right, **Accept** or **Reject**, and a response, which is required either way (FAQ-13).                                                                                         |
-| 5    | student 2 | result page, without a reload                               | While an appeal is pending, the page reads it every 30 s. A rejected appeal shows the TA's response. An accepted one removes the deduction and shows the new mark (FAQ-12), with the old deduction shown as removed.           |
-| 6    | student 1 | student 2's result page (`/student/submissions/<their id>`) | "Not found": `404 not-found`, the same answer as for a submission that does not exist (pa3-api.md §1, check 3). The appeal is refused with the same `404`.                                                                     |
+| Step | Who       | Page                                                                                 | What you see                                                                                                                                                                                                                   |
+| ---- | --------- | ------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| 1    | TA        | class → **New lab** (`/ta/classes/:classId/labs/new`)                                | Tests and constraints, each with a deduction.                                                                                                                                                                                  |
+| 2    | student   | lab → **Submit** → result (`/student/submissions/:submissionId`)                     | The status changes from `queued` through `judging` to the final result without a reload: the page reads the submission every 1.5 s until judging ends. Before Publish the student sees only the test results (FAQ-02, FAQ-08). |
+| 2    | student 2 | the same result page                                                                 | Before Publish there is no **Appeal** button. The page says "Not published yet". The API refuses the appeal with `409 lab-not-published` ([below](#the-refusals-in-step-2-and-step-6)).                                        |
+| 3    | TA        | lab → **Review queue** → **Publish marks** → **Confirm publish** (`/ta/labs/:labId`) | Publish works only after the deadline, once every item in the queue has a TA decision (FAQ-12).                                                                                                                                |
+| 4    | student   | result page                                                                          | The mark (10 minus the deductions, at least 0; FAQ-11) and each deduction: the constraint, its deduction and the lines of evidence (FAQ-08). There is no separate reason ([below](#faq-entries-we-rely-on)).                   |
+| 5    | student 2 | result page → **Appeal** on a deduction                                              | A reason of at least 10 characters. The appeal shows as pending.                                                                                                                                                               |
+| 5    | TA        | lab → **Appeals** tab → **Review & decide**                                          | The code with the evidence on the left. On the right, **Accept** or **Reject**, and a response, which is required either way (FAQ-13).                                                                                         |
+| 5    | student 2 | result page, without a reload                                                        | While an appeal is pending, the page reads it every 30 s. A rejected appeal shows the TA's response. An accepted one removes the deduction and shows the new mark (FAQ-12), with the old deduction shown as removed.           |
+| 6    | student 1 | student 2's result page (`/student/submissions/<their id>`)                          | "Not found": `404 not-found`, the same answer as for a submission that does not exist (pa3-api.md §1, check 3). The appeal is refused with the same `404`.                                                                     |
 
 ```mermaid
 stateDiagram-v2
@@ -79,14 +79,14 @@ curl -s "$BASE/v1/submissions/$SUBMISSION/appeals" -H "authorization: Bearer $TO
 
 ### FAQ entries we rely on
 
-| FAQ    | What it decides here                                                                                                                     |
-| ------ | ---------------------------------------------------------------------------------------------------------------------------------------- |
-| FAQ-02 | The student sees the result of each submission at once; the counted submission is the last one before the deadline.                      |
-| FAQ-08 | Before Publish the student sees only the test results; after Publish, each deduction with its evidence and reason; never a verdict.      |
-| FAQ-11 | Mark = 10 minus the deductions, at least 0; each constraint deducts at most once.                                                        |
-| FAQ-12 | Publish the whole lab once, after the deadline and when the queue has no open item; a changed mark shows at once; the old score is kept. |
-| FAQ-13 | One appeal per deduction, after Publish, within 7 days, with a reason; pending → accepted or rejected, with a TA response either way.    |
-| FAQ-14 | A rejected appeal cannot be reopened; the TA corrects their own mistake by changing the mark by hand.                                    |
+| FAQ    | What it decides here                                                                                                                                |
+| ------ | --------------------------------------------------------------------------------------------------------------------------------------------------- |
+| FAQ-02 | The student sees the result of each submission at once; the counted submission is the last one before the deadline.                                 |
+| FAQ-08 | Before Publish the student sees only the test results; after Publish, each deduction with its evidence and reason; never a verdict.                 |
+| FAQ-11 | Mark = 10 minus the deductions, at least 0; each constraint deducts at most once.                                                                   |
+| FAQ-12 | Publish the whole lab once, after the deadline and when the queue has no open item; a changed mark shows at once; the old score is kept.            |
+| FAQ-13 | An appeal on each deduction separately, after Publish, within 7 days, with a reason; pending → accepted or rejected, with a TA response either way. |
+| FAQ-14 | One appeal per deduction, and a rejected appeal cannot be reopened; the TA corrects their own mistake by changing the mark by hand.                 |
 
 Where the FAQ is silent, these are our own choices (appeals.md §6):
 
@@ -94,3 +94,5 @@ Where the FAQ is silent, these are our own choices (appeals.md §6):
 2. The student does not see which TA decided.
 3. The appeal window is exactly 7 × 24 hours after `publishedAt`, not 7 calendar days in a time
    zone.
+4. FAQ-08 lists a reason with each deduction. A deduction here shows the constraint's text, its
+   deduction and the lines of evidence, with no separate reason (pa4-human-gate.md §4).

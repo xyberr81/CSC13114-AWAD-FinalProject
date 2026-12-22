@@ -840,4 +840,6 @@ Changed:
 Rejected: describing the reopen as supported because FAQ-14 lets a TA fix a mistake: that path is the
 hand edit, which we did not build.
 
-By hand: Hương checks the section against the deployment once #49, #51, #53, #66 and #70 are merged.
+By hand: Bình reviewed the section against the merged API and the open TA screens: a deduction has no
+reason field, and the TA's button is **Publish marks**; both fixed. Hương checks the section against the
+deployment once #51, #53 and #70 are merged.
