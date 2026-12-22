@@ -21,6 +21,11 @@ export const PROBLEMS = {
   'lab-open': { status: 409, title: 'Lab still open' },
   'review-pending': { status: 409, title: 'Review pending' },
   'lab-published': { status: 409, title: 'Lab published' },
+  'lab-not-published': { status: 409, title: 'Lab not published' },
+  'appeal-window-closed': { status: 409, title: 'Appeal window closed' },
+  'not-deducted': { status: 409, title: 'Not deducted' },
+  'appeal-exists': { status: 409, title: 'Appeal exists' },
+  'appeal-decided': { status: 409, title: 'Appeal decided' },
   internal: { status: 500, title: 'Internal error' },
 } as const;
 
