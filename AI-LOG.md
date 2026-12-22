@@ -623,6 +623,41 @@ Rejected: local-only findings and attacks that broke only on the `pa3` tag when 
 
 By hand: contacted the target team, approved the attack list before requests were sent, and decided to keep only live-verified attacks when merging into #45.
 
+## 2026-12-15: web — student pages
+
+Tool: Claude Code (Claude Opus 5.5).
+Asked for: the student slice of `apps/web` on the API as it is: a class's labs, a lab with its submit form, and a submission's result and mark.
+Kept: `/student/classes/:classId`, `/student/labs/:labId` and `/student/submissions/:submissionId` under the student layout's role guard; class cards link there for students only. One `Idempotency-Key` per attempt, reused on a retry and renewed when the code changes (post-lab-submissions.md §4.1); the result page polls every 1.5 s while the status is `queued` or `judging`; the mark shows only `marks` from the API, so a student never sees `pass`, `unsure` or a TA decision (FAQ-08). Eleven Vitest/MSW tests. Checked by hand on a throw-away stack with a judge worker (`MODEL_OFF=1`): submit, judged `accepted` in about 5 s, TA decisions and Publish through the API, then the student's 7/10 with the evidence line.
+Changed:
+
+- The first submit test typed `'int main() {{}}'`; user-event reads `{{` as `{` but `}` as itself, so the body had an extra `}`. Fixed the typed string, not the assertion.
+- A closed lab first showed an empty, disabled editor; it now shows no form, except when the server answers `409 lab-closed` mid-submit, so the typed code can still be copied.
+
+Rejected: copying `/mock/student`, which shows `pass` verdicts, "TA decision" labels and TA notes to the student (FAQ-08).
+
+By hand: the API has no list of a student's own submissions yet, so the lab page lists those made from this browser (`localStorage`) until `GET /v1/labs/{labId}/submissions` exists. Appeals and real-time push wait for the API.
+
+## 2026-12-15: web — student appeals
+
+Tool: Claude Code (Claude Opus 5.5).
+Asked for: the student side of appeals on the result page, built against `docs/contract/appeals.md` (#50) before the API serves it.
+Kept: an Appeal button on each deduction while `marks.appealsUntil` is ahead; a dialog that asks why, refuses fewer than 10 characters without calling the API, and shows the server's problem otherwise; `Appeal pending` / `Appeal rejected` with both reasons on the deduction; accepted appeals under "Removed after appeal". The page asks again every 30 s while an appeal waits. The appeal call and types are written from the contract (`_components/appeals.ts`) until `openapi:gen` can generate them. Six Vitest/MSW tests; checked in Chrome with the API mocked by Playwright, since jsdom does not show a dialog in the top layer.
+Changed:
+
+- The first dialog tests crashed on `el.getAnimations is not a function`: jsdom lacks what ui-sdk popups use. Added the stubs ui-sdk's testing guide lists to `test/setup.ts`.
+- The trigger's name was "Appeal" plus a visually hidden code, which the accessible name computed as `AppealC1`, with no space; it is now `aria-label="Appeal C1"`.
+
+By hand: nothing is wired to a real appeals endpoint yet; the API side of #50 is still to be built.
+
+## 2026-12-15: contract — appeals
+
+Tool: Claude Code (Claude Opus 5.5).
+Asked for: a contract for appeals that the student pages can be built against before the API exists, open for Bình to settle in review.
+Kept: `docs/contract/appeals.md`. The rules come from the product owners' FAQ-12, FAQ-13 and FAQ-14 (one appeal per deduction, after Publish, within 7 days, a reason from both sides, no reopening, the score changes at once); §6 lists the five choices the FAQ leaves open.
+Changed: the first draft answered an unknown `constraintCode` with `404`; it is a body field, not a path, so it is `409 not-deducted` like any other code that is not a deduction.
+Rejected: guessing the appeal rules before reading the FAQ; the first plan had them as open questions for Bình, and FAQ-13 and FAQ-14 already answer them.
+By hand: Bình decides the points of §6 in review.
+
 ## 2026-12-21: PA#5 — one log format, and an email found in the old one
 
 Tool: Claude Code (Opus 5.5).
@@ -790,3 +825,91 @@ Checked by running:
 Not tested: the deployed server and the real model.
 
 By hand: Ngọc approved the download of the Node image.
+
+## 2026-12-21: contract — appeals, after Bình's review
+
+Tool: Claude Code (Claude Opus 5.5).
+Asked for: the changes Bình requested on #50, each checked against the contracts before it was made.
+Kept: all five. `appeal-exists` is checked before `not-deducted`; an identical repeat of a decision is `200`; what several requests at the same time get (one `201`, one decision); lengths count code points after trimming; pa4-human-gate.md §4 names the exception for an accepted appeal.
+Changed: nothing in the rules that come from the FAQ.
+Rejected: renaming the decision's `status` to `verdict` to match pa4-human-gate.md §2.1: it is the next status of the appeal, and a verdict is `pass`, `violation` or `unsure`. §3.2 now says so.
+By hand: Bình reviews #50 again.
+
+## 2026-12-21: API — appeals
+
+Tool: Claude Code (Claude Opus 5.5).
+Asked for: the API of `docs/contract/appeals.md` (#50), contract tests first.
+Kept: `POST /v1/submissions/{id}/appeals`, `GET /v1/labs/{id}/appeals`, `PUT /v1/appeals/{id}/decision`, and `appeals` and `marks.appealsUntil` in the student's submission. One table: a decided appeal never changes, so an accepted one is also the log of its score change (who, when, before, after). A unique constraint keeps one appeal per deduction; decisions on one submission take turns on a row lock.
+Changed:
+
+- The code refused a `constraintCode` of only spaces as a second error on the same field; the contract asks for 1–20 characters, nothing more. A contract test caught it, and the code was fixed.
+- The student's submission reads the appeals before the marks. The other way round, a page that stops polling once nothing is pending could show an accepted appeal next to the old score.
+
+Checked: the 37 new tests failed before the code. With the row lock, the conflict clause, the accepted-appeal filter, the rule order, the identical repeat or the 7-day window removed in turn, at least one test fails each time.
+Rejected: a separate score log table; nothing else changes a mark after Publish yet.
+By hand: Bình or Ngọc reviews the pull request.
+
+## 2026-12-21: PA#6 — the API of the admin screens
+
+Tool: Claude Code (Opus 5.5).
+Asked for: a contract for what an admin still cannot do (`docs/contract/admin.md`, #64), then the
+tests and the code.
+Kept: six endpoints (list accounts, set a password, change your own, rename a class, list its members,
+remove a TA) and 59 contract tests, each written and seen failing before its code.
+Changed:
+
+- The first draft let an admin set the password of any account. Ngọc narrowed it to TAs and students,
+  asked that the admin confirm with their own password, and added the endpoint to change your own.
+- Four tests for an unknown account passed before the endpoint existed, because any unknown path is a
+  404 too. They now also check that the same request gets further for an account that exists.
+- The test of the log line compared the time as a number. Merged with #56, which writes ISO 8601, it
+  failed; it now reads both.
+
+Checked by breaking the code on purpose, 11 ways (no password confirmation, the new password in the log
+line, students removable): each time at least one test failed.
+
+By hand: Ngọc approved the contract and each part before it was committed.
+
+## 2026-12-22: web — review fixes for the student pages
+
+Tool: Claude Code (Claude Opus 5.5).
+Asked for: fix what Bình's review of #49 found.
+Kept: tests first, each seen failing on the old code, then the fixes. The result page stops asking once a read fails; the lab page decides once, at load, whether to show the form, so a deadline that passes while typing disables it and keeps the code; a file over 256 KiB is refused before it is read; deadlines name their time zone and are open at the deadline itself, as on the server; the mark card says "Not published yet" only when the lab has answered.
+Changed:
+
+- The test for a failed re-read of the lab first passed on the old code, because it looked before the page had rendered again. It now waits for that render, and failed until the fix.
+- The first typecheck failed on `state.data` being possibly undefined; the poll condition was corrected.
+
+Rejected: refusing files over 65 536 bytes. The limit is in characters, and a file with Vietnamese comments can be larger than that and still be valid.
+
+By hand: the shared open/closed helper and the shared statement renderer wait for #53, which is not merged yet.
+
+## 2026-12-22: web — student appeals on the real API
+
+Tool: Claude Code (Claude Opus 5.5).
+Asked for: bring #51 up to the reviewed appeals contract (#50) and API (#66), and fix what Bình's review of #51 found.
+Kept: the types come from `openapi:gen`, so the hand-written ones and their casts are gone; a reason is counted in code points after trimming, as on the server; every `409` closes the dialog, reads the submission again and shows why; an accepted appeal says "−3 removed" instead of "+3", because the score has a floor of 0; a failed re-read keeps the page and a reason being typed. Tests first, each seen failing. The whole flow was then driven in Chromium against the real API and a judge worker (`MODEL_OFF=1`): early appeal `409`, two appeals, one made from another tab, one accepted and one rejected, score 5 to 8 without a reload.
+Changed:
+
+- The `409` check first read `apiError.status`, which does not exist (it is `apiError.problem.status`); the typecheck and two tests caught it.
+- The window-closed test expected the refusal inside the dialog; the dialog now closes, so the test expects it on the page.
+- The first browser run failed because Vite rebuilt its dependencies in the middle of the scenario; the second run, with a warm cache, passed.
+
+Rejected: keeping the dialog open on a `409`: once the page is read again the deduction can be gone, and the dialog with it, before the student has read why.
+
+By hand: the TA's decisions in that run were sent through the API; the TA screen for appeals does not exist yet.
+
+## 2026-12-22: PA#5 — a correct program got `time_limit`
+
+Tool: Claude Code (Opus 5.5).
+Asked for: why one correct program of 80 got `time_limit` in the local load test of #61.
+Kept: the wall clock of the worker also counts the time Docker needs to report that a container has ended.
+In 252 runs of the same program on a development machine, no program ran longer than 20 ms, and Docker took
+up to 555 ms more to report the end. With a Docker client that exits 3.5 seconds late, a program that ended after 2 ms
+with exit code 0 got `time_limit`. Now a run is over the wall clock only when our kill ended it.
+Not proven: that this is what happened to that one program. The times of its tests were not kept, and none
+of the 252 runs failed.
+Checked by running: the new test fails on the old code with `time_limit`, and a program that sleeps is still
+over the limit.
+
+By hand: Ngọc decided to fix it before the `pa5` tag.

@@ -67,6 +67,9 @@ const START_TIMEOUT_MS = 30_000;
 const DOCKER_TIMEOUT_MS = 30_000;
 const MAX_STDERR_BYTES = 64 * 1024;
 
+/** The exit code of a container that was killed. */
+export const SIGKILL_EXIT = 128 + 9;
+
 const ENV_FOR_DOCKER = [
   'PATH',
   'HOME',
@@ -133,7 +136,15 @@ export async function runInSandbox(run: SandboxRun): Promise<SandboxOutcome> {
     const [oom, code, ...error] = state.split(' ');
     const reason = error.join(' ').trim();
     if (reason) throw new Error(`The sandbox container did not start: ${reason}`);
-    return { ...attached, outOfMemory: oom === 'true', exitCode: Number(code) };
+    const exitCode = Number(code);
+    return {
+      ...attached,
+      // The timer also counts the time Docker needs to report the end, seconds on a busy machine. A
+      // container with an exit code of its own had ended before our kill.
+      timedOut: attached.timedOut && exitCode === SIGKILL_EXIT,
+      outOfMemory: oom === 'true',
+      exitCode,
+    };
   } finally {
     await docker(['rm', '-f', id]);
   }

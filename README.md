@@ -63,6 +63,7 @@ ever sent to the model.
 | ---------------------------------------------- | -------------------------------------------------------------------------------- |
 | `POST /v1/labs/{labId}/submissions`            | [`docs/contract/post-lab-submissions.md`](docs/contract/post-lab-submissions.md) |
 | accounts, classes, labs, results, review queue | [`docs/contract/pa3-api.md`](docs/contract/pa3-api.md)                           |
+| account and class administration               | [`docs/contract/admin.md`](docs/contract/admin.md)                               |
 | `GET /v1/health`                               | liveness only, no contract                                                       |
 | `GET /v1/version`                              | [`docs/contract/pa3-api.md`](docs/contract/pa3-api.md) §7.1                      |
 

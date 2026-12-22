@@ -137,9 +137,10 @@ counted submission:
 }
 ```
 
-- A constraint is deducted when its final verdict is `violation`: the TA's decision if there is one,
-  otherwise the checker's verdict. Its `evidence` is the TA's when the TA decided, the checker's
-  otherwise. Deductions are by constraint id.
+- A constraint is deducted when its final verdict is `violation` (the TA's decision if there is one,
+  otherwise the checker's verdict) and it has no accepted appeal ([appeals.md §2.3](appeals.md)).
+  Its `evidence` is the TA's when the TA decided, the checker's otherwise. Deductions are by
+  constraint id.
 - `score` is 10 minus the sum of the deductions, at least 0 (FAQ-11). A counted submission that is
   not `accepted` scores 0 with no deductions (FAQ-04).
 - The student never sees a `pass`, an `unsure`, a decision that rejected a proposal, or whether the

@@ -3,6 +3,7 @@
 import { sql } from 'drizzle-orm';
 import type { FastifyPluginCallback } from 'fastify';
 import { createAccess } from '../access.js';
+import { parseDigits } from '../ajv.js';
 import { labConstraints, users, verdicts, type EvidenceLine } from '../db/schema.js';
 import {
   decisionSchema,
@@ -17,9 +18,9 @@ import { ProblemError, type ProblemFieldError } from '../problem.js';
 import { responses } from '../schemas.js';
 import type { RouteDeps } from './deps.js';
 
-const MAX_PAGE = 2_147_483_647;
-const MAX_PAGE_SIZE = 100;
-const DEFAULT_PAGE_SIZE = 20;
+export const MAX_PAGE = 2_147_483_647;
+export const MAX_PAGE_SIZE = 100;
+export const DEFAULT_PAGE_SIZE = 20;
 
 interface QueueRoute {
   Querystring: { page?: string; pageSize?: string };
@@ -88,21 +89,16 @@ const reviewSchema = {
   },
 } as const;
 
-/** `fallback` if absent, the number if it is digits from 1 to `max` (leading zeros allowed), else null. */
-function readDigits(raw: string | undefined, fallback: number, max: number): number | null {
-  if (raw === undefined) return fallback;
-  if (!/^[0-9]+$/.test(raw)) return null;
-  const digits = raw.replace(/^0+/, '');
-  // Compare the length first: Number() of a long digit string loses digits, never errors.
-  if (digits.length === 0 || digits.length > String(max).length) return null;
-  const n = Number(digits);
-  return n <= max ? n : null;
+/** `page` and `pageSize` of a list, each null if it is bad. */
+export function readPage(query: QueueRoute['Querystring']) {
+  return {
+    page: query.page === undefined ? 1 : parseDigits(query.page, MAX_PAGE),
+    pageSize:
+      query.pageSize === undefined ? DEFAULT_PAGE_SIZE : parseDigits(query.pageSize, MAX_PAGE_SIZE),
+  };
 }
 
-/** Check 5 of §1 for the query: both parameters are checked, and every bad one is listed. */
-function readPaging(query: QueueRoute['Querystring']) {
-  const page = readDigits(query.page, 1, MAX_PAGE);
-  const pageSize = readDigits(query.pageSize, DEFAULT_PAGE_SIZE, MAX_PAGE_SIZE);
+export function pagingErrors({ page, pageSize }: ReturnType<typeof readPage>) {
   const errors: ProblemFieldError[] = [];
   if (page === null) {
     errors.push({
@@ -116,7 +112,14 @@ function readPaging(query: QueueRoute['Querystring']) {
       detail: `must be an integer from 1 to ${MAX_PAGE_SIZE}, in digits`,
     });
   }
+  return errors;
+}
+
+/** Check 5 of §1 for the query: both parameters are checked, and every bad one is listed. */
+function readPaging(query: QueueRoute['Querystring']) {
+  const { page, pageSize } = readPage(query);
   if (page === null || pageSize === null) {
+    const errors = pagingErrors({ page, pageSize });
     const n = errors.length;
     throw new ProblemError(
       'validation',

@@ -1,12 +1,13 @@
-// Contract pa3-api.md §2.1 and §2.2: POST /v1/auth/login and GET /v1/me.
+// Contract pa3-api.md §2.1 and §2.2: POST /v1/auth/login and GET /v1/me. Contract admin.md §1.3:
+// PUT /v1/me/password.
 import { eq } from 'drizzle-orm';
 import type { FastifyPluginCallback } from 'fastify';
 import { createAccess } from '../access.js';
 import { issueToken } from '../auth.js';
 import { users } from '../db/schema.js';
 import { ProblemError } from '../problem.js';
-import { verifyAgainstNobody, verifyPassword } from '../password.js';
-import { responses, text, userSchema } from '../schemas.js';
+import { hashPassword, verifyAgainstNobody, verifyPassword } from '../password.js';
+import { noContent, responses, text, userSchema } from '../schemas.js';
 import type { RouteDeps } from './deps.js';
 
 const TOKEN_LIFETIME_MS = 8 * 60 * 60 * 1000;
@@ -15,12 +16,25 @@ interface LoginRoute {
   Body: { email: string; password: string };
 }
 
+interface ChangePasswordRoute {
+  Body: { currentPassword: string; newPassword: string };
+}
+
 const loginBody = {
   type: 'object',
   required: ['email', 'password'],
   properties: {
     email: text(1, 254, { blank: true }),
     password: text(1, 200, { blank: true }),
+  },
+} as const;
+
+const changePasswordBody = {
+  type: 'object',
+  required: ['currentPassword', 'newPassword'],
+  properties: {
+    currentPassword: text(1, 200, { blank: true }),
+    newPassword: text(8, 200, { blank: true }),
   },
 } as const;
 
@@ -85,6 +99,22 @@ export const authRoutes: FastifyPluginCallback<RouteDeps> = (app, deps, done) =>
       },
     },
     (request) => anyone.of(request).caller,
+  );
+
+  app.put<ChangePasswordRoute>(
+    '/me/password',
+    {
+      onRequest: anyone.onRequest,
+      schema: { body: changePasswordBody, response: responses({ 204: noContent }) },
+    },
+    async (request, reply) => {
+      const { caller } = anyone.of(request);
+      const { currentPassword, newPassword } = request.body;
+      await access.confirmPassword(caller, currentPassword);
+      const passwordHash = await hashPassword(newPassword);
+      await db.update(users).set({ passwordHash }).where(eq(users.id, caller.id));
+      return reply.status(204).send();
+    },
   );
 
   done();
