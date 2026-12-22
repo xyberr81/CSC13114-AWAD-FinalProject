@@ -3,6 +3,7 @@
 import { sql } from 'drizzle-orm';
 import type { FastifyPluginCallback } from 'fastify';
 import { createAccess } from '../access.js';
+import { parseDigits } from '../ajv.js';
 import { labConstraints, users, verdicts, type EvidenceLine } from '../db/schema.js';
 import {
   decisionSchema,
@@ -88,22 +89,12 @@ const reviewSchema = {
   },
 } as const;
 
-/** `fallback` if absent, the number if it is digits from 1 to `max` (leading zeros allowed), else null. */
-function readDigits(raw: string | undefined, fallback: number, max: number): number | null {
-  if (raw === undefined) return fallback;
-  if (!/^[0-9]+$/.test(raw)) return null;
-  const digits = raw.replace(/^0+/, '');
-  // Compare the length first: Number() of a long digit string loses digits, never errors.
-  if (digits.length === 0 || digits.length > String(max).length) return null;
-  const n = Number(digits);
-  return n <= max ? n : null;
-}
-
 /** `page` and `pageSize` of a list, each null if it is bad. */
 export function readPage(query: QueueRoute['Querystring']) {
   return {
-    page: readDigits(query.page, 1, MAX_PAGE),
-    pageSize: readDigits(query.pageSize, DEFAULT_PAGE_SIZE, MAX_PAGE_SIZE),
+    page: query.page === undefined ? 1 : parseDigits(query.page, MAX_PAGE),
+    pageSize:
+      query.pageSize === undefined ? DEFAULT_PAGE_SIZE : parseDigits(query.pageSize, MAX_PAGE_SIZE),
   };
 }
 
