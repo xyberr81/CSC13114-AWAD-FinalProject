@@ -1,7 +1,6 @@
 import { useQueryClient } from '@tanstack/react-query';
 import { ArrowLeft } from 'lucide-react';
 import {
-  useDeferredValue,
   useEffect,
   useMemo,
   useRef,
@@ -391,8 +390,7 @@ export default function TaLabNewPage() {
         })
       : null;
 
-  const deferredValues = useDeferredValue(values);
-  const payloadBytes = useMemo(() => jsonByteSize(buildPayload(deferredValues)), [deferredValues]);
+  const payloadBytes = useMemo(() => jsonByteSize(buildPayload(values)), [values]);
 
   return (
     <div className="space-y-6">
