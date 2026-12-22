@@ -1,4 +1,7 @@
+import { SegmentedControl, SegmentedControlItem } from '@ui-sdk/react/segmented-control';
+import { ArrowUpRight, X } from 'lucide-react';
 import { useState, type FormEvent } from 'react';
+import { Link } from 'react-router';
 import { $api } from '~/api/client';
 import { toApiProblemError, type ApiProblemError } from '~/api/problem';
 import { Badge } from '~/components/ui/badge';
@@ -13,8 +16,15 @@ import {
 } from '~/components/ui/dialog';
 import { Field, FieldDescription, FieldError, FieldLabel, Textarea } from '~/components/ui/field';
 import { ProblemAlert } from '~/components/ui/problem-alert';
-import { VERDICT_META, effectiveVerdict, formatDateTime } from '../shared/domain';
+import {
+  VERDICT_META,
+  codeLines,
+  effectiveVerdict,
+  formatDateTime,
+  normalizeVerdict,
+} from '../shared/domain';
 import type { ReviewQueueItem } from '../shared/queue-loader';
+import { CodeViewer } from '../submission-review/code-viewer';
 import {
   APPEAL_RESPONSE_MAX,
   appealResponseLength,
@@ -36,22 +46,31 @@ export interface AppealDecisionDialogProps {
 export function AppealDecisionDialog({
   appeal,
   originalReview = null,
-  decision,
+  decision: initialDecision,
   open,
   onOpenChange,
   onDecided,
   onConflict,
 }: AppealDecisionDialogProps) {
+  const [decision, setDecision] = useState<AppealDecisionStatus>(initialDecision ?? 'accepted');
   const [response, setResponse] = useState('');
   const [validationError, setValidationError] = useState<string | null>(null);
   const [problemError, setProblemError] = useState<ApiProblemError | null>(null);
 
   const decideMutation = $api.useMutation('put', '/v1/appeals/{appealId}/decision');
+  const submissionId = appeal?.submissionId !== undefined ? String(appeal.submissionId) : '';
+  const reviewQuery = $api.useQuery(
+    'get',
+    '/v1/submissions/{submissionId}/review',
+    { params: { path: { submissionId } } },
+    { enabled: open && Boolean(submissionId) },
+  );
 
   const [wasOpen, setWasOpen] = useState(open);
   if (open !== wasOpen) {
     setWasOpen(open);
     if (open) {
+      setDecision(initialDecision ?? 'accepted');
       setResponse('');
       setValidationError(null);
       setProblemError(null);
@@ -60,7 +79,7 @@ export function AppealDecisionDialog({
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (!appeal?.id || !decision) return;
+    if (!appeal?.id) return;
 
     setValidationError(null);
     setProblemError(null);
@@ -97,104 +116,229 @@ export function AppealDecisionDialog({
   const serverResponseError = problemError?.fieldErrors().response ?? null;
   const responseError = validationError ?? serverResponseError;
 
+  const review = reviewQuery.data;
+  const matchedVerdict =
+    review?.verdicts?.find((v) => v.constraint?.code === appeal?.constraint?.code) ?? null;
+  const judgementSource = matchedVerdict ?? originalReview;
+  const effective = judgementSource ? effectiveVerdict(judgementSource) : null;
+  const verdictMeta = effective ? VERDICT_META[effective.kind] : null;
+  const checkerKind = judgementSource ? normalizeVerdict(judgementSource.verdict) : null;
+  const overridden = Boolean(
+    judgementSource?.decision && checkerKind && effective && checkerKind !== effective.kind,
+  );
+  const activeEvidence =
+    (judgementSource?.decision ? judgementSource.decision.evidence : judgementSource?.evidence) ??
+    [];
+  const callouts = activeEvidence
+    .filter((ev): ev is { line: number; text?: string } => typeof ev.line === 'number')
+    .map((ev) => ({ line: ev.line, text: ev.text ?? '' }));
+  const calloutSource = judgementSource?.decision
+    ? `TA · ${judgementSource.decision.by?.email ?? 'decision'}`
+    : (judgementSource?.source ?? 'checker');
+  const sourceCode = review?.code ?? '';
+  const totalLines = sourceCode ? codeLines(sourceCode).length : 0;
+  const submissionHref =
+    appeal?.submissionId !== undefined
+      ? `/ta/submissions/${appeal.submissionId}${
+          appeal.constraint?.code ? `?constraint=${encodeURIComponent(appeal.constraint.code)}` : ''
+        }`
+      : null;
+
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogBackdrop />
-      <DialogContent>
-        <DialogTitle>{isAccept ? 'Accept appeal' : 'Reject appeal'}</DialogTitle>
-        <DialogDescription>
-          <code className="font-mono font-semibold text-foreground">{code}</code>
-          {typeof deduction === 'number' ? (
-            <span className="ml-1 font-mono text-danger">−{deduction}</span>
-          ) : null}{' '}
-          for <span className="font-mono text-foreground">{studentEmail}</span>.{' '}
-          {isAccept
-            ? `Accepting removes the ${typeof deduction === 'number' ? `−${deduction} ` : ''}deduction and updates the student's published mark immediately. This decision cannot be changed once submitted.`
-            : 'Rejecting keeps the deduction on the student’s published mark. This decision cannot be changed once submitted.'}
-        </DialogDescription>
+      <DialogContent className="flex max-h-[90vh] w-[min(96vw,74rem)] flex-col overflow-hidden p-0">
+        <div className="flex flex-wrap items-start justify-between gap-3 border-b border-border px-5 py-4">
+          <div className="min-w-0 space-y-1">
+            <DialogTitle>{isAccept ? 'Accept appeal' : 'Reject appeal'}</DialogTitle>
+            <DialogDescription className="mt-0 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs">
+              <code className="font-mono font-semibold text-foreground">{code}</code>
+              {typeof deduction === 'number' ? (
+                <span className="font-mono text-danger">−{deduction}</span>
+              ) : null}
+              <span>·</span>
+              <span className="font-mono text-foreground">{studentEmail}</span>
+              {appeal?.constraint?.text ? (
+                <>
+                  <span>·</span>
+                  <span>{appeal.constraint.text}</span>
+                </>
+              ) : null}
+            </DialogDescription>
+          </div>
 
-        <form onSubmit={(e) => void handleSubmit(e)} className="mt-4 space-y-4" noValidate>
-          <ProblemAlert error={problemError} />
+          <div className="flex items-center gap-2">
+            {submissionHref ? (
+              <Link
+                to={submissionHref}
+                className="inline-flex h-8 items-center gap-1 rounded-[5px] border border-border-strong px-2.5 font-mono text-xs font-medium text-muted transition hover:bg-surface-muted hover:text-foreground"
+              >
+                Full review
+                <ArrowUpRight className="size-3.5" aria-hidden="true" />
+              </Link>
+            ) : null}
+            <DialogClose
+              aria-label="Close"
+              className="inline-flex size-8 cursor-pointer items-center justify-center rounded-[5px] text-muted transition hover:bg-surface-muted hover:text-foreground"
+            >
+              <X className="size-4" aria-hidden="true" />
+            </DialogClose>
+          </div>
+        </div>
 
-          {originalReview ? (
-            <div className="space-y-1.5 rounded-[5px] border border-border bg-surface-muted/50 px-3 py-2.5 text-xs">
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <div className="flex items-center gap-2">
-                  <span className="font-medium text-foreground">
-                    {originalReview.decision ? 'Original TA judgement' : 'Original checker verdict'}
-                  </span>
-                  <Badge tone={VERDICT_META[effectiveVerdict(originalReview).kind].tone}>
-                    {VERDICT_META[effectiveVerdict(originalReview).kind].label}
-                  </Badge>
-                </div>
-                {originalReview.decision ? (
-                  <span className="font-mono text-muted tabular-nums">
-                    {originalReview.decision.by?.email ?? 'TA'} ·{' '}
-                    {formatDateTime(originalReview.decision.at)}
-                  </span>
+        <div className="grid min-h-0 flex-1 overflow-y-auto lg:grid-cols-[minmax(0,1.45fr)_minmax(21rem,1fr)] lg:overflow-hidden">
+          <section
+            aria-label="Submission code and original judgement"
+            className="flex min-h-72 flex-col border-b border-border bg-background/40 lg:min-h-0 lg:border-r lg:border-b-0"
+          >
+            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border bg-surface-muted/40 px-4 py-2.5 text-xs">
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="font-medium text-foreground">
+                  {judgementSource?.decision ? 'Original TA judgement' : 'Original checker verdict'}
+                </span>
+                {verdictMeta ? <Badge tone={verdictMeta.tone}>{verdictMeta.label}</Badge> : null}
+                {overridden && checkerKind ? (
+                  <span className="text-muted">(overrode {VERDICT_META[checkerKind].label})</span>
                 ) : null}
               </div>
-              {(
-                (originalReview.decision
-                  ? originalReview.decision.evidence
-                  : originalReview.evidence) ?? []
-              ).length > 0 ? (
-                <ul className="space-y-1 font-mono text-foreground">
-                  {(
-                    (originalReview.decision
-                      ? originalReview.decision.evidence
-                      : originalReview.evidence) ?? []
-                  ).map((entry, idx) => (
-                    <li key={`${entry.line ?? 'x'}-${idx}`} className="flex items-baseline gap-2">
-                      {typeof entry.line === 'number' ? (
-                        <span className="shrink-0 text-muted tabular-nums">L{entry.line}</span>
-                      ) : null}
-                      <code className="min-w-0 truncate text-foreground/90">
-                        {entry.text ?? '—'}
-                      </code>
-                    </li>
-                  ))}
-                </ul>
-              ) : null}
+              <span className="font-mono text-muted tabular-nums">
+                {judgementSource?.decision
+                  ? `${judgementSource.decision.by?.email ?? 'TA'} · ${formatDateTime(judgementSource.decision.at)}`
+                  : null}
+                {judgementSource?.decision && totalLines > 0 ? ' · ' : null}
+                {totalLines > 0 ? `${totalLines} lines` : null}
+              </span>
             </div>
-          ) : null}
 
-          <Field name="response" invalid={Boolean(responseError)}>
-            <FieldLabel>{isAccept ? 'Reason for accepting' : 'Reason for rejecting'}</FieldLabel>
-            <Textarea
-              value={response}
-              onValueChange={(value) => {
-                setResponse(value);
-                if (validationError) setValidationError(null);
-              }}
-              placeholder={
-                isAccept
-                  ? 'Explain why the deduction is being removed…'
-                  : 'Explain why the deduction still stands…'
-              }
-              disabled={decideMutation.isPending}
-              className="min-h-28"
-              required
-            />
-            <FieldDescription className="font-mono tabular-nums">
-              {count.toLocaleString()} / {APPEAL_RESPONSE_MAX.toLocaleString()} characters
-            </FieldDescription>
-            {responseError ? <FieldError>{responseError}</FieldError> : null}
-          </Field>
+            <div className="min-h-0 flex-1 overflow-y-auto p-3">
+              {reviewQuery.isPending ? (
+                <div className="space-y-2 p-2">
+                  {[0, 1, 2, 3, 4, 5].map((i) => (
+                    <div
+                      key={i}
+                      className="h-4 animate-pulse rounded-[3px] bg-surface-muted"
+                      style={{ width: `${55 + ((i * 13) % 40)}%` }}
+                    />
+                  ))}
+                </div>
+              ) : reviewQuery.isError ? (
+                <ProblemAlert error={toApiProblemError(reviewQuery.error)} />
+              ) : sourceCode ? (
+                <CodeViewer
+                  code={sourceCode}
+                  highlightedLines={effective?.lines ?? []}
+                  highlightVerdict={effective?.kind ?? 'violation'}
+                  activeConstraintCode={appeal?.constraint?.code}
+                  calloutSource={calloutSource}
+                  calloutRule={appeal?.constraint?.text}
+                  callouts={callouts}
+                  marks={
+                    effective && appeal?.constraint?.code && effective.lines.length > 0
+                      ? [
+                          {
+                            code: appeal.constraint.code,
+                            kind: effective.kind,
+                            lines: effective.lines,
+                          },
+                        ]
+                      : []
+                  }
+                />
+              ) : (
+                <p className="p-3 text-xs text-muted">Submission source code is unavailable.</p>
+              )}
+            </div>
+          </section>
 
-          <div className="flex justify-end gap-2 pt-1">
-            <DialogClose className="inline-flex h-9 cursor-pointer items-center justify-center rounded-[5px] px-4 text-sm font-medium text-muted transition hover:bg-surface-muted hover:text-foreground">
-              Cancel
-            </DialogClose>
-            <Button
-              type="submit"
-              variant={isAccept ? 'primary' : 'danger'}
-              disabled={decideMutation.isPending}
-            >
-              {decideMutation.isPending ? 'Saving…' : isAccept ? 'Accept appeal' : 'Reject appeal'}
-            </Button>
-          </div>
-        </form>
+          <form
+            onSubmit={(e) => void handleSubmit(e)}
+            className="flex min-h-0 flex-col justify-between gap-4 overflow-y-auto p-5"
+            noValidate
+          >
+            <div className="space-y-4">
+              <div className="space-y-1.5 rounded-[5px] border border-border bg-surface-muted/40 px-3.5 py-3">
+                <p className="text-xs font-medium text-muted">Student appeal</p>
+                <p className="whitespace-pre-wrap text-sm leading-relaxed text-foreground">
+                  {appeal?.reason ?? '—'}
+                </p>
+              </div>
+
+              <div className="space-y-1.5">
+                <span className="block text-xs font-medium text-foreground">Decision</span>
+                <SegmentedControl<AppealDecisionStatus>
+                  aria-label="Appeal decision"
+                  value={decision}
+                  onValueChange={(value) => {
+                    if (value === 'accepted' || value === 'rejected') setDecision(value);
+                  }}
+                  className="grid grid-cols-2 rounded-[5px] border border-border-strong p-0.5"
+                >
+                  <SegmentedControlItem
+                    value="accepted"
+                    className="h-8 cursor-pointer rounded-[4px] px-3 text-xs font-medium text-muted transition hover:text-foreground data-checked:bg-primary data-checked:text-primary-foreground"
+                  >
+                    Accept
+                  </SegmentedControlItem>
+                  <SegmentedControlItem
+                    value="rejected"
+                    className="h-8 cursor-pointer rounded-[4px] px-3 text-xs font-medium text-muted transition hover:text-foreground data-checked:bg-danger data-checked:text-danger-foreground"
+                  >
+                    Reject
+                  </SegmentedControlItem>
+                </SegmentedControl>
+                <p className="text-xs leading-relaxed text-muted">
+                  {isAccept
+                    ? `Accepting removes the ${typeof deduction === 'number' ? `−${deduction} ` : ''}deduction and updates the student's published mark immediately. This decision cannot be changed once submitted.`
+                    : 'Rejecting keeps the deduction on the student’s published mark. This decision cannot be changed once submitted.'}
+                </p>
+              </div>
+
+              <ProblemAlert error={problemError} />
+
+              <Field name="response" invalid={Boolean(responseError)}>
+                <FieldLabel>
+                  {isAccept ? 'Reason for accepting' : 'Reason for rejecting'}
+                </FieldLabel>
+                <Textarea
+                  value={response}
+                  onValueChange={(value) => {
+                    setResponse(value);
+                    if (validationError) setValidationError(null);
+                  }}
+                  placeholder={
+                    isAccept
+                      ? 'Explain why the deduction is being removed…'
+                      : 'Explain why the deduction still stands…'
+                  }
+                  disabled={decideMutation.isPending}
+                  className="min-h-28"
+                  required
+                />
+                <FieldDescription className="font-mono tabular-nums">
+                  {count.toLocaleString()} / {APPEAL_RESPONSE_MAX.toLocaleString()} characters
+                </FieldDescription>
+                {responseError ? <FieldError>{responseError}</FieldError> : null}
+              </Field>
+            </div>
+
+            <div className="flex justify-end gap-2 border-t border-border pt-3">
+              <DialogClose className="inline-flex h-9 cursor-pointer items-center justify-center rounded-[5px] px-4 text-sm font-medium text-muted transition hover:bg-surface-muted hover:text-foreground">
+                Cancel
+              </DialogClose>
+              <Button
+                type="submit"
+                variant={isAccept ? 'primary' : 'danger'}
+                disabled={decideMutation.isPending}
+              >
+                {decideMutation.isPending
+                  ? 'Saving…'
+                  : isAccept
+                    ? 'Accept appeal'
+                    : 'Reject appeal'}
+              </Button>
+            </div>
+          </form>
+        </div>
       </DialogContent>
     </Dialog>
   );

@@ -55,46 +55,31 @@ function reviewKey(submissionId?: number, constraintCode?: string): string {
 function OriginalJudgementBlock({ item }: { item: ReviewQueueItem }) {
   const effective = effectiveVerdict(item);
   const verdictMeta = VERDICT_META[effective.kind];
-  const evidence = (item.decision ? item.decision.evidence : item.evidence) ?? [];
   const checkerKind = normalizeVerdict(item.verdict);
   const overridden = Boolean(item.decision && checkerKind !== effective.kind);
   const sourceLabel = item.source === 'hard_rule' ? 'hard rule' : item.source ? 'model' : null;
+  const lineSummary =
+    effective.lines.length > 0 ? effective.lines.map((line) => `L${line}`).join(', ') : null;
 
   return (
-    <div className="space-y-1.5 rounded-[5px] border border-border bg-surface-muted/40 px-3.5 py-2.5">
-      <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
-        <div className="flex flex-wrap items-center gap-2">
-          <span className="font-medium text-foreground">
-            {item.decision ? 'Original TA judgement' : 'Original checker verdict'}
-          </span>
-          <Badge tone={verdictMeta.tone}>{verdictMeta.label}</Badge>
-          {overridden ? (
-            <span className="text-muted">(overrode {VERDICT_META[checkerKind].label})</span>
-          ) : sourceLabel ? (
-            <span className="text-muted">({sourceLabel})</span>
-          ) : null}
-        </div>
-        {item.decision ? (
-          <span className="font-mono text-muted tabular-nums">
-            {item.decision.by?.email ?? 'TA'} · {formatDateTime(item.decision.at)}
-          </span>
+    <div className="flex flex-wrap items-center justify-between gap-2 rounded-[5px] border border-border bg-surface-muted/40 px-3 py-2 text-xs">
+      <div className="flex flex-wrap items-center gap-2">
+        <span className="font-medium text-foreground">
+          {item.decision ? 'Original TA judgement' : 'Original checker verdict'}
+        </span>
+        <Badge tone={verdictMeta.tone}>{verdictMeta.label}</Badge>
+        {overridden ? (
+          <span className="text-muted">(overrode {VERDICT_META[checkerKind].label})</span>
+        ) : sourceLabel ? (
+          <span className="text-muted">({sourceLabel})</span>
         ) : null}
+        {lineSummary ? <span className="font-mono text-muted">{lineSummary}</span> : null}
       </div>
-
-      {evidence.length > 0 ? (
-        <ul className="space-y-1 font-mono text-xs text-foreground">
-          {evidence.map((entry, idx) => (
-            <li key={`${entry.line ?? 'x'}-${idx}`} className="flex items-baseline gap-2">
-              {typeof entry.line === 'number' ? (
-                <span className="shrink-0 text-muted tabular-nums">L{entry.line}</span>
-              ) : null}
-              <code className="min-w-0 truncate text-foreground/90">{entry.text ?? '—'}</code>
-            </li>
-          ))}
-        </ul>
-      ) : (
-        <p className="text-xs text-muted">No evidence lines recorded.</p>
-      )}
+      {item.decision ? (
+        <span className="font-mono text-muted tabular-nums">
+          {item.decision.by?.email ?? 'TA'} · {formatDateTime(item.decision.at)}
+        </span>
+      ) : null}
     </div>
   );
 }

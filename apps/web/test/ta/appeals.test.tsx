@@ -125,6 +125,17 @@ function mockLabWithAppeals(
         items: [],
       }),
     ),
+    http.get('*/v1/submissions/:submissionId/review', ({ params }) =>
+      HttpResponse.json({
+        submissionId: Number(params.submissionId),
+        labId,
+        student: { id: 1, email: 'alice@leetkob.local' },
+        submittedAt: '2026-12-01T10:00:00.000Z',
+        status: 'accepted',
+        code: 'int main() { return 0; }\n',
+        verdicts: [],
+      }),
+    ),
     http.get(`*/v1/labs/${labId}/appeals`, ({ request }) => {
       const url = new URL(request.url);
       options.onAppealsRequest?.(url);
@@ -496,7 +507,7 @@ describe('TaLabPage appeals tab', () => {
     );
   });
 
-  it('shows the original TA judgement and evidence on the appeal card and inside the decision dialog', async () => {
+  it('shows the original TA judgement on the card and loads full submission code in the decision dialog', async () => {
     const user = userEvent.setup();
     const appealsRef = { current: makeInitialAppeals() };
 
@@ -516,12 +527,37 @@ describe('TaLabPage appeals tab', () => {
               submittedAt: '2026-12-01T10:00:00.000Z',
               constraint: { code: 'C1', text: 'Do not call std::sort.', deduction: 3 },
               verdict: 'unsure',
-              evidence: [{ line: 12, text: 'std::sort(a.begin(), a.end());' }],
+              evidence: [{ line: 2, text: 'std::sort(a.begin(), a.end());' }],
               source: 'model',
               unsureReason: 'model_unsure',
               decision: {
                 verdict: 'violation',
-                evidence: [{ line: 12, text: 'std::sort(a.begin(), a.end());' }],
+                evidence: [{ line: 2, text: 'std::sort(a.begin(), a.end());' }],
+                by: { id: 7, email: 'original-ta@leetkob.local' },
+                at: '2026-12-02T09:00:00.000Z',
+              },
+            },
+          ],
+        }),
+      ),
+      http.get('*/v1/submissions/401/review', () =>
+        HttpResponse.json({
+          submissionId: 401,
+          labId: 87,
+          student: { id: 1, email: 'alice@leetkob.local' },
+          submittedAt: '2026-12-01T10:00:00.000Z',
+          status: 'accepted',
+          code: '#if 0\nstd::sort(a.begin(), a.end());\n#endif\nint main() { return 0; }\n',
+          verdicts: [
+            {
+              constraint: { code: 'C1', text: 'Do not call std::sort.', deduction: 3 },
+              verdict: 'unsure',
+              evidence: [{ line: 2, text: 'std::sort(a.begin(), a.end());' }],
+              source: 'model',
+              unsureReason: 'model_unsure',
+              decision: {
+                verdict: 'violation',
+                evidence: [{ line: 2, text: 'std::sort(a.begin(), a.end());' }],
                 by: { id: 7, email: 'original-ta@leetkob.local' },
                 at: '2026-12-02T09:00:00.000Z',
               },
@@ -538,8 +574,7 @@ describe('TaLabPage appeals tab', () => {
     });
     expect(await within(aliceCard).findByText('Original TA judgement')).toBeInTheDocument();
     expect(within(aliceCard).getByText(/original-ta@leetkob.local/)).toBeInTheDocument();
-    expect(within(aliceCard).getByText('L12')).toBeInTheDocument();
-    expect(within(aliceCard).getByText('std::sort(a.begin(), a.end());')).toBeInTheDocument();
+    expect(within(aliceCard).getByText('L2')).toBeInTheDocument();
     expect(within(aliceCard).getByRole('link', { name: /Submission #401/ })).toHaveAttribute(
       'href',
       '/ta/submissions/401?constraint=C1',
@@ -548,6 +583,11 @@ describe('TaLabPage appeals tab', () => {
     await user.click(within(aliceCard).getByRole('button', { name: 'Accept' }));
     const dialog = await screen.findByRole('dialog');
     expect(within(dialog).getByText('Original TA judgement')).toBeInTheDocument();
+    expect(await within(dialog).findByText(/int main\(\) \{ return 0; \}/)).toBeInTheDocument();
     expect(within(dialog).getByText('std::sort(a.begin(), a.end());')).toBeInTheDocument();
+
+    // TA can flip decision inside the dialog after reading the code.
+    await user.click(within(dialog).getByRole('radio', { name: 'Reject' }));
+    expect(within(dialog).getByRole('heading', { name: 'Reject appeal' })).toBeInTheDocument();
   });
 });
