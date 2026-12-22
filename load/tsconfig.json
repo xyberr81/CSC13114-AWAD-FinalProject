@@ -1,0 +1,10 @@
+{
+  "extends": "../apps/api/tsconfig.json",
+  "compilerOptions": {
+    "allowJs": true,
+    "checkJs": true,
+    "strict": false,
+    "noUncheckedIndexedAccess": false
+  },
+  "include": ["*.js"]
+}

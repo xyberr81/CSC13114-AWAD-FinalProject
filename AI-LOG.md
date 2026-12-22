@@ -794,6 +794,38 @@ Not tested: the server itself.
 
 By hand: Ngọc chose Grafana on our server and approved the download of the images.
 
+## 2026-12-21: PA#5 — the load test script
+
+Tool: Claude Code (Opus 5.5).
+Asked for: 80 students who submit to one lab within 10 seconds, and the numbers the assignment lists.
+Kept:
+
+- The test uses the public API only, with a base URL and passwords. It never reads the database.
+- After a `429`, a `5xx` or a lost answer it sends again with the same `Idempotency-Key`.
+- The cost comes from the dashboard. Without its password the test prints `not measured`, not a guess.
+
+Rejected: one program for both the accounts and the test. The person who runs the test would need the
+password of an administrator.
+Changed, after the review by Bình:
+
+- The assistant looked for duplicates in the review queue, which shows only the latest submission of a
+  student. Against a stand-in server that stored one submission twice, the test said `0` and `PASSED`. It
+  now reads every submission of the lab by its id, and fails there.
+- One error in that last step ended the test before it printed anything. The report now comes in any case.
+- A status that the test did not know counted as a result. Only the six of the contract do now.
+
+Checked by running:
+
+- Against the stand-in server, the old and the new test side by side: a hidden duplicate, a `429` and a
+  refusal in the last step, an unknown status, and a TA who is not in the class.
+- On a development machine with the real sandbox and a fake model: 80 results in 174 seconds, 28 of them
+  judged within 60 seconds. The counts and the cost were the same as in the database. The output is in
+  `load/runs/2026-12-21-local.md`.
+
+Not tested: the deployed server and the real model.
+
+By hand: Ngọc approved the download of the Node image.
+
 ## 2026-12-21: contract — appeals, after Bình's review
 
 Tool: Claude Code (Claude Opus 5.5).

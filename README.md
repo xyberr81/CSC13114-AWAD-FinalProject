@@ -118,6 +118,7 @@ contract. A contract is changed only by its own pull request, never together wit
 │   │   └── vitest.config.ts # test projects: unit, contract, queue, sandbox
 │   └── web/                 # the frontend (PA#4 onwards; not started)
 ├── deploy/                  # the public deployment: Compose, systemd units, scripts, Grafana
+├── load/                    # the load test: 80 students submit within 10 seconds
 ├── eval/                    # the published dev set (never edited) and our own cases
 ├── Dockerfile.checker       # the checker image
 ├── .env.example             # every variable the app reads, without values
