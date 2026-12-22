@@ -4,7 +4,7 @@ import { and, eq, sql, type SQL } from 'drizzle-orm';
 import type { PgColumn } from 'drizzle-orm/pg-core';
 import type { FastifyRequest } from 'fastify';
 import { bearerToken, parseId, verifyToken } from './auth.js';
-import { classMembers, classes, labs, submissions, users } from './db/schema.js';
+import { appeals, classMembers, classes, labs, submissions, users } from './db/schema.js';
 import { verifyPassword } from './password.js';
 import { ProblemError } from './problem.js';
 import type { RouteDeps } from './routes/deps.js';
@@ -141,6 +141,30 @@ export function createAccess({ db, jwtSecret }: RouteDeps) {
     return row;
   }
 
+  /** An appeal on a submission of a lab in the caller's class, with that submission. */
+  async function appealOf(caller: Caller, raw: string | undefined) {
+    const id = parseId(raw);
+    const [row] = id
+      ? await db
+          .select({
+            id: appeals.id,
+            constraintId: appeals.constraintId,
+            submission: {
+              id: submissions.id,
+              labId: submissions.labId,
+              studentId: submissions.studentId,
+              status: submissions.status,
+            },
+          })
+          .from(appeals)
+          .innerJoin(submissions, eq(submissions.id, appeals.submissionId))
+          .innerJoin(labs, eq(labs.id, submissions.labId))
+          .where(and(eq(appeals.id, id), mayUse(labs.classId, caller)))
+      : [];
+    if (!row) throw notFound('appeal');
+    return row;
+  }
+
   function guard(roles: readonly Role[]): Guard<undefined>;
   function guard<T>(
     roles: readonly Role[],
@@ -167,7 +191,7 @@ export function createAccess({ db, jwtSecret }: RouteDeps) {
     };
   }
 
-  return { guard, accountOf, confirmPassword, classesOf, classOf, labOf, submissionOf };
+  return { guard, accountOf, confirmPassword, classesOf, classOf, labOf, submissionOf, appealOf };
 }
 
 export type Access = ReturnType<typeof createAccess>;

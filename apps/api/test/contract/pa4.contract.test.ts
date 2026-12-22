@@ -424,6 +424,7 @@ describe('PA4 §4 what the student sees', () => {
           evidence: [{ line: 3, text: '  return 0;' }],
         },
       ],
+      appealsUntil: expect.stringMatching(/Z$/) as string, // appeals.md §2.2
     });
   });
 
@@ -447,7 +448,7 @@ describe('PA4 §4 what the student sees', () => {
 
     expect((await marksOf(id, w.a.student))?.score).toBe(0);
     expect(await marksOf(old, w.a.student)).toBeNull();
-    expect(await marksOf(wrong, peer)).toEqual({ score: 0, deductions: [] });
+    expect(await marksOf(wrong, peer)).toMatchObject({ score: 0, deductions: [] });
   });
 });
 

@@ -1,12 +1,15 @@
 # LeeTKOB API: account and class administration, contract, version 1
 
-LeeTKOB, 2026-12-21, proposed
+LeeTKOB, 2026-12-21
 
 This file adds six endpoints to [pa3-api.md](pa3-api.md). With pa3-api.md alone an admin can create
 an account or a class and add a TA, but cannot list accounts, see who is in a class, or undo a
 mistake, and nobody can change a password. Contract tests named `Admin §…` check an implementation
 against this file. §1 of pa3-api.md (checks in order, roles, problem details) applies to every
-endpoint here.
+endpoint here, with one exception. There a `403` tells nothing about the resource. Here an admin also
+gets `403`, at check 6, when the account is an admin's (§1.2) or the member is a student (§2.3). It
+tells them nothing new: an admin can read every role in §1.1 and every member in §2.2. A TA and a
+student still get their `403` before the resource is looked up.
 
 Problem type added by this file:
 
@@ -40,7 +43,7 @@ Problem type added by this file:
 A bad value is a `validation` problem whose entry has `parameter` instead of `pointer`; every bad
 parameter is listed.
 
-Order: newest first, by id descending. `200`:
+Order: newest first, by id descending, so that an account just created is on the first page. `200`:
 
 ```json
 {
@@ -82,10 +85,10 @@ Otherwise `204` without a body. From then on, login accepts the new password and
 
 The server logs each change: the id of the admin, the id of the account and the time, never the
 password. An admin who signs in with a password they set acts under that account's name, and this line
-is the trace of it.
+is the trace of it. The line cannot be seen over HTTP: its test reads the log of the server.
 
 Tokens issued before the change stay valid until their `exp`, at most 8 hours after login
-(pa3-api.md §2.1).
+(pa3-api.md §2.1). §1.4 says what that means.
 
 ### 1.3 `PUT /v1/me/password`
 
@@ -98,7 +101,21 @@ replaces it with one the admin does not know.
 | `newPassword`     | required, string, 8 to 200 characters (pa3-api.md §2.3) |
 
 `currentPassword` is wrong → `422 wrong-password`, and nothing changes. Otherwise `204` without a
-body. Login and older tokens then behave as in §1.2, so the caller stays signed in.
+body. Login and older tokens then behave as in §1.2, so the caller stays signed in, and so does anyone
+else who has a token of the account (§1.4).
+
+### 1.4 Known risks
+
+This version accepts two risks:
+
+- A new password does not end a session. Somebody with a stolen token, or an admin who signed in
+  with a password they set, can go on using the account after its owner changes the password, for up to
+  8 hours after that login. To end these sessions, the server would have to store when each password
+  changed and refuse older tokens.
+- Nothing limits the attempts on `wrong-password`. Somebody at an open session, or with a stolen
+  token, can guess the password of its account through §1.3, and an admin's also through §1.2. Login has
+  no limit either (pa3-api.md §8). When it gets one, each `wrong-password` must count as a failed login of
+  the caller, or the limit can be avoided here.
 
 ## 2. Classes
 
@@ -127,13 +144,17 @@ A class without members is `200` with no items. The list is not paged: it is one
 ### 2.3 `DELETE /v1/classes/{classId}/members/{userId}`
 
 `admin` only; TA and student → `403`. No such class, or `userId` is not a member of it → `404`, so a
-second identical request is `404`. The member is a student → `403 forbidden`: an admin adds and removes
-TAs, not students (pa3-api.md §3.3).
+second identical request is `404`. A client that repeats the request because the answer was lost can look
+in §2.2 whether the TA is gone. The member is a student → `403 forbidden` (pa3-api.md §1, check 6): an
+admin adds and removes TAs, not students (pa3-api.md §3.3).
 
 `204` without a body, and no request body is read. The removed TA loses access to the class, its labs
 and its review queue from their next request. Their account, their other classes, and the labs and
-decisions they made stay. The last TA of a class may be removed. Adding the TA again
-(pa3-api.md §3.3) gives the access back.
+decisions they made stay. Adding the TA again (pa3-api.md §3.3) gives the access back.
+
+The last TA of a class may be removed. Until an admin adds another, nobody can add students to the
+class, decide a verdict or publish its labs: an admin may do none of these (pa3-api.md §3.3,
+[pa4-human-gate.md](pa4-human-gate.md) §2 and §3).
 
 ## 3. Non-goals
 
@@ -144,9 +165,9 @@ decisions they made stay. The last TA of a class may be removed. Adding the TA a
 - Removing a student from a class.
 - Password reset by email.
 
-## 4. Proposed, for the reviewer to settle
+## 4. Decisions the FAQ leaves to us
 
-The FAQ says who creates classes and accounts and who adds members (FAQ-01). It does not decide these:
+The FAQ says who creates classes and accounts and who adds members (FAQ-01). We decided the rest:
 
 1. A TA of the class may list its members, because the TA adds its students (FAQ-01) and has no other
    way to see who is already in.

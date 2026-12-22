@@ -40,8 +40,15 @@ export function createAnthropicClient({
   retryDelayMs = 1000,
 }: AnthropicOptions): ModelClient {
   // The key and the address are given, so no ANTHROPIC_* variable or profile is used. Retries are
-  // done below, where a spend-limit 429 is told apart from a busy one.
-  const client = new Anthropic({ apiKey, baseURL: BASE_URL, maxRetries: 0, fetch });
+  // done below, where a spend-limit 429 is told apart from a busy one. The SDK's own tracing would
+  // send our trace id to the provider.
+  const client = new Anthropic({
+    apiKey,
+    baseURL: BASE_URL,
+    maxRetries: 0,
+    fetch,
+    openTelemetry: false,
+  });
 
   const send = async ({ system, prompt, schema, signal }: ModelRequest): Promise<ModelReply> => {
     const { data, request_id } = await client.messages

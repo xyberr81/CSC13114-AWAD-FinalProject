@@ -2,6 +2,7 @@ import { LogOut } from 'lucide-react';
 import { Link, Outlet, useNavigate } from 'react-router';
 import { requireAuthMiddleware, sessionContext } from '~/auth/middleware';
 import { clearSession, type UserRole } from '~/auth/session';
+import { AppFooter } from '~/components/app-footer';
 import { Badge, type BadgeTone } from '~/components/ui/badge';
 import { Button } from '~/components/ui/button';
 import { ThemeButton } from '~/components/ui/theme-button';
@@ -77,6 +78,8 @@ export default function AppShell({ loaderData }: Route.ComponentProps) {
       <main className="mx-auto max-w-6xl px-4 py-8 sm:px-6">
         <Outlet context={{ user }} />
       </main>
+
+      <AppFooter />
     </div>
   );
 }

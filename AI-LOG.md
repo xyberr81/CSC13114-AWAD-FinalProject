@@ -623,6 +623,188 @@ Rejected: local-only findings and attacks that broke only on the `pa3` tag when 
 
 By hand: contacted the target team, approved the attack list before requests were sent, and decided to keep only live-verified attacks when merging into #45.
 
+## 2026-12-15: web — student pages
+
+Tool: Claude Code (Claude Opus 5.5).
+Asked for: the student slice of `apps/web` on the API as it is: a class's labs, a lab with its submit form, and a submission's result and mark.
+Kept: `/student/classes/:classId`, `/student/labs/:labId` and `/student/submissions/:submissionId` under the student layout's role guard; class cards link there for students only. One `Idempotency-Key` per attempt, reused on a retry and renewed when the code changes (post-lab-submissions.md §4.1); the result page polls every 1.5 s while the status is `queued` or `judging`; the mark shows only `marks` from the API, so a student never sees `pass`, `unsure` or a TA decision (FAQ-08). Eleven Vitest/MSW tests. Checked by hand on a throw-away stack with a judge worker (`MODEL_OFF=1`): submit, judged `accepted` in about 5 s, TA decisions and Publish through the API, then the student's 7/10 with the evidence line.
+Changed:
+
+- The first submit test typed `'int main() {{}}'`; user-event reads `{{` as `{` but `}` as itself, so the body had an extra `}`. Fixed the typed string, not the assertion.
+- A closed lab first showed an empty, disabled editor; it now shows no form, except when the server answers `409 lab-closed` mid-submit, so the typed code can still be copied.
+
+Rejected: copying `/mock/student`, which shows `pass` verdicts, "TA decision" labels and TA notes to the student (FAQ-08).
+
+By hand: the API has no list of a student's own submissions yet, so the lab page lists those made from this browser (`localStorage`) until `GET /v1/labs/{labId}/submissions` exists. Appeals and real-time push wait for the API.
+
+## 2026-12-15: contract — appeals
+
+Tool: Claude Code (Claude Opus 5.5).
+Asked for: a contract for appeals that the student pages can be built against before the API exists, open for Bình to settle in review.
+Kept: `docs/contract/appeals.md`. The rules come from the product owners' FAQ-12, FAQ-13 and FAQ-14 (one appeal per deduction, after Publish, within 7 days, a reason from both sides, no reopening, the score changes at once); §6 lists the five choices the FAQ leaves open.
+Changed: the first draft answered an unknown `constraintCode` with `404`; it is a body field, not a path, so it is `409 not-deducted` like any other code that is not a deduction.
+Rejected: guessing the appeal rules before reading the FAQ; the first plan had them as open questions for Bình, and FAQ-13 and FAQ-14 already answer them.
+By hand: Bình decides the points of §6 in review.
+
+## 2026-12-21: PA#5 — one log format, and an email found in the old one
+
+Tool: Claude Code (Opus 5.5).
+Asked for: structured logs in the API and both workers, to follow one submission by its id, without
+anything that identifies a student.
+Kept:
+
+- `src/log.ts`, used by the API and the workers; one line per step of a submission.
+- Errors are logged by a list of named fields. A probe with the database down showed that the API wrote
+  the email of a login into its log: Drizzle puts the parameters of a failed query in the message and
+  the stack. The same would have happened to submitted code and to prompts.
+- `buildApp` sets the log options itself, so a caller cannot leave them out.
+- `pino` declared in `apps/api/package.json`: the version Fastify already installs. `npm install`
+  rewrote unrelated lines of `package-lock.json`; they were put back, and `npm ci` accepts the file.
+
+Checked by running: the tests, the same tests with each of four rules of the filter removed (each
+time at least one fails), and the built API and review worker.
+
+Not tested: the commands of the README section on the server.
+
+By hand: Ngọc approved declaring `pino`.
+
+## 2026-12-21: PA#5 — one trace from the request to the verdicts
+
+Tool: Claude Code (Opus 5.5).
+Asked for: a trace that follows a submission through the queue, the judge, the review and the model
+calls.
+Kept:
+
+- pg-boss carries the trace with the job by itself (`propagateContext`), so there is no field of our own
+  in the job.
+- Our own spans for the rest, in `src/trace.ts`, and the `traceId` in every log line of a submission.
+- One filter for everything that leaves the process, in `src/telemetry.ts`: a list of allowed
+  attributes, no events, no error messages. Reading the libraries showed why: pg-boss copies the message
+  of a failed job into its span, and an environment variable makes the Anthropic SDK write prompts.
+- The Anthropic SDK also sends our trace id with each request; its tracing is off during a call.
+
+Rejected: the automatic instrumentations of OpenTelemetry. They add a span per hook and per query, and
+more places to filter.
+Changed: the first real run had no spans from the workers. The tests passed, because they start the
+telemetry themselves; `worker/main.ts` did not. Found by running the three processes, not by a test.
+
+Checked by running: the tests, and the built API and both workers as three processes with the real
+sandbox and a small collector: one trace across all three, with no email, code, password or lab text in
+it. With the collector stopped, the next submission was still judged.
+
+Not done: a span for the hard rules. It needs a change in `review/review.ts`, which its author has to
+agree to. Not tested: a call to the real model with tracing on.
+
+By hand: Ngọc approved the OpenTelemetry packages.
+
+## 2026-12-21: PA#5 — metrics of the API and the workers
+
+Tool: Claude Code (Opus 5.5).
+Asked for: the numbers for the dashboard and the alerts: requests and errors, the queue, the judge, the
+model calls, `unsure`, and the cost next to its cap.
+Kept:
+
+- One file, `src/metrics.ts`, with every metric and label. It is not registered globally, because
+  pg-boss would then send metrics of its own.
+- The API reports the queue. On 24 November the worker was the broken part, so it should not be the one
+  that reports.
+
+Rejected: measuring how long a job has waited since its last attempt. A job that keeps failing would
+always look young, and that is what happened on 24 November.
+Changed: the time to a result is never below zero. The clock of the database was ahead of the clock of
+the worker on the development machine, and the histogram dropped such a submission without an error. A
+test found it.
+
+Also changed: an export gives up after 3 seconds. With the collector stopped, a process took 8 seconds to
+stop, and Docker ends a container after 10.
+
+Checked by running: the tests, and the built API and both workers with the real sandbox, sending to
+Prometheus in `grafana/otel-lgtm`: 3 submissions, 3 results counted. Not tested: a real model call.
+
+By hand: Ngọc approved the two packages and the download of the image.
+
+## 2026-12-21: PA#5 — the web app on the server, and a version on every build
+
+Tool: Claude Code (Opus 5.5).
+Asked for: serve the web app from the deployed address, show which commit is running, and write down
+how to roll back.
+Kept:
+
+- Caddy serves `apps/web/build/client` and sends only `/v1` and `/docs` to the API; a missing file in
+  `/assets` is a 404, not `index.html`.
+- `GET /v1/version` and the footer of the web app, with their tests; `deploy.sh` fails when the API
+  does not answer the commit it deployed.
+- Caddy mounts directories, not the Caddyfile or `build/client`: git and the build replace those two,
+  and a mount of either would keep showing the old one.
+
+Checked by running: the Compose file with test settings on one machine (routes, sign-in, footer, the
+version check with a right and a wrong commit), and `caddy reload` right after a start, after the
+files were replaced, and with a broken Caddyfile (exit 1, the old configuration stays).
+
+Not tested: `deploy.sh` as a whole and a rollback, which need the server. The first deployment still
+runs the previous `deploy.sh`, so it shows `unknown` and `dev` until the next one.
+
+On Windows, three tests of `checker.test.ts` (path separators) and one contract test (a body over
+512 KiB, `ECONNRESET`) fail. The contract test fails the same way on `main`; none of the code they
+test was changed.
+
+By hand: Ngọc approved the design before the code was written.
+
+## 2026-12-21: PA#5 — dashboard, SLO and alerts
+
+Tool: Claude Code (Opus 5.5).
+Asked for: a dashboard for the numbers and traces, a read-only account, one SLO and an alert for it.
+Kept:
+
+- `grafana/otel-lgtm` in our Compose file, held to 1.2 GB. Nothing depends on it.
+- Data sources, dashboards and alerts as files in `deploy/grafana/`, so they are reviewed like code.
+- Two alerts. The SLO only counts submissions that have a result, so a worker that fails every job would
+  not break it. The age of the oldest job covers that case.
+
+Rejected: Grafana Cloud. The data would leave our server and the lecturer would need an invitation.
+Changed:
+
+- The image lets anyone in as an administrator. That is off, and `deploy.sh` makes the passwords.
+- The image stores profiles of itself all day. That is off, or it would fill the disk.
+- Prometheus counts a counter that starts at 3 as no increase, so the first results after a deployment
+  would be missing from the SLO. A feature flag fixes it.
+- Grafana kept showing the old dashboard after a change, so each deployment tells it to read the files.
+
+Checked by running, on a development machine with the real sandbox and a fake model:
+
+- 45 submissions at once with one judge: the SLO alert fired after 95 seconds, at 63% in time.
+- A judge that cannot use Docker, as on 24 November: the job alert fired after 145 seconds.
+- Memory of the container: 968 MiB at most.
+- Through Caddy with HTTPS: `viewer` logs in, sees the dashboard and cannot save it. Without Grafana the
+  web app still answers.
+
+Not tested: the server itself.
+
+By hand: Ngọc chose Grafana on our server and approved the download of the images.
+
+## 2026-12-21: contract — appeals, after Bình's review
+
+Tool: Claude Code (Claude Opus 5.5).
+Asked for: the changes Bình requested on #50, each checked against the contracts before it was made.
+Kept: all five. `appeal-exists` is checked before `not-deducted`; an identical repeat of a decision is `200`; what several requests at the same time get (one `201`, one decision); lengths count code points after trimming; pa4-human-gate.md §4 names the exception for an accepted appeal.
+Changed: nothing in the rules that come from the FAQ.
+Rejected: renaming the decision's `status` to `verdict` to match pa4-human-gate.md §2.1: it is the next status of the appeal, and a verdict is `pass`, `violation` or `unsure`. §3.2 now says so.
+By hand: Bình reviews #50 again.
+
+## 2026-12-21: API — appeals
+
+Tool: Claude Code (Claude Opus 5.5).
+Asked for: the API of `docs/contract/appeals.md` (#50), contract tests first.
+Kept: `POST /v1/submissions/{id}/appeals`, `GET /v1/labs/{id}/appeals`, `PUT /v1/appeals/{id}/decision`, and `appeals` and `marks.appealsUntil` in the student's submission. One table: a decided appeal never changes, so an accepted one is also the log of its score change (who, when, before, after). A unique constraint keeps one appeal per deduction; decisions on one submission take turns on a row lock.
+Changed:
+
+- The code refused a `constraintCode` of only spaces as a second error on the same field; the contract asks for 1–20 characters, nothing more. A contract test caught it, and the code was fixed.
+- The student's submission reads the appeals before the marks. The other way round, a page that stops polling once nothing is pending could show an accepted appeal next to the old score.
+
+Checked: the 37 new tests failed before the code. With the row lock, the conflict clause, the accepted-appeal filter, the rule order, the identical repeat or the 7-day window removed in turn, at least one test fails each time.
+Rejected: a separate score log table; nothing else changes a mark after Publish yet.
+By hand: Bình or Ngọc reviews the pull request.
+
 ## 2026-12-21: PA#6 — the API of the admin screens
 
 Tool: Claude Code (Opus 5.5).
@@ -643,3 +825,17 @@ Checked by breaking the code on purpose, 11 ways (no password confirmation, the 
 line, students removable): each time at least one test failed.
 
 By hand: Ngọc approved the contract and each part before it was committed.
+
+## 2026-12-22: web — review fixes for the student pages
+
+Tool: Claude Code (Claude Opus 5.5).
+Asked for: fix what Bình's review of #49 found.
+Kept: tests first, each seen failing on the old code, then the fixes. The result page stops asking once a read fails; the lab page decides once, at load, whether to show the form, so a deadline that passes while typing disables it and keeps the code; a file over 256 KiB is refused before it is read; deadlines name their time zone and are open at the deadline itself, as on the server; the mark card says "Not published yet" only when the lab has answered.
+Changed:
+
+- The test for a failed re-read of the lab first passed on the old code, because it looked before the page had rendered again. It now waits for that render, and failed until the fix.
+- The first typecheck failed on `state.data` being possibly undefined; the poll condition was corrected.
+
+Rejected: refusing files over 65 536 bytes. The limit is in characters, and a file with Vietnamese comments can be larger than that and still be valid.
+
+By hand: the shared open/closed helper and the shared statement renderer wait for #53, which is not merged yet.

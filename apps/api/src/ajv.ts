@@ -45,6 +45,20 @@ const text: Check<string> = (mode, data, _parent, cxt) => {
   return report(text, 'x-text', errors, cxt?.instancePath);
 };
 
+/** The length after trimming, in code points, is between the two numbers of the schema. */
+const trimmedLength: Check<string> = (range, data, _parent, cxt) => {
+  const [min, max] = range as [number, number];
+  const length = [...data.trim()].length;
+  return report(
+    trimmedLength,
+    'x-trimmed-length',
+    length >= min && length <= max
+      ? []
+      : [['', `must have ${min} to ${max} characters, not counting whitespace at both ends`]],
+    cxt?.instancePath,
+  );
+};
+
 const RFC3339 =
   /^(\d{4})-(\d{2})-(\d{2})[Tt](\d{2}):(\d{2}):(\d{2})(?:\.\d+)?(?:[Zz]|[+-]([01]\d|2[0-3]):[0-5]\d)$/;
 const MIN_INSTANT = Date.UTC(1, 0, 1);
@@ -124,6 +138,13 @@ export const keywords = [
     schemaType: 'string' as const,
     errors: true,
     validate: text,
+  },
+  {
+    keyword: 'x-trimmed-length',
+    type: 'string' as const,
+    schemaType: 'array' as const,
+    errors: true,
+    validate: trimmedLength,
   },
   {
     keyword: 'x-instant',

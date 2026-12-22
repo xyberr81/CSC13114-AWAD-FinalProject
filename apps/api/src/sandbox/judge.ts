@@ -1,5 +1,6 @@
 // Compiles and runs one submission against its lab's tests. No database, no queue: the judge job
 // passes the data in and stores what comes back.
+import { inSpan } from '../trace.js';
 import { runInSandbox, sandboxFlags, START_MARK, type SandboxOutcome } from './docker.js';
 
 // Same values as the enums in db/schema.ts (a unit test compares them).
@@ -160,18 +161,18 @@ export function statusOf(
 export const judge: Judge = async (code, tests, limits) => {
   if (tests.length === 0) throw new Error('A lab without tests cannot be judged');
 
-  const program = await compile(code);
+  const program = await inSpan('compile', {}, () => compile(code));
   if (program === null) return { status: 'compile_error', tests: [] };
 
   const results: JudgeTestResult[] = [];
   for (const test of tests) {
-    const outcome = await runProgram(program, test.input, limits);
-    results.push({
-      testId: test.id,
-      status: statusOf(outcome, test.expectedOutput, limits),
-      timeMs: outcome.wallMs,
-      memoryKb: null,
+    const result = await inSpan('run test', { 'leetkob.test_id': test.id }, async (span) => {
+      const outcome = await runProgram(program, test.input, limits);
+      const status = statusOf(outcome, test.expectedOutput, limits);
+      span.setAttribute('leetkob.status', status);
+      return { testId: test.id, status, timeMs: outcome.wallMs, memoryKb: null };
     });
+    results.push(result);
   }
   return {
     status: results.find((r) => r.status !== 'accepted')?.status ?? 'accepted',

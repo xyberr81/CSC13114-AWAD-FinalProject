@@ -18,9 +18,9 @@ import { ProblemError, type ProblemFieldError } from '../problem.js';
 import { responses } from '../schemas.js';
 import type { RouteDeps } from './deps.js';
 
-const MAX_PAGE = 2_147_483_647;
-const MAX_PAGE_SIZE = 100;
-const DEFAULT_PAGE_SIZE = 20;
+export const MAX_PAGE = 2_147_483_647;
+export const MAX_PAGE_SIZE = 100;
+export const DEFAULT_PAGE_SIZE = 20;
 
 interface QueueRoute {
   Querystring: { page?: string; pageSize?: string };
@@ -89,11 +89,16 @@ const reviewSchema = {
   },
 } as const;
 
-/** Check 5 of §1 for the query: both parameters are checked, and every bad one is listed. */
-function readPaging(query: QueueRoute['Querystring']) {
-  const page = query.page === undefined ? 1 : parseDigits(query.page, MAX_PAGE);
-  const pageSize =
-    query.pageSize === undefined ? DEFAULT_PAGE_SIZE : parseDigits(query.pageSize, MAX_PAGE_SIZE);
+/** `page` and `pageSize` of a list, each null if it is bad. */
+export function readPage(query: QueueRoute['Querystring']) {
+  return {
+    page: query.page === undefined ? 1 : parseDigits(query.page, MAX_PAGE),
+    pageSize:
+      query.pageSize === undefined ? DEFAULT_PAGE_SIZE : parseDigits(query.pageSize, MAX_PAGE_SIZE),
+  };
+}
+
+export function pagingErrors({ page, pageSize }: ReturnType<typeof readPage>) {
   const errors: ProblemFieldError[] = [];
   if (page === null) {
     errors.push({
@@ -107,7 +112,14 @@ function readPaging(query: QueueRoute['Querystring']) {
       detail: `must be an integer from 1 to ${MAX_PAGE_SIZE}, in digits`,
     });
   }
+  return errors;
+}
+
+/** Check 5 of §1 for the query: both parameters are checked, and every bad one is listed. */
+function readPaging(query: QueueRoute['Querystring']) {
+  const { page, pageSize } = readPage(query);
   if (page === null || pageSize === null) {
+    const errors = pagingErrors({ page, pageSize });
     const n = errors.length;
     throw new ProblemError(
       'validation',
