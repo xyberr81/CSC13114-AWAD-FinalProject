@@ -8,6 +8,7 @@ import TaLabPage from '~/routes/ta/lab';
 import {
   APPEAL_RESPONSE_MAX,
   appealResponseLength,
+  computeAppealScoreChange,
   validateAppealResponse,
   type TaAppealItem,
 } from '~/routes/ta/_components/lab/appeals';
@@ -166,6 +167,18 @@ describe('appealResponseLength and validateAppealResponse', () => {
     expect(validateAppealResponse('😀')).toBeNull();
     expect(validateAppealResponse('😀'.repeat(APPEAL_RESPONSE_MAX))).toBeNull();
     expect(validateAppealResponse('😀'.repeat(APPEAL_RESPONSE_MAX + 1))).toMatch(/2,000/);
+  });
+
+  it('computes score changes with 0 floor and prior accepted appeals', () => {
+    const verdicts = [
+      { constraint: { code: 'C1', deduction: 6 }, verdict: 'violation', decision: null },
+      { constraint: { code: 'C2', deduction: 6 }, verdict: 'violation', decision: null },
+    ];
+    expect(computeAppealScoreChange(verdicts, new Set(), 'C1')).toEqual({ before: 0, after: 4 });
+    expect(computeAppealScoreChange(verdicts, new Set(['C2']), 'C1')).toEqual({
+      before: 4,
+      after: 10,
+    });
   });
 });
 
@@ -593,7 +606,13 @@ describe('TaLabPage appeals tab', () => {
       within(dialog).getByText('Choose whether to accept or reject this appeal.'),
     ).toBeInTheDocument();
 
+    await user.click(within(dialog).getByRole('radio', { name: 'Accept' }));
+    expect(await within(dialog).findByText('Score')).toBeInTheDocument();
+    expect(within(dialog).getByText('7')).toBeInTheDocument();
+    expect(within(dialog).getByText('10')).toBeInTheDocument();
+
     await user.click(within(dialog).getByRole('radio', { name: 'Reject' }));
+    expect(within(dialog).getByText('(unchanged)')).toBeInTheDocument();
     expect(within(dialog).getByRole('button', { name: 'Reject appeal' })).toBeInTheDocument();
   });
 });

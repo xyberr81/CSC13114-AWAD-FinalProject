@@ -1,5 +1,6 @@
 import type { paths } from '~/api/schema';
 import type { BadgeTone } from '~/components/ui/badge';
+import { effectiveVerdict, type VerdictLike } from '../shared/domain';
 
 type LabAppealsResponse =
   paths['/v1/labs/{labId}/appeals']['get']['responses'][200]['content']['application/json'];
@@ -37,4 +38,33 @@ export function validateAppealResponse(response: string): string | null {
 export function normalizeAppealStatus(raw?: string | null): AppealStatus {
   if (raw === 'pending' || raw === 'accepted' || raw === 'rejected') return raw;
   return 'pending';
+}
+
+export interface ScoreVerdictLike extends VerdictLike {
+  constraint?: { code?: string; deduction?: number };
+}
+
+/**
+ * Computes the student's published mark before and after accepting an appeal on `appealedCode`,
+ * following FAQ-11 (`max(0, 10 - sum of remaining deductions)`).
+ */
+export function computeAppealScoreChange(
+  verdicts: readonly ScoreVerdictLike[],
+  acceptedCodes: ReadonlySet<string>,
+  appealedCode: string,
+): { before: number; after: number } {
+  let activeDeductions = 0;
+  let appealedDeduction = 0;
+  for (const item of verdicts) {
+    const code = item.constraint?.code;
+    const deduction = item.constraint?.deduction ?? 0;
+    if (!code || acceptedCodes.has(code)) continue;
+    if (effectiveVerdict(item).kind !== 'violation') continue;
+    activeDeductions += deduction;
+    if (code === appealedCode) appealedDeduction = deduction;
+  }
+  return {
+    before: Math.max(0, 10 - activeDeductions),
+    after: Math.max(0, 10 - (activeDeductions - appealedDeduction)),
+  };
 }

@@ -29,6 +29,7 @@ import {
   APPEAL_RESPONSE_MAX,
   APPEAL_STATUS_META,
   appealResponseLength,
+  computeAppealScoreChange,
   normalizeAppealStatus,
   validateAppealResponse,
   type AppealDecisionStatus,
@@ -65,6 +66,15 @@ export function AppealDecisionDialog({
     '/v1/submissions/{submissionId}/review',
     { params: { path: { submissionId } } },
     { enabled: open && Boolean(submissionId) },
+  );
+  const reviewLabId = reviewQuery.data?.labId !== undefined ? String(reviewQuery.data.labId) : '';
+  const acceptedAppealsQuery = $api.useQuery(
+    'get',
+    '/v1/labs/{labId}/appeals',
+    { params: { path: { labId: reviewLabId }, query: { status: 'accepted', pageSize: '100' } } },
+    {
+      enabled: open && Boolean(reviewLabId) && normalizeAppealStatus(appeal?.status) === 'pending',
+    },
   );
 
   const [wasOpen, setWasOpen] = useState(open);
@@ -142,6 +152,27 @@ export function AppealDecisionDialog({
     : (judgementSource?.source ?? 'checker');
   const sourceCode = review?.code ?? '';
   const totalLines = sourceCode ? codeLines(sourceCode).length : 0;
+  const acceptedAppeals = acceptedAppealsQuery.data;
+  const acceptedAppealsComplete =
+    Boolean(acceptedAppeals) &&
+    (acceptedAppeals?.total ?? 0) <= (acceptedAppeals?.items?.length ?? 0);
+  const scoreChange =
+    isPendingAppeal &&
+    review?.verdicts &&
+    review.verdicts.length > 0 &&
+    appeal?.constraint?.code &&
+    acceptedAppealsComplete
+      ? computeAppealScoreChange(
+          review.verdicts,
+          new Set(
+            (acceptedAppeals?.items ?? [])
+              .filter((item) => item.submissionId === appeal.submissionId)
+              .map((item) => item.constraint?.code)
+              .filter((c): c is string => Boolean(c)),
+          ),
+          appeal.constraint.code,
+        )
+      : null;
   const submissionHref =
     appeal?.submissionId !== undefined
       ? `/ta/submissions/${appeal.submissionId}${
@@ -298,6 +329,23 @@ export function AppealDecisionDialog({
                     </SegmentedControl>
                     {decisionError ? (
                       <p className="text-xs font-medium text-danger">{decisionError}</p>
+                    ) : null}
+                    {scoreChange && (isAccept || isReject) ? (
+                      <p className="flex items-center gap-2 font-mono text-xs text-muted tabular-nums">
+                        <span>Score</span>
+                        {isAccept ? (
+                          <span>
+                            <span className="text-foreground">{scoreChange.before}</span>
+                            <span className="mx-1.5 text-muted">→</span>
+                            <span className="font-semibold text-success">{scoreChange.after}</span>
+                          </span>
+                        ) : (
+                          <span>
+                            <span className="text-foreground">{scoreChange.before}</span>
+                            <span className="ml-1.5 text-muted">(unchanged)</span>
+                          </span>
+                        )}
+                      </p>
                     ) : null}
                   </div>
 
