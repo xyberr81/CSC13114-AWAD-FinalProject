@@ -1,0 +1,79 @@
+# The two alerts. The dashboard shows when they fired.
+apiVersion: 1
+
+groups:
+  - orgId: 1
+    name: leetkob
+    folder: LeeTKOB
+    interval: 30s
+    rules:
+      - uid: slo-judge-60s
+        title: 'SLO missed: less than 95% judged within 60 s'
+        condition: C
+        for: 0s
+        # Nobody submitted anything.
+        noDataState: OK
+        execErrState: Error
+        dashboardUid: leetkob
+        panelId: 22
+        labels:
+          severity: warning
+        annotations:
+          __dashboardUid__: leetkob
+          __panelId__: '22'
+          summary: >-
+            {{ with $values.A }}In the last 30 minutes, {{ printf "%.1f" .Value }}% of the submissions
+            had their judge result within 60 seconds. {{ end }}The SLO is 95%.
+        data:
+          - refId: A
+            relativeTimeRange: { from: 1800, to: 0 }
+            datasourceUid: prometheus
+            model:
+              refId: A
+              instant: true
+              expr: >-
+                100 * sum(increase(leetkob_submission_time_to_result_seconds_bucket{le="60"}[30m]))
+                / (sum(increase(leetkob_submission_time_to_result_seconds_count[30m])) > 0)
+          - refId: C
+            datasourceUid: __expr__
+            model:
+              refId: C
+              type: threshold
+              expression: A
+              conditions:
+                - evaluator: { type: lt, params: [95] }
+
+      - uid: oldest-job-2m
+        title: 'A job is not finished after 2 minutes'
+        condition: C
+        for: 0s
+        # The API reports this number, 0 for an empty queue: without it, the API is down.
+        noDataState: Alerting
+        execErrState: Error
+        dashboardUid: leetkob
+        panelId: 21
+        labels:
+          severity: critical
+        annotations:
+          __dashboardUid__: leetkob
+          __panelId__: '21'
+          summary: >-
+            {{ if $values.A }}The oldest {{ $labels.messaging_destination_name }} job was sent
+            {{ printf "%.0f" $values.A.Value }} seconds ago. Look for "job failed" in the log of its
+            worker.{{ else }}The API has sent no numbers for 5 minutes. Look at its log.{{ end }}
+        data:
+          - refId: A
+            relativeTimeRange: { from: 300, to: 0 }
+            datasourceUid: prometheus
+            model:
+              refId: A
+              instant: true
+              expr: max by (messaging_destination_name) (leetkob_queue_oldest_job_age_seconds)
+          - refId: C
+            datasourceUid: __expr__
+            model:
+              refId: C
+              type: threshold
+              expression: A
+              conditions:
+                - evaluator: { type: gt, params: [120] }
