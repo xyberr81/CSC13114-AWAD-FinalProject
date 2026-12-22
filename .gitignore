@@ -1,6 +1,8 @@
 node_modules/
 dist/
 build/
+build-next/
+build-old/
 .react-router/
 coverage/
 *.log
@@ -9,6 +11,8 @@ coverage/
 .env
 .env.*
 !.env.example
+# the marking accounts go in the zip, never in git
+ACCESS.md
 
 # Claude Code: per-machine settings, and worktrees made for subagents
 .claude/settings.local.json

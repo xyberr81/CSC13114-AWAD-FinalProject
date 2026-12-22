@@ -632,6 +632,142 @@ Changed: the first draft answered an unknown `constraintCode` with `404`; it is 
 Rejected: guessing the appeal rules before reading the FAQ; the first plan had them as open questions for Bình, and FAQ-13 and FAQ-14 already answer them.
 By hand: Bình decides the points of §6 in review.
 
+## 2026-12-21: PA#5 — one log format, and an email found in the old one
+
+Tool: Claude Code (Opus 5.5).
+Asked for: structured logs in the API and both workers, to follow one submission by its id, without
+anything that identifies a student.
+Kept:
+
+- `src/log.ts`, used by the API and the workers; one line per step of a submission.
+- Errors are logged by a list of named fields. A probe with the database down showed that the API wrote
+  the email of a login into its log: Drizzle puts the parameters of a failed query in the message and
+  the stack. The same would have happened to submitted code and to prompts.
+- `buildApp` sets the log options itself, so a caller cannot leave them out.
+- `pino` declared in `apps/api/package.json`: the version Fastify already installs. `npm install`
+  rewrote unrelated lines of `package-lock.json`; they were put back, and `npm ci` accepts the file.
+
+Checked by running: the tests, the same tests with each of four rules of the filter removed (each
+time at least one fails), and the built API and review worker.
+
+Not tested: the commands of the README section on the server.
+
+By hand: Ngọc approved declaring `pino`.
+
+## 2026-12-21: PA#5 — one trace from the request to the verdicts
+
+Tool: Claude Code (Opus 5.5).
+Asked for: a trace that follows a submission through the queue, the judge, the review and the model
+calls.
+Kept:
+
+- pg-boss carries the trace with the job by itself (`propagateContext`), so there is no field of our own
+  in the job.
+- Our own spans for the rest, in `src/trace.ts`, and the `traceId` in every log line of a submission.
+- One filter for everything that leaves the process, in `src/telemetry.ts`: a list of allowed
+  attributes, no events, no error messages. Reading the libraries showed why: pg-boss copies the message
+  of a failed job into its span, and an environment variable makes the Anthropic SDK write prompts.
+- The Anthropic SDK also sends our trace id with each request; its tracing is off during a call.
+
+Rejected: the automatic instrumentations of OpenTelemetry. They add a span per hook and per query, and
+more places to filter.
+Changed: the first real run had no spans from the workers. The tests passed, because they start the
+telemetry themselves; `worker/main.ts` did not. Found by running the three processes, not by a test.
+
+Checked by running: the tests, and the built API and both workers as three processes with the real
+sandbox and a small collector: one trace across all three, with no email, code, password or lab text in
+it. With the collector stopped, the next submission was still judged.
+
+Not done: a span for the hard rules. It needs a change in `review/review.ts`, which its author has to
+agree to. Not tested: a call to the real model with tracing on.
+
+By hand: Ngọc approved the OpenTelemetry packages.
+
+## 2026-12-21: PA#5 — metrics of the API and the workers
+
+Tool: Claude Code (Opus 5.5).
+Asked for: the numbers for the dashboard and the alerts: requests and errors, the queue, the judge, the
+model calls, `unsure`, and the cost next to its cap.
+Kept:
+
+- One file, `src/metrics.ts`, with every metric and label. It is not registered globally, because
+  pg-boss would then send metrics of its own.
+- The API reports the queue. On 24 November the worker was the broken part, so it should not be the one
+  that reports.
+
+Rejected: measuring how long a job has waited since its last attempt. A job that keeps failing would
+always look young, and that is what happened on 24 November.
+Changed: the time to a result is never below zero. The clock of the database was ahead of the clock of
+the worker on the development machine, and the histogram dropped such a submission without an error. A
+test found it.
+
+Also changed: an export gives up after 3 seconds. With the collector stopped, a process took 8 seconds to
+stop, and Docker ends a container after 10.
+
+Checked by running: the tests, and the built API and both workers with the real sandbox, sending to
+Prometheus in `grafana/otel-lgtm`: 3 submissions, 3 results counted. Not tested: a real model call.
+
+By hand: Ngọc approved the two packages and the download of the image.
+
+## 2026-12-21: PA#5 — the web app on the server, and a version on every build
+
+Tool: Claude Code (Opus 5.5).
+Asked for: serve the web app from the deployed address, show which commit is running, and write down
+how to roll back.
+Kept:
+
+- Caddy serves `apps/web/build/client` and sends only `/v1` and `/docs` to the API; a missing file in
+  `/assets` is a 404, not `index.html`.
+- `GET /v1/version` and the footer of the web app, with their tests; `deploy.sh` fails when the API
+  does not answer the commit it deployed.
+- Caddy mounts directories, not the Caddyfile or `build/client`: git and the build replace those two,
+  and a mount of either would keep showing the old one.
+
+Checked by running: the Compose file with test settings on one machine (routes, sign-in, footer, the
+version check with a right and a wrong commit), and `caddy reload` right after a start, after the
+files were replaced, and with a broken Caddyfile (exit 1, the old configuration stays).
+
+Not tested: `deploy.sh` as a whole and a rollback, which need the server. The first deployment still
+runs the previous `deploy.sh`, so it shows `unknown` and `dev` until the next one.
+
+On Windows, three tests of `checker.test.ts` (path separators) and one contract test (a body over
+512 KiB, `ECONNRESET`) fail. The contract test fails the same way on `main`; none of the code they
+test was changed.
+
+By hand: Ngọc approved the design before the code was written.
+
+## 2026-12-21: PA#5 — dashboard, SLO and alerts
+
+Tool: Claude Code (Opus 5.5).
+Asked for: a dashboard for the numbers and traces, a read-only account, one SLO and an alert for it.
+Kept:
+
+- `grafana/otel-lgtm` in our Compose file, held to 1.2 GB. Nothing depends on it.
+- Data sources, dashboards and alerts as files in `deploy/grafana/`, so they are reviewed like code.
+- Two alerts. The SLO only counts submissions that have a result, so a worker that fails every job would
+  not break it. The age of the oldest job covers that case.
+
+Rejected: Grafana Cloud. The data would leave our server and the lecturer would need an invitation.
+Changed:
+
+- The image lets anyone in as an administrator. That is off, and `deploy.sh` makes the passwords.
+- The image stores profiles of itself all day. That is off, or it would fill the disk.
+- Prometheus counts a counter that starts at 3 as no increase, so the first results after a deployment
+  would be missing from the SLO. A feature flag fixes it.
+- Grafana kept showing the old dashboard after a change, so each deployment tells it to read the files.
+
+Checked by running, on a development machine with the real sandbox and a fake model:
+
+- 45 submissions at once with one judge: the SLO alert fired after 95 seconds, at 63% in time.
+- A judge that cannot use Docker, as on 24 November: the job alert fired after 145 seconds.
+- Memory of the container: 968 MiB at most.
+- Through Caddy with HTTPS: `viewer` logs in, sees the dashboard and cannot save it. Without Grafana the
+  web app still answers.
+
+Not tested: the server itself.
+
+By hand: Ngọc chose Grafana on our server and approved the download of the images.
+
 ## 2026-12-21: contract — appeals, after Bình's review
 
 Tool: Claude Code (Claude Opus 5.5).

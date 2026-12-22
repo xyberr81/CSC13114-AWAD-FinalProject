@@ -6,6 +6,8 @@ try {
 } catch {
   // no .env at the repo root
 }
+// A test hands over its own exporter. With an address, the other one would send to the real collector.
+delete process.env.OTEL_EXPORTER_OTLP_ENDPOINT;
 
 export default defineConfig({
   test: {
