@@ -64,6 +64,7 @@ ever sent to the model.
 | `POST /v1/labs/{labId}/submissions`            | [`docs/contract/post-lab-submissions.md`](docs/contract/post-lab-submissions.md) |
 | accounts, classes, labs, results, review queue | [`docs/contract/pa3-api.md`](docs/contract/pa3-api.md)                           |
 | `GET /v1/health`                               | liveness only, no contract                                                       |
+| `GET /v1/version`                              | [`docs/contract/pa3-api.md`](docs/contract/pa3-api.md) §7.1                      |
 
 The API documentation is served at `/docs` (Swagger UI) and `/docs/json` (OpenAPI).
 
@@ -294,15 +295,27 @@ the 4000 output tokens ran out, so it was not valid JSON.
 
 ## Deployment
 
-<https://leetkob-awad.centralindia.cloudapp.azure.com>: one Ubuntu server. Caddy (HTTPS), the API and
-PostgreSQL run in Docker Compose; the two workers run on the host under systemd, so no container
-mounts the Docker socket. The model settings are in `/etc/leetkob/model.env`, which systemd gives to
+<https://leetkob-awad.centralindia.cloudapp.azure.com>: one Ubuntu server. Caddy (HTTPS and the web
+app), the API and PostgreSQL run in Docker Compose; the two workers run on the host under systemd, so
+no container mounts the Docker socket. The model settings are in `/etc/leetkob/model.env`, which systemd gives to
 the review worker only; each deployment from GitHub writes that file (below).
 
 ```bash
 sudo deploy/setup.sh <dns-name> [deploy-key.pub]   # once, on a fresh Ubuntu 24.04; safe to rerun
-sudo /opt/leetkob/deploy/deploy.sh main            # by hand: a branch or a tag
+sudo /opt/leetkob/deploy/deploy.sh main            # by hand: a branch, a tag or a commit
 ```
+
+The web app and the API share one address: Caddy sends `/v1` and `/docs` to the API, and every other
+path to the files that `npm run build` leaves in `apps/web/build/client`. `deploy.sh` builds the web app
+next to the one being served and swaps the two once the new API answers.
+
+Every version names its commit: the footer of the web app, and `GET /v1/version` for the API.
+`deploy.sh` fails when the API does not answer the commit it has just deployed.
+
+Rolling back is deploying an older version: `sudo /opt/leetkob/deploy/deploy.sh <tag-or-commit>`.
+Migrations are not undone, so the older code must still work with the newer tables. A version from
+before `GET /v1/version` starts, and then the script fails on its last check. The next push to `main`
+deploys `main` again; revert the bad change there too.
 
 A new server has no account. Make the first admin once, after the first deployment, from a bash
 shell (`read -s` keeps the password off the screen and out of the history):
@@ -315,8 +328,9 @@ sudo env ADMIN_EMAIL="$ADMIN_EMAIL" ADMIN_PASSWORD="$ADMIN_PASSWORD" \
 ```
 
 Continuous deployment: when CI is green on a push to `main`, `.github/workflows/deploy.yml` logs in
-as the `deploy` user and runs `deploy.sh main`, then checks that `/v1/health` and `/docs/json`
-answer. Its key can do nothing else: `setup.sh` puts it in `authorized_keys` with
+as the `deploy` user and runs `deploy.sh main`, then checks that `/v1/health`, `/docs/json`,
+`/v1/version` and the web app answer. Its key can do nothing else: `setup.sh` puts it in
+`authorized_keys` with
 `restrict,command="sudo -n /opt/leetkob/deploy/deploy.sh main --model-env-on-stdin"`, and sudo allows
 that one command.
 

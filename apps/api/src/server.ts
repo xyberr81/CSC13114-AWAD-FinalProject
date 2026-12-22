@@ -12,7 +12,7 @@ const queue = createQueue(config.databaseUrl, {
   onError: (err) => app.log.error({ err }, 'queue error'),
 });
 const app = buildApp(
-  { db, jwtSecret: config.jwtSecret, queue },
+  { db, jwtSecret: config.jwtSecret, queue, commit: process.env.COMMIT_SHA },
   { logger: { level: config.logLevel } },
 );
 app.addHook('onClose', async () => {
