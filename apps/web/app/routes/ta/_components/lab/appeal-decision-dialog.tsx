@@ -299,13 +299,6 @@ export function AppealDecisionDialog({
                     {decisionError ? (
                       <p className="text-xs font-medium text-danger">{decisionError}</p>
                     ) : null}
-                    {isAccept || isReject ? (
-                      <p className="text-xs text-muted">
-                        {isAccept
-                          ? `Removes ${typeof deduction === 'number' ? `−${deduction}` : 'the deduction'} from the mark. Final.`
-                          : `Keeps ${typeof deduction === 'number' ? `−${deduction}` : 'the deduction'} on the mark. Final.`}
-                      </p>
-                    ) : null}
                   </div>
 
                   <ProblemAlert error={problemError} />
