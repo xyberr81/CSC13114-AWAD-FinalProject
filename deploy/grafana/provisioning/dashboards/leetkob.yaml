@@ -1,0 +1,7 @@
+apiVersion: 1
+
+providers:
+  - name: LeeTKOB
+    type: file
+    options:
+      path: /etc/leetkob-deploy/grafana/dashboards
