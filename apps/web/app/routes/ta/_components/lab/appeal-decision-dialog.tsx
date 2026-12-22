@@ -331,21 +331,43 @@ export function AppealDecisionDialog({
                       <p className="text-xs font-medium text-danger">{decisionError}</p>
                     ) : null}
                     {scoreChange && (isAccept || isReject) ? (
-                      <p className="flex items-center gap-2 font-mono text-xs text-muted tabular-nums">
-                        <span>Score</span>
+                      <div
+                        className={[
+                          'flex items-center justify-between gap-3 rounded-[5px] border px-3.5 py-2.5 font-mono tabular-nums',
+                          isAccept
+                            ? 'border-success/40 bg-success-surface text-foreground'
+                            : 'border-border-strong bg-surface-muted/70 text-foreground',
+                        ].join(' ')}
+                      >
+                        <span className="font-sans text-xs font-medium text-foreground">
+                          Published mark
+                        </span>
                         {isAccept ? (
-                          <span>
-                            <span className="text-foreground">{scoreChange.before}</span>
-                            <span className="mx-1.5 text-muted">→</span>
-                            <span className="font-semibold text-success">{scoreChange.after}</span>
+                          <span className="flex items-baseline gap-2">
+                            <span className="text-sm text-muted line-through">
+                              {scoreChange.before}
+                            </span>
+                            <span className="text-sm text-muted" aria-hidden="true">
+                              →
+                            </span>
+                            <span className="text-lg font-bold text-success">
+                              {scoreChange.after}
+                            </span>
+                            {scoreChange.after > scoreChange.before ? (
+                              <span className="rounded-[4px] bg-success/15 px-1.5 py-0.5 text-xs font-semibold text-success">
+                                +{scoreChange.after - scoreChange.before}
+                              </span>
+                            ) : null}
                           </span>
                         ) : (
-                          <span>
-                            <span className="text-foreground">{scoreChange.before}</span>
-                            <span className="ml-1.5 text-muted">(unchanged)</span>
+                          <span className="flex items-baseline gap-2">
+                            <span className="text-lg font-semibold text-foreground">
+                              {scoreChange.before}
+                            </span>
+                            <span className="font-sans text-xs text-muted">(unchanged)</span>
                           </span>
                         )}
-                      </p>
+                      </div>
                     ) : null}
                   </div>
 

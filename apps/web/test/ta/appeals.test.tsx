@@ -607,9 +607,10 @@ describe('TaLabPage appeals tab', () => {
     ).toBeInTheDocument();
 
     await user.click(within(dialog).getByRole('radio', { name: 'Accept' }));
-    expect(await within(dialog).findByText('Score')).toBeInTheDocument();
+    expect(await within(dialog).findByText('Published mark')).toBeInTheDocument();
     expect(within(dialog).getByText('7')).toBeInTheDocument();
     expect(within(dialog).getByText('10')).toBeInTheDocument();
+    expect(within(dialog).getByText('+3')).toBeInTheDocument();
 
     await user.click(within(dialog).getByRole('radio', { name: 'Reject' }));
     expect(within(dialog).getByText('(unchanged)')).toBeInTheDocument();
