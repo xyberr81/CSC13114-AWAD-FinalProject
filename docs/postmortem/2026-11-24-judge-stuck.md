@@ -64,8 +64,7 @@ check of the start mark, a Docker client that prints a warning, 4 submissions, a
   would have missed this incident.
 - The 4 submissions were judged about a minute after the fixed worker started, without being sent again.
 
-The alerts are not on the server yet, see the follow-up. They show on the dashboard and send no message.
-While nobody looks at it, they change nothing.
+The alerts show on the dashboard and send no message. While nobody looks at it, they change nothing.
 
 ## 5. Root cause
 
@@ -109,13 +108,13 @@ How we checked it:
 
 ## 7. Follow-up
 
-| Action                                                                                                                                                                                     | Owner | Status                                                                                                                                                     |
-| ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ----- | ---------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Test the sandbox with a Docker client that prints a warning, on every pull request                                                                                                         | Ngọc  | Done, [`df456b8`](https://github.com/xyberr81/CSC13114-AWAD-FinalProject/commit/df456b8)                                                                   |
-| Deploy a merge to `main` only after its CI passed. The fix itself was deployed by hand, 1 minute and 49 seconds before its tests ended. `deploy.sh` run by hand still does not look at CI. | Bình  | Done, [#24](https://github.com/xyberr81/CSC13114-AWAD-FinalProject/pull/24)                                                                                |
-| An alert when a job is not finished after 2 minutes                                                                                                                                        | Ngọc  | In review, [#58](https://github.com/xyberr81/CSC13114-AWAD-FinalProject/pull/58) and [#60](https://github.com/xyberr81/CSC13114-AWAD-FinalProject/pull/60) |
-| After each deployment, submit one program and wait for its result. Today the workflow only checks that the API answers. During this incident the API went on accepting submissions.        | Ngọc  | Open                                                                                                                                                       |
-| Send the alerts to somebody, by email or chat. Today they only show on the dashboard.                                                                                                      | Ngọc  | Open                                                                                                                                                       |
+| Action                                                                                                                                                                                     | Owner | Status                                                                                                                                                |
+| ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ----- | ----------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Test the sandbox with a Docker client that prints a warning, on every pull request                                                                                                         | Ngọc  | Done, [`df456b8`](https://github.com/xyberr81/CSC13114-AWAD-FinalProject/commit/df456b8)                                                              |
+| Deploy a merge to `main` only after its CI passed. The fix itself was deployed by hand, 1 minute and 49 seconds before its tests ended. `deploy.sh` run by hand still does not look at CI. | Bình  | Done, [#24](https://github.com/xyberr81/CSC13114-AWAD-FinalProject/pull/24)                                                                           |
+| An alert when a job is not finished after 2 minutes                                                                                                                                        | Ngọc  | Done, [#58](https://github.com/xyberr81/CSC13114-AWAD-FinalProject/pull/58) and [#60](https://github.com/xyberr81/CSC13114-AWAD-FinalProject/pull/60) |
+| After each deployment, submit one program and wait for its result. Today the workflow only checks that the API answers. During this incident the API went on accepting submissions.        | Ngọc  | Open                                                                                                                                                  |
+| Send the alerts to somebody, by email or chat. Today they only show on the dashboard.                                                                                                      | Ngọc  | Open                                                                                                                                                  |
 
 ## Appendix: log lines
 

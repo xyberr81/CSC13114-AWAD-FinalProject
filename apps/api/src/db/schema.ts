@@ -44,6 +44,8 @@ export const unsureReason = pgEnum('unsure_reason', [
   'model_off',
 ]);
 
+export const appealStatus = pgEnum('appeal_status', ['pending', 'accepted', 'rejected']);
+
 export const userRole = pgEnum('user_role', ['admin', 'ta', 'student']);
 export const memberRole = pgEnum('member_role', ['ta', 'student']);
 
@@ -240,6 +242,41 @@ export const verdictDecisions = pgTable(
   (t) => [
     index().on(t.verdictId),
     check('decision_is_pass_or_violation', sql`${t.after} IN ('pass', 'violation')`),
+  ],
+);
+
+// appeals.md: one appeal per (submission, constraint), whatever became of it (FAQ-14). A decided
+// appeal is never changed, so an accepted one is also the log of its score change (§2.3, FAQ-12):
+// who, when, the score before and after.
+export const appeals = pgTable(
+  'appeals',
+  {
+    id: integer().primaryKey().generatedAlwaysAsIdentity(),
+    submissionId: integer()
+      .notNull()
+      .references(() => submissions.id, { onDelete: 'cascade' }),
+    constraintId: integer()
+      .notNull()
+      .references(() => labConstraints.id, { onDelete: 'restrict' }),
+    reason: text().notNull(),
+    status: appealStatus().notNull().default('pending'),
+    createdAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
+    response: text(),
+    decidedBy: integer().references(() => users.id, { onDelete: 'restrict' }),
+    decidedAt: timestamp({ withTimezone: true }),
+    scoreBefore: integer(),
+    scoreAfter: integer(),
+  },
+  (t) => [
+    unique().on(t.submissionId, t.constraintId),
+    check(
+      'decided_iff_not_pending',
+      sql`num_nonnulls(${t.response}, ${t.decidedBy}, ${t.decidedAt}) = CASE WHEN ${t.status} = 'pending' THEN 0 ELSE 3 END`,
+    ),
+    check(
+      'scores_iff_accepted',
+      sql`num_nonnulls(${t.scoreBefore}, ${t.scoreAfter}) = CASE WHEN ${t.status} = 'accepted' THEN 2 ELSE 0 END`,
+    ),
   ],
 );
 

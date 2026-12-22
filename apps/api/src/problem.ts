@@ -15,12 +15,18 @@ export const PROBLEMS = {
   'email-taken': { status: 409, title: 'Email taken' },
   'class-code-taken': { status: 409, title: 'Class code taken' },
   'user-not-eligible': { status: 422, title: 'User not eligible' },
+  'wrong-password': { status: 422, title: 'Wrong password' },
   'payload-too-large': { status: 413, title: 'Payload too large' },
   'unsupported-media-type': { status: 415, title: 'Unsupported media type' },
   'idempotency-key-reused': { status: 422, title: 'Idempotency-Key reused' },
   'lab-open': { status: 409, title: 'Lab still open' },
   'review-pending': { status: 409, title: 'Review pending' },
   'lab-published': { status: 409, title: 'Lab published' },
+  'lab-not-published': { status: 409, title: 'Lab not published' },
+  'appeal-window-closed': { status: 409, title: 'Appeal window closed' },
+  'not-deducted': { status: 409, title: 'Not deducted' },
+  'appeal-exists': { status: 409, title: 'Appeal exists' },
+  'appeal-decided': { status: 409, title: 'Appeal decided' },
   internal: { status: 500, title: 'Internal error' },
 } as const;
 
