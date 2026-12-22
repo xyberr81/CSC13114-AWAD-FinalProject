@@ -309,12 +309,7 @@ describe('TaLabPage appeals tab', () => {
     const dialog = await screen.findByRole('dialog');
     expect(within(dialog).getByRole('heading', { name: 'Review appeal' })).toBeInTheDocument();
     await user.click(within(dialog).getByRole('radio', { name: 'Accept' }));
-    expect(
-      within(dialog).getByText(
-        /Accepting removes the −3 deduction and updates the student's published mark immediately/i,
-      ),
-    ).toBeInTheDocument();
-    expect(within(dialog).getByText(/cannot be changed once submitted/i)).toBeInTheDocument();
+    expect(within(dialog).getByText('Removes −3 from the mark. Final.')).toBeInTheDocument();
 
     const textarea = within(dialog).getByRole('textbox', { name: 'Reason for accepting' });
 
