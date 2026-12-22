@@ -623,6 +623,20 @@ Rejected: local-only findings and attacks that broke only on the `pa3` tag when 
 
 By hand: contacted the target team, approved the attack list before requests were sent, and decided to keep only live-verified attacks when merging into #45.
 
+## 2026-12-15: web — student pages
+
+Tool: Claude Code (Claude Opus 5.5).
+Asked for: the student slice of `apps/web` on the API as it is: a class's labs, a lab with its submit form, and a submission's result and mark.
+Kept: `/student/classes/:classId`, `/student/labs/:labId` and `/student/submissions/:submissionId` under the student layout's role guard; class cards link there for students only. One `Idempotency-Key` per attempt, reused on a retry and renewed when the code changes (post-lab-submissions.md §4.1); the result page polls every 1.5 s while the status is `queued` or `judging`; the mark shows only `marks` from the API, so a student never sees `pass`, `unsure` or a TA decision (FAQ-08). Eleven Vitest/MSW tests. Checked by hand on a throw-away stack with a judge worker (`MODEL_OFF=1`): submit, judged `accepted` in about 5 s, TA decisions and Publish through the API, then the student's 7/10 with the evidence line.
+Changed:
+
+- The first submit test typed `'int main() {{}}'`; user-event reads `{{` as `{` but `}` as itself, so the body had an extra `}`. Fixed the typed string, not the assertion.
+- A closed lab first showed an empty, disabled editor; it now shows no form, except when the server answers `409 lab-closed` mid-submit, so the typed code can still be copied.
+
+Rejected: copying `/mock/student`, which shows `pass` verdicts, "TA decision" labels and TA notes to the student (FAQ-08).
+
+By hand: the API has no list of a student's own submissions yet, so the lab page lists those made from this browser (`localStorage`) until `GET /v1/labs/{labId}/submissions` exists. Appeals and real-time push wait for the API.
+
 ## 2026-12-15: contract — appeals
 
 Tool: Claude Code (Claude Opus 5.5).
@@ -790,6 +804,20 @@ Changed:
 Checked: the 37 new tests failed before the code. With the row lock, the conflict clause, the accepted-appeal filter, the rule order, the identical repeat or the 7-day window removed in turn, at least one test fails each time.
 Rejected: a separate score log table; nothing else changes a mark after Publish yet.
 By hand: Bình or Ngọc reviews the pull request.
+
+## 2026-12-22: web — review fixes for the student pages
+
+Tool: Claude Code (Claude Opus 5.5).
+Asked for: fix what Bình's review of #49 found.
+Kept: tests first, each seen failing on the old code, then the fixes. The result page stops asking once a read fails; the lab page decides once, at load, whether to show the form, so a deadline that passes while typing disables it and keeps the code; a file over 256 KiB is refused before it is read; deadlines name their time zone and are open at the deadline itself, as on the server; the mark card says "Not published yet" only when the lab has answered.
+Changed:
+
+- The test for a failed re-read of the lab first passed on the old code, because it looked before the page had rendered again. It now waits for that render, and failed until the fix.
+- The first typecheck failed on `state.data` being possibly undefined; the poll condition was corrected.
+
+Rejected: refusing files over 65 536 bytes. The limit is in characters, and a file with Vietnamese comments can be larger than that and still be valid.
+
+By hand: the shared open/closed helper and the shared statement renderer wait for #53, which is not merged yet.
 
 ## 2026-12-22: PA#5 — criterion 2 in PA5.md
 
