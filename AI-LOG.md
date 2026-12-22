@@ -673,3 +673,29 @@ Not done: a span for the hard rules. It needs a change in `review/review.ts`, wh
 agree to. Not tested: a call to the real model with tracing on.
 
 By hand: Ngọc approved the OpenTelemetry packages.
+
+## 2026-12-21: PA#5 — metrics of the API and the workers
+
+Tool: Claude Code (Opus 5.5).
+Asked for: the numbers for the dashboard and the alerts: requests and errors, the queue, the judge, the
+model calls, `unsure`, and the cost next to its cap.
+Kept:
+
+- One file, `src/metrics.ts`, with every metric and label. It is not registered globally, because
+  pg-boss would then send metrics of its own.
+- The API reports the queue. On 24 November the worker was the broken part, so it should not be the one
+  that reports.
+
+Rejected: measuring how long a job has waited since its last attempt. A job that keeps failing would
+always look young, and that is what happened on 24 November.
+Changed: the time to a result is never below zero. The clock of the database was ahead of the clock of
+the worker on the development machine, and the histogram dropped such a submission without an error. A
+test found it.
+
+Also changed: an export gives up after 3 seconds. With the collector stopped, a process took 8 seconds to
+stop, and Docker ends a container after 10.
+
+Checked by running: the tests, and the built API and both workers with the real sandbox, sending to
+Prometheus in `grafana/otel-lgtm`: 3 submissions, 3 results counted. Not tested: a real model call.
+
+By hand: Ngọc approved the two packages and the download of the image.

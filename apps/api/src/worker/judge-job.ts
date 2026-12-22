@@ -1,7 +1,8 @@
-import { and, asc, eq, inArray } from 'drizzle-orm';
+import { and, asc, eq, inArray, sql } from 'drizzle-orm';
 import type { Db } from '../db/client.js';
 import { labs, labTests, submissions, submissionTestResults } from '../db/schema.js';
 import type { Logger } from '../log.js';
+import { measureJudged } from '../metrics.js';
 import type { JobQueue, Tx } from '../queue/queue.js';
 import type { Judge } from '../sandbox/judge.js';
 import { inSpan } from '../trace.js';
@@ -59,21 +60,25 @@ export async function handleJudge(
   const durationMs = Date.now() - started;
 
   const store = async (tx: Tx) => {
-    const stored = await tx
+    const [stored] = await tx
       .update(submissions)
       .set({ status: result.status })
       .where(open)
-      .returning({ id: submissions.id });
-    if (stored.length === 0) return false;
+      // Both times from the clock of the database: the worker's may differ.
+      .returning({
+        secondsToResult: sql<number>`extract(epoch FROM clock_timestamp() - ${submissions.createdAt})::float8`,
+      });
+    if (!stored) return null;
     if (result.tests.length > 0) {
       await tx
         .insert(submissionTestResults)
         .values(result.tests.map((test) => ({ submissionId, ...test })));
     }
     if (result.status === 'accepted') await queue.sendReview(tx, submissionId);
-    return true;
+    return stored;
   };
   const kept = await inSpan('store result', {}, () => db.transaction(store));
+  if (kept) measureJudged(result.status, durationMs, kept.secondsToResult);
   log?.info(
     { status: result.status, durationMs },
     kept ? 'judged' : 'another run finished first, result dropped',

@@ -48,7 +48,7 @@ export function pastSpan(name: string, start: Date, end: Date) {
 }
 
 /** The health check is left out: it is called all day and would bury the rest. */
-const isTraced = (request: FastifyRequest) => request.routeOptions.url !== '/v1/health';
+export const isTraced = (request: FastifyRequest) => request.routeOptions.url !== '/v1/health';
 
 /** One span per request. A `traceparent` from outside is ignored, so a trace starts here. */
 export function traceRequests(app: FastifyInstance) {
