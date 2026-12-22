@@ -26,6 +26,7 @@ jobs:
     outputs:
       api: ${{ github.event_name != 'pull_request' || steps.filter.outputs.api == 'true' }}
       web: ${{ github.event_name != 'pull_request' || steps.filter.outputs.web == 'true' }}
+      load: ${{ github.event_name != 'pull_request' || steps.filter.outputs.load == 'true' }}
     steps:
       - id: filter
         if: github.event_name == 'pull_request'
@@ -33,6 +34,7 @@ jobs:
         with:
           # api: its tests read eval/ and are written from docs/contract/. Web's API types are
           # generated from the API's routes, so openapi:check runs when either app changes.
+          # load/tsconfig.json extends apps/api/tsconfig.json.
           filters: |
             shared: &shared
               - package.json
@@ -50,10 +52,16 @@ jobs:
             web:
               - *shared
               - 'apps/web/**'
+            load:
+              - *shared
+              - 'load/**'
+              - 'apps/api/tsconfig.json'
 
   checks:
     name: checks
     needs: changes
+    # Required checks must fail — never skip — when `changes` does not succeed.
+    if: ${{ !cancelled() }}
     runs-on: ubuntu-latest
     timeout-minutes: 15
     services:
@@ -73,6 +81,13 @@ jobs:
     env:
       DATABASE_URL: postgres://postgres@localhost:5432/leetkob_test
     steps:
+      - name: path filter succeeded
+        if: needs.changes.result != 'success'
+        env:
+          CHANGES_RESULT: ${{ needs.changes.result }}
+        run: |
+          echo "::error::The changes job did not succeed (result: $CHANGES_RESULT); refusing to skip required checks."
+          exit 1
       - uses: actions/checkout@v5
       - uses: actions/setup-node@v5
         with:
@@ -96,6 +111,9 @@ jobs:
       - name: type check (web)
         if: needs.changes.outputs.web == 'true'
         run: npm run typecheck -w @leetkob/web
+      - name: type check (load)
+        if: needs.changes.outputs.load == 'true'
+        run: npx --no-install tsc -p load
       - name: unit tests (api)
         if: needs.changes.outputs.api == 'true'
         run: npm test -w @leetkob/api
@@ -120,10 +138,18 @@ jobs:
   sandbox:
     name: sandbox
     needs: changes
-    if: needs.changes.outputs.api == 'true'
+    # Required checks must fail — never skip — when `changes` does not succeed.
+    if: ${{ !cancelled() && (needs.changes.result != 'success' || needs.changes.outputs.api == 'true') }}
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
+      - name: path filter succeeded
+        if: needs.changes.result != 'success'
+        env:
+          CHANGES_RESULT: ${{ needs.changes.result }}
+        run: |
+          echo "::error::The changes job did not succeed (result: $CHANGES_RESULT); refusing to skip required checks."
+          exit 1
       - uses: actions/checkout@v5
       - uses: actions/setup-node@v5
         with:
@@ -150,7 +176,8 @@ jobs:
   eval:
     name: eval
     needs: changes
-    if: needs.changes.outputs.api == 'true'
+    # Required checks must fail — never skip — when `changes` does not succeed.
+    if: ${{ !cancelled() && (needs.changes.result != 'success' || needs.changes.outputs.api == 'true') }}
     runs-on: ubuntu-latest
     timeout-minutes: 15
     env:
@@ -158,6 +185,13 @@ jobs:
       LLM_MODEL: ${{ vars.LLM_MODEL }}
       LLM_API_KEY: ${{ secrets.LLM_API_KEY }}
     steps:
+      - name: path filter succeeded
+        if: needs.changes.result != 'success'
+        env:
+          CHANGES_RESULT: ${{ needs.changes.result }}
+        run: |
+          echo "::error::The changes job did not succeed (result: $CHANGES_RESULT); refusing to skip required checks."
+          exit 1
       - uses: actions/checkout@v5
       - uses: actions/setup-node@v5
         with:
@@ -188,7 +222,7 @@ jobs:
       - name: eval.mjs on our own cases
         run: node eval/leetkob-eval/eval.mjs --data eval/own-cases --predictions out/own/predictions.jsonl
       - name: cost of this run
-        if: ${{ !cancelled() }}
+        if: ${{ !cancelled() && needs.changes.result == 'success' }}
         run: |
           cat out/*/calls.jsonl | node -e '
             const calls = require("fs").readFileSync(0, "utf8").trim().split("\n").filter(Boolean).map(JSON.parse);
@@ -198,7 +232,7 @@ jobs:
             console.log(line);
             require("fs").appendFileSync(process.env.GITHUB_STEP_SUMMARY, `Model calls of this run: ${line}\n`);'
       - name: keep the predictions and the call logs
-        if: ${{ !cancelled() }}
+        if: ${{ !cancelled() && needs.changes.result == 'success' }}
         uses: actions/upload-artifact@v4
         with:
           name: eval-${{ github.sha }}
