@@ -623,6 +623,15 @@ Rejected: local-only findings and attacks that broke only on the `pa3` tag when 
 
 By hand: contacted the target team, approved the attack list before requests were sent, and decided to keep only live-verified attacks when merging into #45.
 
+## 2026-12-15: contract — appeals
+
+Tool: Claude Code (Claude Opus 5.5).
+Asked for: a contract for appeals that the student pages can be built against before the API exists, open for Bình to settle in review.
+Kept: `docs/contract/appeals.md`. The rules come from the product owners' FAQ-12, FAQ-13 and FAQ-14 (one appeal per deduction, after Publish, within 7 days, a reason from both sides, no reopening, the score changes at once); §6 lists the five choices the FAQ leaves open.
+Changed: the first draft answered an unknown `constraintCode` with `404`; it is a body field, not a path, so it is `409 not-deducted` like any other code that is not a deduction.
+Rejected: guessing the appeal rules before reading the FAQ; the first plan had them as open questions for Bình, and FAQ-13 and FAQ-14 already answer them.
+By hand: Bình decides the points of §6 in review.
+
 ## 2026-12-21: PA#5 — one log format, and an email found in the old one
 
 Tool: Claude Code (Opus 5.5).
@@ -758,3 +767,12 @@ Checked by running, on a development machine with the real sandbox and a fake mo
 Not tested: the server itself.
 
 By hand: Ngọc chose Grafana on our server and approved the download of the images.
+
+## 2026-12-21: contract — appeals, after Bình's review
+
+Tool: Claude Code (Claude Opus 5.5).
+Asked for: the changes Bình requested on #50, each checked against the contracts before it was made.
+Kept: all five. `appeal-exists` is checked before `not-deducted`; an identical repeat of a decision is `200`; what several requests at the same time get (one `201`, one decision); lengths count code points after trimming; pa4-human-gate.md §4 names the exception for an accepted appeal.
+Changed: nothing in the rules that come from the FAQ.
+Rejected: renaming the decision's `status` to `verdict` to match pa4-human-gate.md §2.1: it is the next status of the appeal, and a verdict is `pass`, `violation` or `unsure`. §3.2 now says so.
+By hand: Bình reviews #50 again.
