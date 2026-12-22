@@ -41,9 +41,12 @@ function parsePage(raw: string | null): number {
 function matchesQuery(item: ReviewQueueItem, query: string): boolean {
   const q = query.trim().toLowerCase();
   if (!q) return true;
-  const idQuery = /^#?(\d+)$/.exec(q);
-  if (idQuery) return String(item.submissionId ?? '').includes(idQuery[1]!);
-  return (item.student?.email ?? '').toLowerCase().includes(q);
+  const hashId = /^#(\d+)$/.exec(q);
+  if (hashId) return String(item.submissionId ?? '').includes(hashId[1]!);
+  return (
+    (item.student?.email ?? '').toLowerCase().includes(q) ||
+    String(item.submissionId ?? '').includes(q)
+  );
 }
 
 export default function TaLabPage() {
@@ -175,11 +178,23 @@ export default function TaLabPage() {
     event.preventDefault();
     syncSearchParam.cancel();
     const trimmed = searchInput.trim();
-    const idMatch = /^#?(\d+)$/.exec(trimmed);
-    if (idMatch && Number(idMatch[1]) >= 1) {
+    const hashId = /^#(\d+)$/.exec(trimmed);
+    if (hashId && Number(hashId[1]) >= 1) {
       setLookupError(null);
-      await navigate(`/ta/submissions/${idMatch[1]}`);
+      await navigate(`/ta/submissions/${hashId[1]}`);
       return;
+    }
+    const bareId = /^(\d+)$/.exec(trimmed);
+    if (bareId && Number(bareId[1]) >= 1) {
+      const needle = bareId[1]!.toLowerCase();
+      const matchesEmail = allItems.some((item) =>
+        (item.student?.email ?? '').toLowerCase().includes(needle),
+      );
+      if (!matchesEmail) {
+        setLookupError(null);
+        await navigate(`/ta/submissions/${bareId[1]}`);
+        return;
+      }
     }
     if (trimmed.startsWith('#') || !trimmed) {
       setLookupError('Enter a numeric submission ID to open it.');

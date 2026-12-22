@@ -197,6 +197,33 @@ describe('TaLabPage overview', () => {
     expect(router.state.location.pathname).toBe('/ta/submissions/2002');
   });
 
+  it('filters digit-prefixed student emails without navigating on Enter', async () => {
+    const user = userEvent.setup();
+    mockLab(76, [
+      ...queueItems,
+      {
+        submissionId: 2004,
+        student: { id: 4, email: '23120001@student.hcmus.edu.vn' },
+        submittedAt: '2020-01-01T00:00:00Z',
+        constraint: constraints[0],
+        verdict: 'violation',
+        evidence: [],
+        source: 'hard_rule',
+        unsureReason: null,
+        decision: null,
+      },
+    ]);
+    const { router } = renderLab('/ta/labs/76');
+
+    expect(await screen.findByRole('link', { name: '#2004' })).toBeInTheDocument();
+    const search = screen.getByLabelText('Open submission by ID');
+    await user.type(search, '23120001{Enter}');
+
+    expect(await screen.findByText('Showing 1 of 4')).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: '#2004' })).toBeInTheDocument();
+    expect(router.state.location.pathname).toBe('/ta/labs/76');
+  });
+
   it('navigates when a row is clicked outside its link', async () => {
     const user = userEvent.setup();
     mockLab(74, queueItems);

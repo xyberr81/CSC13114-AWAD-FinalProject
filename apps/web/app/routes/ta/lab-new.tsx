@@ -160,13 +160,15 @@ export default function TaLabNewPage() {
   const isDirty = snapshot !== initialSnapshot;
 
   useEffect(() => {
-    if (pendingDraft || submittedRef.current) return;
+    if (submittedRef.current) return;
+    if (pendingDraft && !isDirty) return;
     const handle = window.setTimeout(() => {
       if (submittedRef.current) return;
       writeStoredDraft(
         storageKey,
         isDirty ? { savedAt: Date.now(), values: JSON.parse(snapshot) as LabDraftValues } : null,
       );
+      if (pendingDraft && isDirty) setPendingDraft(null);
     }, AUTOSAVE_DELAY_MS);
     return () => window.clearTimeout(handle);
   }, [snapshot, isDirty, pendingDraft, storageKey]);

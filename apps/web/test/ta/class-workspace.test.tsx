@@ -81,7 +81,8 @@ describe('TaClassPage workspace', () => {
     renderClassPage();
 
     expect(await screen.findByText('3 to review')).toBeInTheDocument();
-    expect(await screen.findByText('Ready to publish')).toBeInTheDocument();
+    expect(await screen.findByText('0 to review')).toBeInTheDocument();
+    expect(screen.queryByText('Ready to publish')).not.toBeInTheDocument();
     expect(screen.getAllByText('Published')).toHaveLength(2);
 
     const titles = screen
@@ -97,9 +98,7 @@ describe('TaClassPage workspace', () => {
       'Published old',
     ]);
 
-    expect(
-      screen.getByText('6 labs · 2 open · 1 awaiting review · 1 ready to publish'),
-    ).toBeInTheDocument();
+    expect(screen.getByText('6 labs · 2 open · 1 awaiting review')).toBeInTheDocument();
     expect(screen.getAllByText(/^due in /)).toHaveLength(2);
     expect(screen.queryByRole('columnheader', { name: 'ID' })).not.toBeInTheDocument();
   });

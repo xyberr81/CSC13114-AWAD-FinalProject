@@ -67,16 +67,6 @@ export default function TaSubmissionReviewPage() {
   );
 
   const verdicts = useMemo(() => review?.verdicts ?? [], [review?.verdicts]);
-  const activeCode = useMemo(() => {
-    if (selectedConstraint && verdicts.some((v) => v.constraint?.code === selectedConstraint)) {
-      return selectedConstraint;
-    }
-    return verdicts[0]?.constraint?.code ?? null;
-  }, [selectedConstraint, verdicts]);
-
-  const activeVerdict = verdicts.find((v) => v.constraint?.code === activeCode) ?? null;
-  const activeEffective = activeVerdict ? effectiveVerdict(activeVerdict) : null;
-
   const code = review?.code ?? '';
   const lineCount = codeLines(code ?? '').length;
   const isPublished = Boolean(labQuery.data?.publishedAt);
@@ -99,6 +89,24 @@ export default function TaSubmissionReviewPage() {
     return { queueSubmissionIds: ids, undecidedSubmissionIds: undecided, inQueueCodes: codes };
   }, [queueItems, currentSubmissionNum]);
 
+  // Only items of the review queue gate Publish (pa4-human-gate.md §3.1). Until the queue has
+  // loaded nobody knows which verdicts those are, so every undecided one is a candidate for
+  // navigation, but no progress is claimed.
+  const queueLoaded = queueQuery.isSuccess;
+
+  const activeCode = useMemo(() => {
+    if (selectedConstraint && verdicts.some((v) => v.constraint?.code === selectedConstraint)) {
+      return selectedConstraint;
+    }
+    const firstUndecided = verdicts.find(
+      (v) => v.decision == null && (!queueLoaded || inQueueCodes.has(v.constraint?.code ?? '')),
+    );
+    return firstUndecided?.constraint?.code ?? verdicts[0]?.constraint?.code ?? null;
+  }, [selectedConstraint, verdicts, queueLoaded, inQueueCodes]);
+
+  const activeVerdict = verdicts.find((v) => v.constraint?.code === activeCode) ?? null;
+  const activeEffective = activeVerdict ? effectiveVerdict(activeVerdict) : null;
+
   const queueIndex = queueSubmissionIds.indexOf(currentSubmissionNum);
   const prevSubmissionId = queueIndex > 0 ? queueSubmissionIds[queueIndex - 1]! : null;
   const nextSubmissionId =
@@ -115,11 +123,6 @@ export default function TaSubmissionReviewPage() {
     }
     return null;
   }, [queueSubmissionIds, queueIndex, currentSubmissionNum, undecidedSubmissionIds]);
-
-  // Only items of the review queue gate Publish (pa4-human-gate.md §3.1). Until the queue has
-  // loaded nobody knows which verdicts those are, so every undecided one is a candidate for
-  // navigation, but no progress is claimed.
-  const queueLoaded = queueQuery.isSuccess;
 
   function needsDecision(item: (typeof verdicts)[number]): boolean {
     if (item.decision != null) return false;

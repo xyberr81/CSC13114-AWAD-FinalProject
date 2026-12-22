@@ -138,7 +138,7 @@ describe('TaLabNewPage', () => {
     await user.paste('Sort an array using merge sort.');
     const deadlineInput = screen.getByLabelText('Date');
     await user.clear(deadlineInput);
-    await user.type(deadlineInput, '2026-12-20{Enter}');
+    await user.type(deadlineInput, '2099-12-20{Enter}');
 
     await user.click(screen.getByRole('button', { name: /Add constraint/i }));
     const codeInputs = screen.getAllByLabelText('Code');
@@ -174,7 +174,7 @@ describe('TaLabNewPage', () => {
         { input: '1\n7', expectedOutput: '7' },
       ],
     });
-    expect(String(submitted.payload?.deadline)).toMatch(/^2026-12-20T23:59:00[+-]\d{2}:\d{2}$/);
+    expect(String(submitted.payload?.deadline)).toMatch(/^2099-12-20T23:59:00[+-]\d{2}:\d{2}$/);
   });
 
   it('sends the statement exactly as typed, with C++ and Markdown punctuation intact', async () => {
@@ -197,7 +197,7 @@ describe('TaLabNewPage', () => {
     await user.paste(statement);
     const deadlineInput = screen.getByLabelText('Date');
     await user.clear(deadlineInput);
-    await user.type(deadlineInput, '2026-12-20{Enter}');
+    await user.type(deadlineInput, '2099-12-20{Enter}');
     await user.click(screen.getByRole('button', { name: /Add constraint/i }));
     const codeInputs = screen.getAllByLabelText('Code');
     const descInputs = screen.getAllByLabelText('Description');
@@ -245,7 +245,7 @@ describe('TaLabNewPage', () => {
     await user.paste('Solve it.');
     const deadlineInput = screen.getByLabelText('Date');
     await user.clear(deadlineInput);
-    await user.type(deadlineInput, '2026-12-20{Enter}');
+    await user.type(deadlineInput, '2099-12-20{Enter}');
     await user.click(screen.getByRole('button', { name: /Add constraint/i }));
 
     const codeInputs = screen.getAllByLabelText('Code');

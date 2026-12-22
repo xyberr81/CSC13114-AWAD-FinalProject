@@ -50,7 +50,7 @@ function storeDraft(values: Partial<LabDraftValues>, savedAt = new Date(2026, 11
     values: {
       title: 'Saved lab',
       statement: 'Saved statement.',
-      deadline: '2026-12-20T23:59',
+      deadline: '2099-12-20T23:59',
       timeLimitMs: 1000,
       memoryLimitMb: 256,
       constraints: [{ code: 'C1', text: 'No std::sort.', deduction: '2' }],
@@ -172,6 +172,25 @@ describe('TaLabNewPage drafts', () => {
     expect(screen.getByLabelText('Title')).toHaveValue('');
   });
 
+  it('autosaves new typing even while the Restore banner is open', async () => {
+    const user = userEvent.setup();
+    storeDraft({ title: 'Old draft' });
+    renderLabNew();
+
+    expect(await screen.findByText(/Restore unsaved draft/)).toBeInTheDocument();
+    await user.type(screen.getByLabelText('Title'), 'Fresh lab');
+
+    await waitFor(
+      () => {
+        const raw = window.localStorage.getItem(DRAFT_KEY);
+        expect(raw).not.toBeNull();
+        expect((JSON.parse(raw!) as StoredLabDraft).values.title).toBe('Fresh lab');
+      },
+      { timeout: 2000 },
+    );
+    expect(screen.queryByText(/Restore unsaved draft/)).not.toBeInTheDocument();
+  });
+
   it('asks before leaving a dirty form through Cancel and stays when declined', async () => {
     const user = userEvent.setup();
     const confirmSpy = vi.spyOn(window, 'confirm').mockReturnValue(false);
@@ -234,9 +253,7 @@ describe('TaLabNewPage tests and payload', () => {
     await restoreStoredDraft(user);
 
     expect(screen.getByText('in 2 lines · 8 B · out 1 line · 6 B')).toBeInTheDocument();
-    expect(
-      screen.getByText('Output: trailing space on line 1, no final newline'),
-    ).toBeInTheDocument();
+    expect(screen.getByText('Output: trailing space on line 1')).toBeInTheDocument();
   });
 
   it('copies a test into the statement as an example visible in the student preview', async () => {

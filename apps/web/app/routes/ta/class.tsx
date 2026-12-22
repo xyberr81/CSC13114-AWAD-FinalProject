@@ -19,7 +19,7 @@ import {
 import { EnrollStudentDialog } from './_components/class/enroll-student-dialog';
 
 type ReviewState =
-  { kind: 'none' } | { kind: 'loading' } | { kind: 'pending'; count: number } | { kind: 'ready' };
+  { kind: 'none' } | { kind: 'loading' } | { kind: 'pending'; count: number } | { kind: 'clear' };
 
 interface LabRow {
   id: number;
@@ -47,10 +47,8 @@ function describeLabs(rows: LabRow[]): string {
   const parts = [`${rows.length} ${rows.length === 1 ? 'lab' : 'labs'}`];
   const open = rows.filter((row) => row.phase === 'open').length;
   const toReview = rows.filter((row) => row.review.kind === 'pending').length;
-  const ready = rows.filter((row) => row.review.kind === 'ready').length;
   if (open > 0) parts.push(`${open} open`);
   if (toReview > 0) parts.push(`${toReview} awaiting review`);
-  if (ready > 0) parts.push(`${ready} ready to publish`);
   return parts.join(' · ');
 }
 
@@ -89,8 +87,8 @@ function ReviewCell({ review }: { review: ReviewState }) {
       return (
         <span className="text-[13px] font-semibold text-warning">{review.count} to review</span>
       );
-    case 'ready':
-      return <span className="text-[13px] font-medium text-success">Ready to publish</span>;
+    case 'clear':
+      return <span className="text-[13px] font-medium text-muted">0 to review</span>;
     case 'loading':
       return (
         <span className="inline-block h-3 w-16 animate-pulse rounded-[3px] bg-surface-muted" />
@@ -174,7 +172,7 @@ export default function TaClassPage() {
         if (queue.isPending) review = { kind: 'loading' };
         else if (queue.data && !queue.data.provisional) {
           const pending = queue.data.pending ?? 0;
-          review = pending > 0 ? { kind: 'pending', count: pending } : { kind: 'ready' };
+          review = pending > 0 ? { kind: 'pending', count: pending } : { kind: 'clear' };
         }
       }
       return {

@@ -161,9 +161,9 @@ export interface LabDraftValues {
   tests: ReadonlyArray<{ input: string; expectedOutput: string }>;
 }
 
-function isValidLocalDateTime(value: string): boolean {
+function parseLocalDateTime(value: string): Date | null {
   const match = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})$/.exec(value.trim());
-  if (!match) return false;
+  if (!match) return null;
   const [year, month, day, hour, minute] = match.slice(1).map(Number) as [
     number,
     number,
@@ -171,14 +171,12 @@ function isValidLocalDateTime(value: string): boolean {
     number,
     number,
   ];
+  if (hour >= 24 || minute >= 60) return null;
   const date = new Date(year, month - 1, day, hour, minute);
-  return (
-    date.getFullYear() === year &&
-    date.getMonth() === month - 1 &&
-    date.getDate() === day &&
-    hour < 24 &&
-    minute < 60
-  );
+  if (date.getFullYear() !== year || date.getMonth() !== month - 1 || date.getDate() !== day) {
+    return null;
+  }
+  return date;
 }
 
 function checkIntegerRange(
@@ -196,7 +194,10 @@ function checkIntegerRange(
  * Client-side mirror of contract §4.1. Keys match the server's problem+json pointers without the
  * leading slash (`title`, `constraints/1/code`), so one map drives both kinds of error.
  */
-export function validateLabDraft(draft: LabDraftValues): Record<string, string> {
+export function validateLabDraft(
+  draft: LabDraftValues,
+  now: number = Date.now(),
+): Record<string, string> {
   const errors: Record<string, string> = {};
   const title = draft.title.trim();
   if (!title) errors.title = 'Enter a title.';
@@ -207,7 +208,9 @@ export function validateLabDraft(draft: LabDraftValues): Record<string, string> 
   else if (draft.statement.length > LAB_LIMITS.statementMax)
     errors.statement = `Use at most ${LAB_LIMITS.statementMax.toLocaleString('en-US')} characters.`;
 
-  if (!isValidLocalDateTime(draft.deadline)) errors.deadline = 'Pick a valid date and time.';
+  const parsedDeadline = parseLocalDateTime(draft.deadline);
+  if (!parsedDeadline) errors.deadline = 'Pick a valid date and time.';
+  else if (parsedDeadline.getTime() <= now) errors.deadline = 'Pick a deadline in the future.';
 
   const timeErr = checkIntegerRange(draft.timeLimitMs, LAB_LIMITS.timeLimitMs);
   if (timeErr) errors.timeLimitMs = timeErr;
@@ -282,7 +285,6 @@ export function expectedOutputWarnings(text: string): string[] {
   const lines = text.split('\n');
   const trailingLine = lines.findIndex((line) => /[ \t]+\r?$/.test(line));
   if (trailingLine >= 0) warnings.push(`trailing space on line ${trailingLine + 1}`);
-  if (!text.endsWith('\n')) warnings.push('no final newline');
   return warnings;
 }
 

@@ -517,4 +517,41 @@ describe('TaSubmissionReviewPage enhancements', () => {
       await screen.findByText(/Only the first 5,000 of 5,001 queue items are loaded/),
     ).toBeInTheDocument();
   });
+
+  it('selects the first undecided queued verdict on load so pressing p decides the right constraint', async () => {
+    const user = userEvent.setup();
+    const decidedCodes: string[] = [];
+    mockLab([
+      { submissionId: 42, code: 'RULE_A', decided: true },
+      { submissionId: 42, code: 'RULE_B', decided: false },
+    ]);
+    server.use(
+      http.get('*/v1/submissions/42/review', () =>
+        HttpResponse.json(
+          reviewBody(42, [
+            { code: 'RULE_A', verdict: 'pass', decision: { verdict: 'pass' } },
+            { code: 'RULE_B', verdict: 'unsure', lines: [5] },
+          ]),
+        ),
+      ),
+      http.put('*/v1/submissions/42/verdicts/:code/decision', ({ params }) => {
+        decidedCodes.push(String(params.code));
+        return HttpResponse.json({
+          submissionId: 42,
+          constraintCode: String(params.code),
+          verdict: 'pass',
+          evidence: [],
+          decidedBy: { id: 7, email: 'ta@leetkob.local' },
+          decidedAt: '2020-01-02T00:00:00Z',
+        });
+      }),
+    );
+
+    renderReview('/ta/submissions/42');
+    await screen.findByRole('region', { name: 'Source code' });
+    await waitFor(() => expect(verdictHeader('RULE_B')).toHaveAttribute('aria-current', 'true'));
+
+    await user.keyboard('p');
+    await waitFor(() => expect(decidedCodes).toEqual(['RULE_B']));
+  });
 });

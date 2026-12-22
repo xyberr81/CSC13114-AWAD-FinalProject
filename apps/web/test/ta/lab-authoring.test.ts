@@ -73,7 +73,7 @@ function draft(overrides: Partial<LabDraftValues> = {}): LabDraftValues {
   return {
     title: 'Lab 1',
     statement: 'Sort.',
-    deadline: '2026-12-20T23:59',
+    deadline: '2099-12-20T23:59',
     timeLimitMs: 1000,
     memoryLimitMb: 256,
     constraints: [{ code: 'C1', text: 'No std::sort.', deduction: '2' }],
@@ -85,6 +85,14 @@ function draft(overrides: Partial<LabDraftValues> = {}): LabDraftValues {
 describe('validateLabDraft', () => {
   it('accepts a draft that meets contract §4.1', () => {
     expect(validateLabDraft(draft())).toEqual({});
+  });
+
+  it('rejects a deadline in the past', () => {
+    const errors = validateLabDraft(
+      draft({ deadline: '2026-12-20T23:59' }),
+      new Date(2026, 11, 21, 9, 0).getTime(),
+    );
+    expect(errors).toEqual({ deadline: 'Pick a deadline in the future.' });
   });
 
   it('reports every broken field at once, keyed like server pointers', () => {
@@ -153,13 +161,11 @@ describe('test case helpers', () => {
     expect(textStats('x')).toEqual({ lines: 1, bytes: 1 });
   });
 
-  it('warns about trailing spaces and a missing final newline in expected output', () => {
+  it('warns about trailing spaces in expected output without flagging a missing final newline', () => {
     expect(expectedOutputWarnings('')).toEqual([]);
+    expect(expectedOutputWarnings('1 2 3')).toEqual([]);
     expect(expectedOutputWarnings('1 2 3\n')).toEqual([]);
-    expect(expectedOutputWarnings('1 2 \n3')).toEqual([
-      'trailing space on line 1',
-      'no final newline',
-    ]);
+    expect(expectedOutputWarnings('1 2 \n3')).toEqual(['trailing space on line 1']);
   });
 
   it('formats a test as a fenced Markdown example and appends it to a statement', () => {
