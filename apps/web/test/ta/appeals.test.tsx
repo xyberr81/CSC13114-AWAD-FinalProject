@@ -210,7 +210,10 @@ describe('TaLabPage appeals tab', () => {
       within(carolCard).getByText('Verified: line 19 is a local variable named sort_count.'),
     ).toBeInTheDocument();
     expect(within(carolCard).getByText(/ta@leetkob.local/)).toBeInTheDocument();
-    expect(within(carolCard).queryByRole('button', { name: 'Accept' })).not.toBeInTheDocument();
+    expect(
+      within(carolCard).queryByRole('button', { name: 'Review & decide' }),
+    ).not.toBeInTheDocument();
+    expect(within(carolCard).getByRole('button', { name: 'Inspect code' })).toBeInTheDocument();
 
     await user.click(screen.getByRole('radio', { name: 'Pending' }));
     await waitFor(() => expect(router.state.location.search).toContain('appealStatus=pending'));
@@ -301,10 +304,11 @@ describe('TaLabPage appeals tab', () => {
     const aliceCard = await screen.findByRole('article', {
       name: /Appeal #11 by alice@leetkob.local/i,
     });
-    await user.click(within(aliceCard).getByRole('button', { name: 'Accept' }));
+    await user.click(within(aliceCard).getByRole('button', { name: 'Review & decide' }));
 
     const dialog = await screen.findByRole('dialog');
-    expect(within(dialog).getByRole('heading', { name: 'Accept appeal' })).toBeInTheDocument();
+    expect(within(dialog).getByRole('heading', { name: 'Review appeal' })).toBeInTheDocument();
+    await user.click(within(dialog).getByRole('radio', { name: 'Accept' }));
     expect(
       within(dialog).getByText(
         /Accepting removes the −3 deduction and updates the student's published mark immediately/i,
@@ -379,10 +383,11 @@ describe('TaLabPage appeals tab', () => {
     const bobCard = await screen.findByRole('article', {
       name: /Appeal #12 by bob@leetkob.local/i,
     });
-    await user.click(within(bobCard).getByRole('button', { name: 'Reject' }));
+    await user.click(within(bobCard).getByRole('button', { name: 'Review & decide' }));
 
     const dialog = await screen.findByRole('dialog');
-    expect(within(dialog).getByRole('heading', { name: 'Reject appeal' })).toBeInTheDocument();
+    expect(within(dialog).getByRole('heading', { name: 'Review appeal' })).toBeInTheDocument();
+    await user.click(within(dialog).getByRole('radio', { name: 'Reject' }));
 
     const textarea = within(dialog).getByRole('textbox', { name: 'Reason for rejecting' });
     await user.type(textarea, 'Line 24 is an iterative loop, not a recursive call.');
@@ -445,8 +450,9 @@ describe('TaLabPage appeals tab', () => {
     });
     const fetchesBefore = fetchCount;
 
-    await user.click(within(aliceCard).getByRole('button', { name: 'Accept' }));
+    await user.click(within(aliceCard).getByRole('button', { name: 'Review & decide' }));
     const dialog = await screen.findByRole('dialog');
+    await user.click(within(dialog).getByRole('radio', { name: 'Accept' }));
     await user.type(
       within(dialog).getByRole('textbox', { name: 'Reason for accepting' }),
       'Looks like a comment.',
@@ -491,9 +497,10 @@ describe('TaLabPage appeals tab', () => {
     const aliceCard = await screen.findByRole('article', {
       name: /Appeal #11 by alice@leetkob.local/i,
     });
-    await user.click(within(aliceCard).getByRole('button', { name: 'Reject' }));
+    await user.click(within(aliceCard).getByRole('button', { name: 'Review & decide' }));
 
     const dialog = await screen.findByRole('dialog');
+    await user.click(within(dialog).getByRole('radio', { name: 'Reject' }));
     await user.type(
       within(dialog).getByRole('textbox', { name: 'Reason for rejecting' }),
       'Invalid line reference.',
@@ -580,14 +587,19 @@ describe('TaLabPage appeals tab', () => {
       '/ta/submissions/401?constraint=C1',
     );
 
-    await user.click(within(aliceCard).getByRole('button', { name: 'Accept' }));
+    await user.click(within(aliceCard).getByRole('button', { name: 'Review & decide' }));
     const dialog = await screen.findByRole('dialog');
     expect(within(dialog).getByText('Original TA judgement')).toBeInTheDocument();
     expect(await within(dialog).findByText(/int main\(\) \{ return 0; \}/)).toBeInTheDocument();
     expect(within(dialog).getByText('std::sort(a.begin(), a.end());')).toBeInTheDocument();
 
-    // TA can flip decision inside the dialog after reading the code.
+    // Decision is unselected until chosen after reading the code.
+    await user.click(within(dialog).getByRole('button', { name: 'Submit decision' }));
+    expect(
+      within(dialog).getByText('Choose whether to accept or reject this appeal.'),
+    ).toBeInTheDocument();
+
     await user.click(within(dialog).getByRole('radio', { name: 'Reject' }));
-    expect(within(dialog).getByRole('heading', { name: 'Reject appeal' })).toBeInTheDocument();
+    expect(within(dialog).getByRole('button', { name: 'Reject appeal' })).toBeInTheDocument();
   });
 });

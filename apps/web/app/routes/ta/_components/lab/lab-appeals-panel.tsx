@@ -21,7 +21,6 @@ import { AppealDecisionDialog } from './appeal-decision-dialog';
 import {
   APPEAL_STATUS_META,
   normalizeAppealStatus,
-  type AppealDecisionStatus,
   type AppealStatusFilter,
   type TaAppealItem,
 } from './appeals';
@@ -100,7 +99,6 @@ export function LabAppealsPanel({
 }: LabAppealsPanelProps) {
   const queryClient = useQueryClient();
   const [selectedAppeal, setSelectedAppeal] = useState<TaAppealItem | null>(null);
-  const [selectedDecision, setSelectedDecision] = useState<AppealDecisionStatus | null>(null);
   const [dialogOpen, setDialogOpen] = useState(false);
   const [conflictError, setConflictError] = useState<ApiProblemError | null>(null);
 
@@ -121,10 +119,9 @@ export function LabAppealsPanel({
 
   const totalPages = Math.max(1, Math.ceil(total / pageSize));
 
-  function openDecisionDialog(appeal: TaAppealItem, decision: AppealDecisionStatus) {
+  function openReviewDialog(appeal: TaAppealItem) {
     setConflictError(null);
     setSelectedAppeal(appeal);
-    setSelectedDecision(decision);
     setDialogOpen(true);
   }
 
@@ -274,35 +271,38 @@ export function LabAppealsPanel({
                     <div className="flex flex-wrap items-center justify-end gap-2 border-t border-border pt-3">
                       <Button
                         type="button"
-                        variant="danger"
-                        size="sm"
-                        className="min-h-9"
-                        onClick={() => openDecisionDialog(appeal, 'rejected')}
-                      >
-                        Reject
-                      </Button>
-                      <Button
-                        type="button"
                         variant="primary"
                         size="sm"
                         className="min-h-9"
-                        onClick={() => openDecisionDialog(appeal, 'accepted')}
+                        onClick={() => openReviewDialog(appeal)}
                       >
-                        Accept
+                        Review &amp; decide
                       </Button>
                     </div>
                   ) : (
-                    <div className="space-y-1 rounded-[5px] border border-border bg-surface-muted/60 px-3.5 py-2.5">
-                      <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-muted">
-                        <span className="font-medium text-foreground">TA response</span>
-                        <span className="font-mono tabular-nums">
-                          {appeal.decidedBy?.email ?? '—'} ·{' '}
-                          {formatDateTime(appeal.decidedAt ?? undefined)}
-                        </span>
+                    <div className="space-y-2.5">
+                      <div className="space-y-1 rounded-[5px] border border-border bg-surface-muted/60 px-3.5 py-2.5">
+                        <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-muted">
+                          <span className="font-medium text-foreground">TA response</span>
+                          <span className="font-mono tabular-nums">
+                            {appeal.decidedBy?.email ?? '—'} ·{' '}
+                            {formatDateTime(appeal.decidedAt ?? undefined)}
+                          </span>
+                        </div>
+                        <p className="whitespace-pre-wrap text-sm leading-relaxed text-foreground">
+                          {appeal.response ?? '—'}
+                        </p>
                       </div>
-                      <p className="whitespace-pre-wrap text-sm leading-relaxed text-foreground">
-                        {appeal.response ?? '—'}
-                      </p>
+                      <div className="flex justify-end">
+                        <Button
+                          type="button"
+                          variant="secondary"
+                          size="sm"
+                          onClick={() => openReviewDialog(appeal)}
+                        >
+                          Inspect code
+                        </Button>
+                      </div>
                     </div>
                   )}
                 </article>
@@ -345,7 +345,6 @@ export function LabAppealsPanel({
       <AppealDecisionDialog
         appeal={selectedAppeal}
         originalReview={selectedOriginalReview}
-        decision={selectedDecision}
         open={dialogOpen}
         onOpenChange={setDialogOpen}
         onDecided={invalidateAppeals}
