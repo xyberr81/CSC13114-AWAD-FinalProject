@@ -456,6 +456,7 @@ describe('PA3 §5 results', () => {
         { position: 2, status: 'time_limit', timeMs: null, memoryKb: null },
       ],
       marks: null,
+      appeals: [], // appeals.md §2.2
     });
   });
 });
