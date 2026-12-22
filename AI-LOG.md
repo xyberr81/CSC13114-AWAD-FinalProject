@@ -622,3 +622,26 @@ Changed:
 Rejected: local-only findings and attacks that broke only on the `pa3` tag when already fixed on the live `pa4` deployment (the empty-comment evidence bypass in `pa3`'s `validate.ts`, the local-only `deidentify` harness, and the offline `validateAnswer` schema check), plus the extra fork-limit entry from the two teammates' separate pre-merge sessions (deduplicated to one fork bomb in `A3`), so every entry in the final report is reproducible against the live deployment.
 
 By hand: contacted the target team, approved the attack list before requests were sent, and decided to keep only live-verified attacks when merging into #45.
+
+## 2026-12-22: PA#5 — criterion 2 in PA5.md
+
+Tool: Claude Code (Claude Opus 5.5).
+Asked for: the criterion 2 section of `PA5.md` — the six steps of the walkthrough on our pages, the
+FAQ entries we rely on, and what we decided where the FAQ is silent.
+Kept: a table of the six steps with the page and what the marker sees, the refusals with the
+problem types of `docs/contract/appeals.md`, and the FAQ entries (FAQ-02, 08, 11–14) checked against
+the FAQ text.
+Changed:
+
+- Step 5 asks to reopen a rejected appeal "if the FAQ allows it". FAQ-14 does not, so the section says
+  we do not reopen, and that the TA's own correction (a hand edit of the mark, FAQ-12) is not in this
+  version, instead of leaving the step unexplained.
+- The student page has no Appeal button before Publish, so the early appeal of step 2 is shown with a
+  `curl` command against the API.
+- A first draft said a TA chooses whether a hard rule or the model decides a constraint; the TA
+  screens have no such choice, so the line was removed.
+
+Rejected: describing the reopen as supported because FAQ-14 lets a TA fix a mistake: that path is the
+hand edit, which we did not build.
+
+By hand: Hương checks the section against the deployment once #49, #51, #53, #66 and #70 are merged.
