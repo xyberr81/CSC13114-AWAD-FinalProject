@@ -8,6 +8,7 @@ import { isValidIdempotencyKey, submissionFingerprint } from '../idempotency.js'
 import { ProblemError } from '../problem.js';
 import type { JobQueue } from '../queue/queue.js';
 import { text } from '../schemas.js';
+import { annotate, SUBMISSION_ID } from '../trace.js';
 
 export interface SubmissionRouteDeps {
   db: Db;
@@ -173,6 +174,11 @@ export const submissionRoutes: FastifyPluginCallback<SubmissionRouteDeps> = (
         return { replayed: false, submission: created! };
       });
 
+      annotate({ [SUBMISSION_ID]: result.submission.id });
+      request.log.info(
+        { submissionId: result.submission.id, labId: lab.id },
+        result.replayed ? 'submission replayed' : 'submission received',
+      );
       if (result.replayed) void reply.header('Idempotent-Replayed', 'true');
       return reply.status(201).send(toJson(result.submission));
     },

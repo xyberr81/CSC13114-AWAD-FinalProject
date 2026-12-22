@@ -45,6 +45,20 @@ const text: Check<string> = (mode, data, _parent, cxt) => {
   return report(text, 'x-text', errors, cxt?.instancePath);
 };
 
+/** The length after trimming, in code points, is between the two numbers of the schema. */
+const trimmedLength: Check<string> = (range, data, _parent, cxt) => {
+  const [min, max] = range as [number, number];
+  const length = [...data.trim()].length;
+  return report(
+    trimmedLength,
+    'x-trimmed-length',
+    length >= min && length <= max
+      ? []
+      : [['', `must have ${min} to ${max} characters, not counting whitespace at both ends`]],
+    cxt?.instancePath,
+  );
+};
+
 const RFC3339 =
   /^(\d{4})-(\d{2})-(\d{2})[Tt](\d{2}):(\d{2}):(\d{2})(?:\.\d+)?(?:[Zz]|[+-]([01]\d|2[0-3]):[0-5]\d)$/;
 const MIN_INSTANT = Date.UTC(1, 0, 1);
@@ -83,6 +97,27 @@ const instant: Check<string> = (_schema, data, _parent, cxt) =>
     cxt?.instancePath,
   );
 
+/** The number if `raw` is digits from 1 to `max` (leading zeros allowed), else null. */
+export function parseDigits(raw: string, max: number): number | null {
+  if (!/^[0-9]+$/.test(raw)) return null;
+  const digits = raw.replace(/^0+/, '');
+  // Compare the length first: Number() of a long digit string loses digits, never errors.
+  if (digits.length === 0 || digits.length > String(max).length) return null;
+  const n = Number(digits);
+  return n <= max ? n : null;
+}
+
+/** A query value that is an integer from 1 to `max`, in digits. */
+const digits: Check<string> = (max, data, _parent, cxt) =>
+  report(
+    digits,
+    'x-digits',
+    parseDigits(data, max as number) === null
+      ? [['', `must be an integer from 1 to ${String(max)}, in digits`]]
+      : [],
+    cxt?.instancePath,
+  );
+
 /** An array of objects whose `code` differs; each repeat gets an error at its own `code`. */
 const uniqueCode: Check<{ code?: unknown }[]> = (_schema, data, _parent, cxt) => {
   const seen = new Set<unknown>();
@@ -105,11 +140,25 @@ export const keywords = [
     validate: text,
   },
   {
+    keyword: 'x-trimmed-length',
+    type: 'string' as const,
+    schemaType: 'array' as const,
+    errors: true,
+    validate: trimmedLength,
+  },
+  {
     keyword: 'x-instant',
     type: 'string' as const,
     schemaType: 'boolean' as const,
     errors: true,
     validate: instant,
+  },
+  {
+    keyword: 'x-digits',
+    type: 'string' as const,
+    schemaType: 'number' as const,
+    errors: true,
+    validate: digits,
   },
   {
     keyword: 'x-unique-code',

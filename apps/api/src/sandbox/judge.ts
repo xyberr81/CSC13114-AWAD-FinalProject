@@ -1,6 +1,13 @@
 // Compiles and runs one submission against its lab's tests. No database, no queue: the judge job
 // passes the data in and stores what comes back.
-import { runInSandbox, sandboxFlags, START_MARK, type SandboxOutcome } from './docker.js';
+import { inSpan } from '../trace.js';
+import {
+  runInSandbox,
+  sandboxFlags,
+  SIGKILL_EXIT,
+  START_MARK,
+  type SandboxOutcome,
+} from './docker.js';
 
 // Same values as the enums in db/schema.ts (a unit test compares them).
 export const TEST_STATUSES = [
@@ -61,7 +68,6 @@ cat > /tmp/main.cpp && g++ -std=c++17 -O2 -o /tmp/main /tmp/main.cpp && cat /tmp
 const OOM_MARK = 'leetkob-oom';
 
 const SIGXCPU_EXIT = 128 + 24;
-const SIGKILL_EXIT = 128 + 9;
 
 // stdin is the program, then its input. `exec` is left out on purpose: as PID 1 the program would
 // not get SIGXCPU. Its stderr is dropped, so it cannot fill ours. The kernel's own count of OOM kills
@@ -160,18 +166,18 @@ export function statusOf(
 export const judge: Judge = async (code, tests, limits) => {
   if (tests.length === 0) throw new Error('A lab without tests cannot be judged');
 
-  const program = await compile(code);
+  const program = await inSpan('compile', {}, () => compile(code));
   if (program === null) return { status: 'compile_error', tests: [] };
 
   const results: JudgeTestResult[] = [];
   for (const test of tests) {
-    const outcome = await runProgram(program, test.input, limits);
-    results.push({
-      testId: test.id,
-      status: statusOf(outcome, test.expectedOutput, limits),
-      timeMs: outcome.wallMs,
-      memoryKb: null,
+    const result = await inSpan('run test', { 'leetkob.test_id': test.id }, async (span) => {
+      const outcome = await runProgram(program, test.input, limits);
+      const status = statusOf(outcome, test.expectedOutput, limits);
+      span.setAttribute('leetkob.status', status);
+      return { testId: test.id, status, timeMs: outcome.wallMs, memoryKb: null };
     });
+    results.push(result);
   }
   return {
     status: results.find((r) => r.status !== 'accepted')?.status ?? 'accepted',

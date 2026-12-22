@@ -32,6 +32,7 @@ export async function startEnv() {
   return {
     db,
     queue,
+    schema,
     app,
     close: async () => {
       await app.close();

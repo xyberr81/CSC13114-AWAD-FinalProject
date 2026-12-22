@@ -1,12 +1,13 @@
 // PA#3: a student views their submission: status and per-test results, no test data (FAQ-02), no constraint verdicts (FAQ-08).
 // Contract pa3-api.md §5.1. The response schema lists the only fields a student may see.
 // pa4-human-gate.md §4: `marks` stays null until the lab is published; Publish is the only action
-// that makes a deduction visible to a student.
-import { and, asc, desc, eq } from 'drizzle-orm';
+// that makes a deduction visible to a student. appeals.md §2.2: `appeals` and `appealsUntil`.
+import { asc, eq } from 'drizzle-orm';
 import type { FastifyPluginCallback } from 'fastify';
 import { createAccess } from '../access.js';
-import { labs, labTests, submissions, submissionTestResults } from '../db/schema.js';
-import { verdictsOf, type Executor } from '../gate.js';
+import { appealItems, appealSchema } from '../appeals.js';
+import { appeals, labTests, submissionTestResults } from '../db/schema.js';
+import { marksOf } from '../marks.js';
 import { responses } from '../schemas.js';
 import type { RouteDeps } from './deps.js';
 
@@ -58,47 +59,12 @@ const submissionResultSchema = {
             },
           },
         },
+        appealsUntil: { type: 'string' },
       },
     },
+    appeals: { type: 'array', items: appealSchema },
   },
 } as const;
-
-const FULL_MARKS = 10;
-
-/**
- * The marks of a submission once its lab is published, for the student's counted submission only
- * (FAQ-02); null otherwise. The final verdict is the TA's decision if there is one, else the
- * checker's (FAQ-11: 10 minus the deductions, at least 0; FAQ-04: 0 when not Accepted).
- */
-async function marksOf(
-  db: Executor & Pick<RouteDeps['db'], 'select'>,
-  submission: { id: number; labId: number; studentId: number; status: string },
-) {
-  const [lab] = await db
-    .select({ publishedAt: labs.publishedAt })
-    .from(labs)
-    .where(eq(labs.id, submission.labId));
-  if (!lab?.publishedAt) return null;
-  const [counted] = await db
-    .select({ id: submissions.id })
-    .from(submissions)
-    .where(
-      and(eq(submissions.labId, submission.labId), eq(submissions.studentId, submission.studentId)),
-    )
-    .orderBy(desc(submissions.createdAt), desc(submissions.id))
-    .limit(1);
-  if (counted?.id !== submission.id) return null;
-  if (submission.status !== 'accepted') return { score: 0, deductions: [] };
-
-  const deductions = (await verdictsOf(db, submission.id))
-    .filter((r) => (r.decision_verdict ?? r.verdict) === 'violation')
-    .map((r) => ({
-      constraint: { code: r.code, text: r.text, deduction: r.deduction },
-      evidence: r.decision_verdict === null ? r.evidence : (r.decision_evidence ?? []),
-    }));
-  const total = deductions.reduce((sum, d) => sum + d.constraint.deduction, 0);
-  return { score: Math.max(0, FULL_MARKS - total), deductions };
-}
 
 export const submissionResultRoutes: FastifyPluginCallback<RouteDeps> = (app, deps, done) => {
   const { db } = deps;
@@ -127,6 +93,9 @@ export const submissionResultRoutes: FastifyPluginCallback<RouteDeps> = (app, de
         .innerJoin(labTests, eq(labTests.id, submissionTestResults.testId))
         .where(eq(submissionTestResults.submissionId, submission.id))
         .orderBy(asc(labTests.position));
+      // Before the marks: an appeal read as accepted is then always gone from them. The other way
+      // round, a page that stops asking once nothing is pending could keep the old score.
+      const appealed = await appealItems(db, eq(appeals.submissionId, submission.id));
       return {
         id: submission.id,
         labId: submission.labId,
@@ -135,6 +104,7 @@ export const submissionResultRoutes: FastifyPluginCallback<RouteDeps> = (app, de
         createdAt: submission.createdAt.toISOString(),
         tests,
         marks: await marksOf(db, submission),
+        appeals: appealed,
       };
     },
   );
