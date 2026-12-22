@@ -1,7 +1,11 @@
-import { ArrowLeft, Clock, Loader2 } from 'lucide-react';
+import { useQueryClient } from '@tanstack/react-query';
+import { ArrowLeft, Clock, Loader2, Undo2 } from 'lucide-react';
+import { useState } from 'react';
 import { Link, useParams } from 'react-router';
 import { $api } from '~/api/client';
-import { toApiProblemError } from '~/api/problem';
+import { toApiProblemError, type ApiProblemError } from '~/api/problem';
+import type { paths } from '~/api/schema';
+import { Badge } from '~/components/ui/badge';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '~/components/ui/card';
 import { PageHeader } from '~/components/ui/page-header';
 import { ProblemAlert } from '~/components/ui/problem-alert';
@@ -13,19 +17,19 @@ import {
   TableHeaderCell,
   TableRow,
 } from '~/components/ui/table';
-import { formatDateTime } from './_components/deadline';
+import { AppealDialog } from './_components/appeal-dialog';
+import type { Appeal } from './_components/appeals';
+import { formatDateTime, formatRelative, isOpen } from './_components/deadline';
 import { RichText } from './_components/rich-text';
 import { isPending, StatusBadge, statusLabel } from './_components/status';
 
 export const POLL_MS = 1500;
+// A TA answers appeals by hand: check now and then while one is waiting.
+export const APPEAL_POLL_MS = 30_000;
 
-interface Marks {
-  score?: number;
-  deductions?: {
-    constraint?: { code?: string; text?: string; deduction?: number };
-    evidence?: { line?: number; text?: string }[];
-  }[];
-}
+type Submission =
+  paths['/v1/submissions/{submissionId}']['get']['responses'][200]['content']['application/json'];
+type Marks = NonNullable<Submission['marks']>;
 
 type Publication = 'published' | 'unpublished' | 'loading' | 'unknown';
 
@@ -53,6 +57,11 @@ function formatMemory(kb: number | null | undefined): string {
 export default function StudentSubmissionPage() {
   const submissionId = useParams().submissionId ?? '';
 
+  const queryClient = useQueryClient();
+  const [refused, setRefused] = useState<ApiProblemError | null>(null);
+  const submissionQuery = $api.queryOptions('get', '/v1/submissions/{submissionId}', {
+    params: { path: { submissionId } },
+  });
   // Until the API pushes results (SSE), ask again while the judge is still working. TanStack Query
   // does not stop an interval on an error, so a submission that cannot be read must stop it here.
   const submission = $api.useQuery(
@@ -60,8 +69,11 @@ export default function StudentSubmissionPage() {
     '/v1/submissions/{submissionId}',
     { params: { path: { submissionId } } },
     {
-      refetchInterval: ({ state }) =>
-        state.status === 'success' && isPending(state.data?.status) ? POLL_MS : false,
+      refetchInterval: ({ state }) => {
+        if (state.status !== 'success') return false;
+        if (isPending(state.data?.status)) return POLL_MS;
+        return state.data?.appeals?.some((a) => a.status === 'pending') ? APPEAL_POLL_MS : false;
+      },
     },
   );
   const labId = submission.data?.labId;
@@ -72,14 +84,13 @@ export default function StudentSubmissionPage() {
     { enabled: labId !== undefined },
   );
 
-  if (submission.isPending) {
+  // A failed re-read keeps the page: replacing it would throw away an appeal being typed.
+  const data = submission.data;
+  if (!data) {
+    if (submission.isError) return <ProblemAlert error={toApiProblemError(submission.error)} />;
     return <div className="h-64 animate-pulse rounded-[6px] border border-border bg-surface" />;
   }
-  if (submission.isError) {
-    return <ProblemAlert error={toApiProblemError(submission.error)} />;
-  }
 
-  const data = submission.data;
   const pending = isPending(data.status);
   const tests = data.tests ?? [];
 
@@ -99,11 +110,15 @@ export default function StudentSubmissionPage() {
         actions={<StatusBadge status={data.status} />}
       />
 
+      {submission.isError ? <ProblemAlert error={toApiProblemError(submission.error)} /> : null}
+
       <Card>
         <CardHeader>
           <CardTitle>Judge result</CardTitle>
           <CardDescription aria-live="polite">
-            {pending ? (
+            {pending && submission.isError ? (
+              `${statusLabel(data.status)}. Reload the page to ask again.`
+            ) : pending ? (
               <span className="inline-flex items-center gap-1.5">
                 <Loader2 className="size-3.5 animate-spin" aria-hidden="true" />
                 {statusLabel(data.status)}… this page updates by itself.
@@ -147,11 +162,23 @@ export default function StudentSubmissionPage() {
         ) : null}
       </Card>
 
+      <ProblemAlert error={refused} />
       {pending ? null : (
         <MarksCard
+          submissionId={submissionId}
           marks={data.marks ?? null}
+          appeals={data.appeals ?? []}
           publication={publicationOf(lab.data, lab.isError)}
           accepted={data.status === 'accepted'}
+          onAppealed={() => {
+            setRefused(null);
+            void queryClient.invalidateQueries(submissionQuery);
+          }}
+          onOutdated={(problem) => {
+            // The appeal made from another tab shows on the page; the other refusals need a reason.
+            setRefused(problem.slug === 'appeal-exists' ? null : problem);
+            void queryClient.invalidateQueries(submissionQuery);
+          }}
         />
       )}
     </div>
@@ -159,13 +186,21 @@ export default function StudentSubmissionPage() {
 }
 
 function MarksCard({
+  submissionId,
   marks,
+  appeals,
   publication,
   accepted,
+  onAppealed,
+  onOutdated,
 }: {
+  submissionId: string;
   marks: Marks | null;
+  appeals: Appeal[];
   publication: Publication;
   accepted: boolean;
+  onAppealed: () => void;
+  onOutdated: (problem: ApiProblemError) => void;
 }) {
   if (!marks) {
     return (
@@ -182,6 +217,10 @@ function MarksCard({
   }
 
   const deductions = marks.deductions ?? [];
+  const appealOpen = isOpen(marks.appealsUntil);
+  const byCode = new Map(appeals.map((a) => [a.constraint?.code, a]));
+  const removed = appeals.filter((a) => a.status === 'accepted');
+
   return (
     <Card>
       <CardHeader>
@@ -197,35 +236,115 @@ function MarksCard({
               ? 'No deductions.'
               : `${deductions.length} deduction${deductions.length > 1 ? 's' : ''}, each confirmed by your TA.`}
         </CardDescription>
+        {deductions.length > 0 && marks.appealsUntil ? (
+          <p className="text-xs text-muted">
+            {appealOpen
+              ? `You can appeal a deduction until ${formatDateTime(marks.appealsUntil)} (${formatRelative(marks.appealsUntil)}).`
+              : `Appeals closed on ${formatDateTime(marks.appealsUntil)}.`}
+          </p>
+        ) : null}
       </CardHeader>
-      {deductions.length > 0 ? (
-        <CardContent className="space-y-4">
-          {deductions.map((d) => (
-            <section key={d.constraint?.code} className="space-y-2">
-              <div className="flex items-center justify-between gap-2">
-                <h3 className="font-mono text-sm font-semibold">{d.constraint?.code}</h3>
-                <span className="font-mono text-sm text-danger tabular-nums">
-                  −{d.constraint?.deduction}
-                </span>
-              </div>
-              <p className="text-sm text-muted">
-                <RichText text={d.constraint?.text} />
-              </p>
-              {(d.evidence ?? []).map((e) => (
-                <pre
-                  key={e.line}
-                  className="flex overflow-x-auto rounded-[5px] border border-border border-l-2 border-l-danger bg-background py-1.5 font-mono text-[13px] [font-variant-ligatures:none]"
-                >
-                  <span className="w-10 shrink-0 pr-3 text-right text-muted select-none">
-                    {e.line}
-                  </span>
-                  <code className="pr-3">{e.text}</code>
-                </pre>
+      {deductions.length > 0 || removed.length > 0 ? (
+        <CardContent className="space-y-5">
+          {deductions.map((d) => {
+            const code = d.constraint?.code ?? '';
+            const appeal = byCode.get(code);
+            return (
+              <section key={code} className="space-y-2">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <h3 className="font-mono text-sm font-semibold">{code}</h3>
+                  <div className="flex items-center gap-3">
+                    {appeal ? (
+                      <AppealBadge status={appeal.status} />
+                    ) : appealOpen && accepted ? (
+                      <AppealDialog
+                        submissionId={submissionId}
+                        constraint={{
+                          code,
+                          text: d.constraint?.text ?? '',
+                          deduction: d.constraint?.deduction ?? 0,
+                        }}
+                        onAppealed={onAppealed}
+                        onOutdated={onOutdated}
+                      />
+                    ) : null}
+                    <span className="font-mono text-sm text-danger tabular-nums">
+                      −{d.constraint?.deduction}
+                    </span>
+                  </div>
+                </div>
+                <p className="text-sm text-muted">
+                  <RichText text={d.constraint?.text} />
+                </p>
+                {(d.evidence ?? []).map((e) => (
+                  <pre
+                    key={e.line}
+                    className="flex overflow-x-auto rounded-[5px] border border-border border-l-2 border-l-danger bg-background py-1.5 font-mono text-[13px] [font-variant-ligatures:none]"
+                  >
+                    <span className="w-10 shrink-0 pr-3 text-right text-muted select-none">
+                      {e.line}
+                    </span>
+                    <code className="pr-3">{e.text}</code>
+                  </pre>
+                ))}
+                {appeal ? <AppealThread appeal={appeal} /> : null}
+              </section>
+            );
+          })}
+
+          {removed.length > 0 ? (
+            <section className="space-y-3 border-t border-border pt-4">
+              <h3 className="text-sm font-semibold">Removed after appeal</h3>
+              {removed.map((a) => (
+                <div key={a.id} className="space-y-2">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="inline-flex items-center gap-1.5 font-mono text-sm font-semibold">
+                      <Undo2 className="size-3.5 text-success" aria-hidden="true" />
+                      {a.constraint?.code}
+                    </span>
+                    <span className="font-mono text-sm text-success tabular-nums">
+                      −{a.constraint?.deduction} removed
+                    </span>
+                  </div>
+                  <AppealThread appeal={a} />
+                </div>
               ))}
             </section>
-          ))}
+          ) : null}
         </CardContent>
       ) : null}
     </Card>
+  );
+}
+
+const APPEAL_BADGE = {
+  pending: { tone: 'warning', label: 'Appeal pending' },
+  accepted: { tone: 'success', label: 'Appeal accepted' },
+  rejected: { tone: 'neutral', label: 'Appeal rejected' },
+} as const;
+
+function AppealBadge({ status = 'pending' }: { status?: Appeal['status'] }) {
+  const b = APPEAL_BADGE[status];
+  return <Badge tone={b.tone}>{b.label}</Badge>;
+}
+
+function AppealThread({ appeal }: { appeal: Appeal }) {
+  return (
+    <dl className="space-y-2 rounded-[5px] border border-border bg-surface-muted/40 px-3.5 py-3 text-sm">
+      <div>
+        <dt className="text-xs text-muted">Your appeal · {formatDateTime(appeal.createdAt)}</dt>
+        <dd className="whitespace-pre-wrap">{appeal.reason}</dd>
+      </div>
+      {appeal.response ? (
+        <div>
+          <dt className="text-xs text-muted">
+            Your TA · {appeal.status} · {formatDateTime(appeal.decidedAt ?? undefined)}
+          </dt>
+          <dd className="whitespace-pre-wrap">{appeal.response}</dd>
+        </div>
+      ) : (
+        <p className="text-xs text-muted">Waiting for your TA. This page checks for an answer.</p>
+      )}
+    </dl>
   );
 }
