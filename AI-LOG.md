@@ -826,6 +826,32 @@ Not tested: the deployed server and the real model.
 
 By hand: Ngọc approved the download of the Node image.
 
+## 2026-12-21: PA#5 — the post-mortem of 2026-11-24
+
+Tool: Claude Code (Opus 5.5).
+Asked for: a post-mortem of the evening when the server judged nothing, with evidence for every time.
+Kept: the times come from the journal of the server, the commits and the CI runs. The two outputs of our
+test script come from the session of that evening.
+Changed:
+
+- The entry "public deployment" of 2026-11-24 says that the submissions stayed in `judging` and were
+  retried. It leaves out that they were deleted before the fix and never got a result. The post-mortem
+  says so.
+- The assistant wrote that the health check answered `200` during the whole incident. It had only been
+  measured before the first submission, so the sentence was removed.
+
+- The review of #63 found that a line of the follow-up still said the API answered during the incident, and
+  that the text took it for granted that somebody watches the alerts. Both are corrected. The appendix now has
+  the commands for the counts and the steps of the second run.
+
+Checked by running: the old check of the start mark again, with 4 submissions and the new alerts, on a
+development machine. The alert for the oldest job fired after 149 seconds. The SLO alert did not fire until
+the worker was fixed, because it counts only submissions with a result.
+Not done: a check after each deployment that submits a program, and alerts that send a message. Both are open
+follow-ups.
+
+By hand: Ngọc read the draft and approved it.
+
 ## 2026-12-21: contract — appeals, after Bình's review
 
 Tool: Claude Code (Claude Opus 5.5).
