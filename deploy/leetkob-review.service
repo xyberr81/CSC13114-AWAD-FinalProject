@@ -10,6 +10,7 @@ WorkingDirectory=/opt/leetkob/apps/api
 EnvironmentFile=/etc/leetkob/worker.env
 EnvironmentFile=/etc/leetkob/model.env
 Environment=WORKER_JOBS=review
+Environment=OTEL_EXPORTER_OTLP_ENDPOINT=http://127.0.0.1:4318
 ExecStart=/usr/local/bin/node dist/worker/main.js
 Restart=always
 RestartSec=5

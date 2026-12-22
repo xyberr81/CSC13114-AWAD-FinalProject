@@ -11,6 +11,7 @@ SupplementaryGroups=docker
 WorkingDirectory=/opt/leetkob/apps/api
 EnvironmentFile=/etc/leetkob/worker.env
 Environment=WORKER_JOBS=judge
+Environment=OTEL_EXPORTER_OTLP_ENDPOINT=http://127.0.0.1:4318
 ExecStart=/usr/local/bin/node dist/worker/main.js
 Restart=always
 RestartSec=5
