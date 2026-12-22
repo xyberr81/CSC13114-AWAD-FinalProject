@@ -389,10 +389,10 @@ export function AppealDecisionDialog({
                       }}
                       placeholder={
                         isAccept
-                          ? 'Explain why the deduction is being removed…'
+                          ? 'Explain why this appeal is accepted…'
                           : isReject
-                            ? 'Explain why the deduction still stands…'
-                            : 'Explain your decision to the student…'
+                            ? 'Explain why this appeal is rejected…'
+                            : 'Explain your decision…'
                       }
                       disabled={decideMutation.isPending}
                       className="min-h-28"
