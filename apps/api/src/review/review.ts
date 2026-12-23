@@ -1,6 +1,7 @@
 // Reviews one Accepted submission against its lab's constraints. No database, no queue: the
 // review job and the checker CLI pass the data in and store what comes back.
-import { checkBanList } from './hard-rules.js';
+import { inSpan } from '../trace.js';
+import { checkBanList, type HardRuleResult } from './hard-rules.js';
 import {
   answerSchema,
   ask,
@@ -66,7 +67,7 @@ export const MODEL_TIMEOUT_MS = 60_000;
 export async function review(input: ReviewInput, options: ReviewOptions): Promise<Verdict[]> {
   const verdicts: Verdict[] = [];
   for (const constraint of input.constraints) {
-    const decided = await checkBanList(constraint.text, input.code);
+    const decided = await hardRules(constraint, input.code);
     verdicts.push(
       decided
         ? { constraint: constraint.code, ...decided, source: 'hard_rule', unsureReason: null }
@@ -78,6 +79,21 @@ export async function review(input: ReviewInput, options: ReviewOptions): Promis
     );
   }
   return verdicts;
+}
+
+/** The hard rules for one constraint, as a step of the trace. The code and the evidence stay out of it. */
+function hardRules(
+  constraint: ReviewInput['constraints'][number],
+  code: string,
+): Promise<HardRuleResult | null> {
+  return inSpan('hard rules', { 'leetkob.constraint': constraint.code }, async (span) => {
+    const decided = await checkBanList(constraint.text, code);
+    span.setAttributes({
+      'leetkob.hard_rules.decided': decided !== null,
+      ...(decided ? { 'leetkob.verdict': decided.verdict } : {}),
+    });
+    return decided;
+  });
 }
 
 async function askAbout(
