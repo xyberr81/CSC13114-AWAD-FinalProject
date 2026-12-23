@@ -947,3 +947,20 @@ Asked for: fix what Hương's and Ngọc's review of #52 found.
 Kept: the healthcheck asks `pg_isready -h 127.0.0.1`, because on a fresh volume the init server listens only on the socket and a check without `-h` passed before port 5432 was open; the dev seed refuses a `DATABASE_URL` whose host is not `localhost`, `127.0.0.1` or `::1` unless `ALLOW_DEV_SEED=1`, since its password is in the README; the guard reads pg's `host` query parameter too, which wins over the host of the URL; the dev student is a member of the dev class; `dev:all` waits for `close` and sets `process.exitCode`, so the last error lines of a failed step are printed.
 Checked by running: `dev:all` on a fresh volume (port changed with a compose override, another database held 5432) migrated, made the admin, seeded and started the API; the dev student logged in and `GET /v1/classes` listed `CSC13114`; a second seed changed nothing; a seed against another host was refused; a failing migrate step ended `dev:all` with exit code 1 and its last lines.
 Not checked: that the old healthcheck fails on this machine; the race was not reproduced.
+
+## 2026-12-23: PA#5 — the hard rules in the trace
+
+Tool: Claude Code (Claude Opus 5.5).
+Asked for: a span for the hard rules, so that the trace of a submission shows them as a step, as the
+rubric of criterion 3 lists them between the judge and the model calls.
+Kept: `hard rules`, one span per constraint inside `review`, with the constraint's code, whether the hard
+rules decided it and, if so, the verdict. The check itself is unchanged; no code or evidence goes in the
+span.
+Changed: the first test file had a second test, that the hard rules come before the model call. A unit
+test of `review()` has no model-call span (the worker adds it), so it could only compare two names; it
+was removed, and the order is checked in the queue test, where the worker runs. The test that the span
+holds no code first passed before the code existed, because there was no span; it now requires the two
+spans.
+Checked by running: the new unit test and the queue trace test failed before the change (`"hard rules":
+undefined`) and pass after; `npm run check` locally (unit 387, contract 302, queue 51, web 44).
+By hand: Hương approved `npm ci` on the development machine.

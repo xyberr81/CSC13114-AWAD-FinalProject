@@ -477,6 +477,7 @@ POST /v1/labs/:labId/submissions
             └─ process review
                ├─ wait in queue
                ├─ review
+               │  ├─ hard rules   one per constraint: decided or not, and the verdict
                │  └─ model call   model, tokens, cost, request id, outcome
                └─ store verdicts
 ```
