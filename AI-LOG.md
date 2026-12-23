@@ -1067,6 +1067,23 @@ By hand: Ngọc wrote the passwords into an env file the assistant passed to Nod
 in to Grafana as `viewer` in Chrome for the screenshots, and approved each change on the server: the
 drop-in, the rollback, and removing the line from `worker.env`.
 
+## 2026-12-23: PA#5 — the self-assessment
+
+Tool: Claude Code (Claude Opus 5.5).
+Asked for: `SELF_ASSESSMENT_REPORT.md` for PA#5, one row per criterion of the rubric, with evidence.
+Kept: the scores and evidence checked against `main` at `d06b6a9` and the deployment: the version
+endpoint answered that commit; the trace spans, dashboard panels and alert rules were read from the code.
+Changed: nothing was scored before it was checked. The trace has no span for the hard rules
+(`apps/api/src/`), and `load/RESULT.md` does not exist, so criteria 3 and 4 are scored with those gaps.
+Rejected: scoring the load test and the alerts from the development-machine runs as if they were runs on
+the server.
+By hand: the team updates the scores when `load/RESULT.md`, a measured lab cost and the walkthrough on the
+deployment are done.
+Rescored at 13:00 the same day, after the load test and the rollback on the server and #74: 78 to 97.
+The two gaps named above are closed since: the `hard rules` span is in the trace (#74), and
+`load/RESULT.md` exists (#78), with the lab cost measured on the deployment.
+Criterion 2 waits for the walkthrough on the deployment.
+
 ## 2026-12-23: PA#5 — review fixes to `PA5.md`, the AI-LOG header and `load/RESULT.md`
 
 Tool: Claude Code (Claude Opus 5.5).
