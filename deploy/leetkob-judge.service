@@ -11,6 +11,9 @@ SupplementaryGroups=docker
 WorkingDirectory=/opt/leetkob/apps/api
 EnvironmentFile=/etc/leetkob/worker.env
 Environment=WORKER_JOBS=judge
+# The load test of 2026-12-23 (load/RESULT.md). A WORKER_CONCURRENCY in worker.env would win: systemd
+# lets an EnvironmentFile override Environment=.
+Environment=WORKER_CONCURRENCY=4
 Environment=OTEL_EXPORTER_OTLP_ENDPOINT=http://127.0.0.1:4318
 ExecStart=/usr/local/bin/node dist/worker/main.js
 Restart=always

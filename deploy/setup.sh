@@ -43,7 +43,7 @@ if [ ! -e /etc/leetkob/postgres.env ]; then
     >/etc/leetkob/postgres.env
   printf 'DATABASE_URL=postgres://leetkob:%s@db:5432/leetkob\nJWT_SECRET=%s\n' \
     "$password" "$(openssl rand -hex 32)" >/etc/leetkob/api.env
-  printf 'DATABASE_URL=postgres://leetkob:%s@127.0.0.1:5432/leetkob\nWORKER_CONCURRENCY=2\n' \
+  printf 'DATABASE_URL=postgres://leetkob:%s@127.0.0.1:5432/leetkob\n' \
     "$password" >/etc/leetkob/worker.env
 fi
 printf 'SITE_ADDRESS=%s\n' "$SITE" >/etc/leetkob/caddy.env
