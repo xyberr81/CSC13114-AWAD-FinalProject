@@ -1010,6 +1010,24 @@ purpose: the filter ran and found nothing for them.
 Checked by running: actionlint on `ci.yml` (only the old SC2016 note on the cost step) and
 `npm run check`.
 
+## 2026-12-23: PA#5 — the hard rules in the trace
+
+Tool: Claude Code (Claude Opus 5.5).
+Asked for: a span for the hard rules, so that the trace of a submission shows them as a step, as the
+rubric of criterion 3 lists them between the judge and the model calls.
+Kept: `hard rules`, one span per constraint inside `review`, with the constraint's code, whether the hard
+rules decided it and, if so, the verdict. The check itself is unchanged; no code or evidence goes in the
+span.
+Changed: the first test file had a second test, that the hard rules come before the model call. A unit
+test of `review()` has no model-call span (the worker adds it), so it could only compare two names; it
+was removed. The queue test checks that `hard rules` is inside `review`; no test checks that the hard
+rules come before the model call (Ngọc's review of #74). The test that the span
+holds no code first passed before the code existed, because there was no span; it now requires the two
+spans.
+Checked by running: the new unit test and the queue trace test failed before the change (`"hard rules":
+undefined`) and pass after; `npm run check` locally (unit 387, contract 302, queue 51, web 44).
+By hand: Hương approved `npm ci` on the development machine.
+
 ## 2026-12-23: PA#5 — the rest of PA5.md
 
 Tool: Claude Code (Claude Opus 5.5).

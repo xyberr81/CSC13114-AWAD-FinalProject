@@ -338,6 +338,9 @@ The web app and the API share one address: Caddy sends `/v1` and `/docs` to the 
 path to the files that `npm run build` leaves in `apps/web/build/client`. `deploy.sh` builds the web app
 next to the one being served and swaps the two once the new API answers.
 
+The judge worker runs 4 jobs at a time, the review worker 2. On a server set up before 2026-12-23, delete
+`WORKER_CONCURRENCY=2` from `/etc/leetkob/worker.env` once: that file overrides the unit.
+
 Every version names its commit: the footer of the web app, and `GET /v1/version` for the API.
 `deploy.sh` fails when the API does not answer the commit it has just deployed.
 
@@ -477,6 +480,7 @@ POST /v1/labs/:labId/submissions
             └─ process review
                ├─ wait in queue
                ├─ review
+               │  ├─ hard rules   one per constraint: decided or not, and the verdict
                │  └─ model call   model, tokens, cost, request id, outcome
                └─ store verdicts
 ```
