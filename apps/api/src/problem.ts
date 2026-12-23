@@ -15,6 +15,7 @@ export const PROBLEMS = {
   'email-taken': { status: 409, title: 'Email taken' },
   'class-code-taken': { status: 409, title: 'Class code taken' },
   'user-not-eligible': { status: 422, title: 'User not eligible' },
+  'wrong-password': { status: 422, title: 'Wrong password' },
   'payload-too-large': { status: 413, title: 'Payload too large' },
   'unsupported-media-type': { status: 415, title: 'Unsupported media type' },
   'idempotency-key-reused': { status: 422, title: 'Idempotency-Key reused' },

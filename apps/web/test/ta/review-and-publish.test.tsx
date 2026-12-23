@@ -71,6 +71,14 @@ describe('TaLabPage', () => {
           ],
         });
       }),
+      http.get('*/v1/classes/10/members', () =>
+        HttpResponse.json({
+          items: [
+            { id: 1, email: 'a@leetkob.local', role: 'student' },
+            { id: 2, email: 'b@leetkob.local', role: 'student' },
+          ],
+        }),
+      ),
       http.get('*/v1/submissions/99/review', () =>
         HttpResponse.json({
           submissionId: 99,
@@ -149,6 +157,62 @@ describe('TaLabPage', () => {
     await waitFor(() => {
       expect(screen.getAllByText(/Published/i).length).toBeGreaterThanOrEqual(1);
     });
+  });
+});
+
+describe('TaLabPage publish refused', () => {
+  it('§3.1 rule 2: says why when Publish is refused because a submission is still being judged', async () => {
+    const user = userEvent.setup();
+    server.use(
+      http.get('*/v1/labs/52', () =>
+        HttpResponse.json({
+          id: 52,
+          classId: 10,
+          title: 'Lab 05 — Tries',
+          statement: 'Build a trie.',
+          deadline: '2020-01-01T00:00:00Z',
+          timeLimitMs: 1000,
+          memoryLimitMb: 256,
+          constraints: [],
+          publishedAt: null,
+        }),
+      ),
+      http.get('*/v1/labs/52/review-queue', () =>
+        HttpResponse.json({
+          provisional: false,
+          page: 1,
+          pageSize: 20,
+          total: 0,
+          pending: 0,
+          items: [],
+        }),
+      ),
+      http.get('*/v1/classes/10/members', () => HttpResponse.json({ items: [] })),
+      http.post('*/v1/labs/52/publish', () =>
+        HttpResponse.json(
+          {
+            type: 'https://leetkob.example/problems/review-pending',
+            title: 'Review pending',
+            status: 409,
+            detail: 'A counted submission is still being judged.',
+          },
+          { status: 409, headers: { 'Content-Type': 'application/problem+json' } },
+        ),
+      ),
+    );
+
+    renderTaFlow('/ta/labs/52');
+    expect(await screen.findByText('Lab 05 — Tries')).toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: /Publish marks/i }));
+    const dialog = await screen.findByRole('dialog');
+    expect(within(dialog).getByText(/still being judged, Publish is refused/)).toBeInTheDocument();
+    await user.click(within(dialog).getByRole('button', { name: 'Confirm publish' }));
+
+    expect(
+      await within(dialog).findByText('A counted submission is still being judged.'),
+    ).toBeInTheDocument();
+    expect(screen.queryByText(/^Published /)).not.toBeInTheDocument();
   });
 });
 

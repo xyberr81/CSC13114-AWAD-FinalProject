@@ -52,3 +52,6 @@ jobs:
         run: |
           curl -fsS --retry 10 --retry-delay 3 --retry-all-errors "https://$HOST/v1/health"
           curl -fsS --retry 10 --retry-delay 3 --retry-all-errors -o /dev/null "https://$HOST/docs/json"
+          curl -fsS --retry 10 --retry-delay 3 --retry-all-errors "https://$HOST/v1/version"
+      - name: the web app answers
+        run: curl -fsS --retry 10 --retry-delay 3 --retry-all-errors "https://$HOST/login" | grep -q '<title>LeeTKOB</title>'

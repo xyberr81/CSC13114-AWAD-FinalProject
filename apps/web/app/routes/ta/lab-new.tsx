@@ -1,7 +1,6 @@
 import { useQueryClient } from '@tanstack/react-query';
 import { ArrowLeft } from 'lucide-react';
 import {
-  useDeferredValue,
   useEffect,
   useMemo,
   useRef,
@@ -158,6 +157,9 @@ export default function TaLabNewPage() {
     [initialDeadline],
   );
   const isDirty = snapshot !== initialSnapshot;
+  // Typing withdraws the offer at once: Restore would otherwise replace what was just typed, and
+  // the autosave below then writes the new typing over the old draft.
+  const restoreOffer = isDirty ? null : pendingDraft;
 
   useEffect(() => {
     if (submittedRef.current) return;
@@ -391,8 +393,7 @@ export default function TaLabNewPage() {
         })
       : null;
 
-  const deferredValues = useDeferredValue(values);
-  const payloadBytes = useMemo(() => jsonByteSize(buildPayload(deferredValues)), [deferredValues]);
+  const payloadBytes = useMemo(() => jsonByteSize(buildPayload(values)), [values]);
 
   return (
     <div className="space-y-6">
@@ -409,9 +410,9 @@ export default function TaLabNewPage() {
         <h1 className="text-2xl font-semibold tracking-tight text-foreground">New lab</h1>
       </div>
 
-      {pendingDraft ? (
+      {restoreOffer ? (
         <div className="flex flex-wrap items-center justify-between gap-3 rounded-[5px] border border-border bg-surface px-3.5 py-2.5 text-sm text-foreground">
-          <p>Restore unsaved draft from {formatClockTime(pendingDraft.savedAt)}?</p>
+          <p>Restore unsaved draft from {formatClockTime(restoreOffer.savedAt)}?</p>
           <div className="flex gap-2">
             <Button type="button" variant="secondary" size="sm" onClick={restoreDraft}>
               Restore

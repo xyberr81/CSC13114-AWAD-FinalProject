@@ -191,6 +191,18 @@ describe('TaLabNewPage drafts', () => {
     expect(screen.queryByText(/Restore unsaved draft/)).not.toBeInTheDocument();
   });
 
+  it('withdraws the Restore offer on the first keystroke, so Restore cannot replace new typing', async () => {
+    const user = userEvent.setup();
+    storeDraft({ title: 'Old draft' });
+    renderLabNew();
+
+    expect(await screen.findByText(/Restore unsaved draft/)).toBeInTheDocument();
+    await user.type(screen.getByLabelText('Title'), 'F');
+
+    expect(screen.queryByRole('button', { name: 'Restore' })).not.toBeInTheDocument();
+    expect(screen.getByLabelText('Title')).toHaveValue('F');
+  });
+
   it('asks before leaving a dirty form through Cancel and stays when declined', async () => {
     const user = userEvent.setup();
     const confirmSpy = vi.spyOn(window, 'confirm').mockReturnValue(false);
