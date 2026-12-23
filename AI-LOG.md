@@ -9,7 +9,9 @@ Team: 23120024 — Nguyễn Thanh Bình · 23120046 — Hồ Thùy Hương · 23
 Model inside the product: `claude-haiku-5-5`, called at Anthropic with `@anthropic-ai/sdk` (spending
 cap: README §Model and cost). Data that leaves our system: the lab statement, one constraint, and the
 submission code without comments, with string words masked and student IDs zeroed (brief §3).
-Cost of one lab of 80: $0.019, measured on the dev set on 2026-11-28 (README §Model and cost).
+Cost of one lab of 80 with `claude-haiku-5-5`: $0.0121, read from the dashboard during the load test on
+the deployment on 2026-12-23 (lab 89, [`load/RESULT.md`](load/RESULT.md)). Earlier: $0.019 on the dev set on
+2026-11-28 (README §Model and cost).
 Before that date the model was `deepseek/deepseek-v4-flash-0731` through OpenRouter.
 
 ---
@@ -1081,3 +1083,30 @@ Rescored at 13:00 the same day, after the load test and the rollback on the serv
 The two gaps named above are closed since: the `hard rules` span is in the trace (#74), and
 `load/RESULT.md` exists (#78), with the lab cost measured on the deployment.
 Criterion 2 waits for the walkthrough on the deployment.
+
+## 2026-12-23: PA#5 — review fixes to `PA5.md`, the AI-LOG header and `load/RESULT.md`
+
+Tool: Claude Code (Claude Opus 5.5).
+Asked for: fix the points the reviews of #71, #73 and #78 left open before the tag.
+Kept: `PA5.md` names `api.env` for the API and `worker.env` for the workers, as `deploy/setup.sh`,
+`deploy/compose.yml` and the two `.service` files have it; the header gives the lab cost measured on the
+deployment; `load/RESULT.md` says why the judge-time panel reads higher than the script.
+Checked: the files each process reads, in `deploy/`; the panel query in
+`deploy/grafana/dashboards/leetkob.json` and the bucket bounds in `apps/api/src/metrics.ts`.
+Not checked: the panel's numbers again on the server; the explanation follows from the query and the bounds.
+Also: markers had no way to read the logs of a submission: `PA5.md` told them to run `sudo journalctl`
+on the server, and Grafana has no log source. Added a `marker` SSH account whose only command is
+`deploy/marker-logs.sh`, which prints the journal lines of one submission id. `deploy/setup.sh` makes
+it, in the group `systemd-journal`, and installs `deploy/sshd-marker.conf`.
+Changed: the first version only added the script and the sshd file; angquoc's review found that
+nothing made the account or put it in `systemd-journal`, without which `journalctl` reads nothing. A
+second version did it in `deploy.sh`; rejected, because every push to `main` would then rewrite the
+SSH configuration of the server, and the repository makes accounts in `setup.sh`.
+Checked by running: `deploy/marker-logs.sh` with a stand-in `journalctl`: `42` printed only the lines of
+42 (not 421), `42; rm -rf /` was read as `42`, an empty command printed the usage and exited 2. In an
+Ubuntu 24.04 container with `PasswordAuthentication no` as on the server: `sshd -t` passes; `sshd -T`
+gives the forced command, no TTY and no forwarding to `marker` only, not to `root` or `deploy`; a
+password login as `marker` printed the lines of 42, and `bash -i`, a TTY, a port forward and sftp were
+refused.
+Not checked: on the server. By hand: Bình runs `setup.sh` and `passwd marker` there and puts the
+password in `ACCESS.md`.

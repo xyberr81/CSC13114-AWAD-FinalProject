@@ -3,9 +3,10 @@
 Team: 23120024 — Nguyễn Thanh Bình · 23120046 — Hồ Thùy Hương · 23120061 — Nguyễn Thị Ánh Ngọc
 
 Self-assessment: [`SELF_ASSESSMENT_REPORT.md`](SELF_ASSESSMENT_REPORT.md). Accounts for every role,
-the second student and the read-only dashboard account: `ACCESS.md`, in the zip only.
+the second student, the read-only dashboard account and the read-only log account `marker`:
+`ACCESS.md`, in the zip only.
 
-**Walkthrough recording:** RECORDING_LINK
+**Walkthrough recording:** <https://drive.google.com/drive/folders/1qI6s-7d9skzsgt6_I7fx8-yGYdZp75nX>
 
 ## 1. The deployment
 
@@ -33,13 +34,14 @@ sudo /opt/leetkob/deploy/deploy.sh <branch-tag-or-commit>
 
 **Where the configuration lives.**
 
-| Configuration                                   | Where                                                                                                                                                                                                        |
-| ----------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| Model provider, model, API key                  | the `production` environment of the GitHub repository (`LLM_PROVIDER`, `LLM_MODEL` variables, `LLM_API_KEY` secret); each deployment writes them to `/etc/leetkob/model.env`, read by the review worker only |
-| Database and secrets of the API and the workers | `/etc/leetkob/worker.env` on the server, written by `deploy/setup.sh`                                                                                                                                        |
-| Dashboard passwords (`viewer`, `admin`)         | `/etc/leetkob/grafana.env`, readable by root only, made by `deploy.sh`                                                                                                                                       |
-| Dashboards, alerts, data sources                | `deploy/grafana/`, live after the next deployment                                                                                                                                                            |
-| Local development                               | `.env` from `.env.example`                                                                                                                                                                                   |
+| Configuration                           | Where                                                                                                                                                                                                        |
+| --------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Model provider, model, API key          | the `production` environment of the GitHub repository (`LLM_PROVIDER`, `LLM_MODEL` variables, `LLM_API_KEY` secret); each deployment writes them to `/etc/leetkob/model.env`, read by the review worker only |
+| Database and secrets of the API         | `/etc/leetkob/api.env` on the server, written by `deploy/setup.sh`, read by the API container (`deploy/compose.yml`)                                                                                         |
+| Database and settings of the workers    | `/etc/leetkob/worker.env` on the server, written by `deploy/setup.sh`, read by `leetkob-judge` and `leetkob-review`                                                                                          |
+| Dashboard passwords (`viewer`, `admin`) | `/etc/leetkob/grafana.env`, readable by root only, made by `deploy.sh`                                                                                                                                       |
+| Dashboards, alerts, data sources        | `deploy/grafana/`, live after the next deployment                                                                                                                                                            |
+| Local development                       | `.env` from `.env.example`                                                                                                                                                                                   |
 
 **Going back to the previous release.** Deploy the older tag or commit:
 `sudo /opt/leetkob/deploy/deploy.sh <tag-or-commit>`, then revert the bad change on `main`, or the
@@ -99,7 +101,7 @@ constraints. Then appeal both deductions: reject one and accept the other.
 
 - The TA's **Appeals** tab shows, for each decided appeal, the decision, the response, who decided
   (`decidedBy`) and when (`decidedAt`) (appeals.md §3.1).
-- The student sees the decision, the response and the time, but not who decided (appeals.md §6.2).
+- The student sees the decision, the response and the time, but not who decided (appeals.md §6, item 2).
 - Every change of a score is stored with the score before and after, who made it and when
   (FAQ-12). It is kept in the `appeals` table (`score_before`, `score_after`, `decided_by`,
   `decided_at`). No endpoint returns it (appeals.md §2.3).
@@ -157,18 +159,22 @@ Dashboard: <https://leetkob-awad.centralindia.cloudapp.azure.com/grafana/d/leetk
   model call, errors and timeouts; the share of `unsure` and why; the cost of a lab as a share of its
   cap, and the cost of the model (`deploy/grafana/dashboards/leetkob.json`).
 - **One submission:** the panel _One submission_ takes a submission id and opens its trace
-  (`deploy/grafana/dashboards/trace.json`). The trace runs from `POST /v1/labs/:labId/submissions`
+  (in `deploy/grafana/dashboards/leetkob.json`; the trace view is `deploy/grafana/dashboards/trace.json`). The trace runs from `POST /v1/labs/:labId/submissions`
   through the queue into the judge worker (`wait in queue`, `judge`, `compile`, `run test` per test,
   `store result`) and the review worker (`review`, `hard rules` per constraint, one `model call` per call
   with the model, its tokens and cost, `store verdicts`).
 - **Logs:** one JSON line per step, with `level`, `time`, `service`, `submissionId` and `traceId`
   (`apps/api/src/log.ts`). No email, code, prompt, model answer, token or key. Every line of submission
-  42, on the server:
+  42, with the read-only account `marker` from `ACCESS.md`:
 
   ```bash
-  (sudo journalctl -o cat -t leetkob-api
-   sudo journalctl -o cat -u leetkob-judge -u leetkob-review) | grep '"submissionId":42[,}]'
+  ssh marker@leetkob-awad.centralindia.cloudapp.azure.com 42
   ```
+
+  That account can run nothing else: its only command is
+  [`deploy/marker-logs.sh`](deploy/marker-logs.sh) ([`deploy/sshd-marker.conf`](deploy/sshd-marker.conf)),
+  which reads the journal of the API, the judge and the review worker and keeps the lines of that id.
+  The API has logged to the journal since #79; its lines from before that went with the old containers.
 
 **SLO:** 95% of submissions get their judge result within 60 seconds, counted from the submission,
 the wait in the queue included.

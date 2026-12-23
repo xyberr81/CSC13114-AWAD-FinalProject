@@ -91,6 +91,13 @@ The SLO counts the last 30 minutes, so it stays Alerting long after a run.
 
 ![From submission to judge result, run 2](runs/2026-12-23/wait-run2.jpg)
 
+These panels read higher than the script's p50 and p95. The panel is `histogram_quantile` over
+`rate(...[$__rate_interval])`, so at each point it counts only the jobs that finished in the last
+interval, and it places the quantile by linear interpolation inside a bucket. The buckets of
+`leetkob.submission.time_to_result` near the end of a run are 120–180 s and 180–300 s
+(`apps/api/src/metrics.ts`), so a p95 inside the wide 180–300 s bucket can read up to 300 s. The script's
+numbers come from each submission's own time and are the ones in the table above.
+
 ## Notes
 
 - `errors while reading results: no answer: 11` in run 1: 11 of about 5,000 reads got no answer at the
