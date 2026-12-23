@@ -180,8 +180,10 @@ the web app:
 Every step is safe to run again: existing rows are left as they are. To skip all four steps and
 only start the API and the web app, run `npm run dev:all -- --skip-bootstrap`.
 
-The dev seed refuses to run with `NODE_ENV=production`. It makes these accounts, both with the
-password `dev-pass-1234`, and the class `CSC13114` with the TA as a member:
+The dev seed refuses to run with `NODE_ENV=production`, and refuses a `DATABASE_URL` whose host
+is not `localhost`, `127.0.0.1` or `::1`: the password below is public. To seed another database
+anyway, set `ALLOW_DEV_SEED=1`. It makes these accounts, both with the password `dev-pass-1234`,
+and the class `CSC13114` with both of them as members:
 
 | Email                   | Role    |
 | ----------------------- | ------- |

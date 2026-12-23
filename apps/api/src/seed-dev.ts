@@ -1,9 +1,11 @@
 // Idempotent local-dev seed: ensures a TA account, a student account, and a starter class exist.
-// Never runs in production. Existing rows are left untouched.
+// Never runs in production, and only against a local database unless ALLOW_DEV_SEED=1
+// (seed-dev-guard.ts). Existing rows are left untouched.
 import { eq } from 'drizzle-orm';
 import { createDb, type Db } from './db/client.js';
 import { classes, classMembers, users } from './db/schema.js';
 import { hashPassword } from './password.js';
+import { devSeedDatabaseUrl } from './seed-dev-guard.js';
 
 const DEV_TA_EMAIL = 'ta@leetkob.local';
 const DEV_STUDENT_EMAIL = 'student@leetkob.local';
@@ -66,20 +68,19 @@ async function ensureClass(db: Db, code: string, name: string): Promise<number> 
 }
 
 async function main(): Promise<void> {
-  if (process.env.NODE_ENV === 'production') {
-    throw new Error('Refusing to run dev seed when NODE_ENV=production.');
-  }
-  const databaseUrl = process.env.DATABASE_URL;
-  if (!databaseUrl) throw new Error('DATABASE_URL is required');
+  const databaseUrl = devSeedDatabaseUrl(process.env);
 
   const { db, pool } = createDb(databaseUrl);
   try {
     const taId = await ensureUser(db, DEV_TA_EMAIL, DEV_PASSWORD, 'ta');
-    await ensureUser(db, DEV_STUDENT_EMAIL, DEV_PASSWORD, 'student');
+    const studentId = await ensureUser(db, DEV_STUDENT_EMAIL, DEV_PASSWORD, 'student');
     const classId = await ensureClass(db, DEV_CLASS_CODE, DEV_CLASS_NAME);
     await db
       .insert(classMembers)
-      .values({ classId, userId: taId, role: 'ta' })
+      .values([
+        { classId, userId: taId, role: 'ta' },
+        { classId, userId: studentId, role: 'student' },
+      ])
       .onConflictDoNothing();
     console.log(`Dev accounts ready: ${DEV_TA_EMAIL} (TA), ${DEV_STUDENT_EMAIL} (student).`);
   } finally {

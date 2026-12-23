@@ -34,7 +34,8 @@ function runStep({ name, cmd, args }) {
     pipePrefixed(child.stdout, prefix, process.stdout);
     pipePrefixed(child.stderr, prefix, process.stderr);
     child.on('error', reject);
-    child.on('exit', (code) => {
+    // 'close', not 'exit': it fires after stdout and stderr have ended, so no last line is lost.
+    child.on('close', (code) => {
       if (code === 0) {
         resolve();
       } else {
@@ -44,7 +45,7 @@ function runStep({ name, cmd, args }) {
   });
 }
 
-if (!skipBootstrap) {
+async function bootstrap() {
   if (!hasAdminCredentials) {
     process.stdout.write(
       '[bootstrap:admin] skipped: ADMIN_EMAIL and ADMIN_PASSWORD are not both set in .env\n',
@@ -54,9 +55,10 @@ if (!skipBootstrap) {
     for (const step of bootstrapSteps) {
       await runStep(step);
     }
+    return true;
   } catch (err) {
     process.stderr.write(`${err instanceof Error ? err.message : String(err)}\n`);
-    process.exit(1);
+    return false;
   }
 }
 
@@ -72,21 +74,30 @@ function shutdown(code = 0) {
   process.exitCode = code;
 }
 
-for (const svc of services) {
-  const child = spawn('npm', svc.args, {
-    stdio: ['ignore', 'pipe', 'pipe'],
-    env: process.env,
-  });
-  children.push(child);
+function startServices() {
+  for (const svc of services) {
+    const child = spawn('npm', svc.args, {
+      stdio: ['ignore', 'pipe', 'pipe'],
+      env: process.env,
+    });
+    children.push(child);
 
-  const prefix = `[${svc.name}] `;
-  pipePrefixed(child.stdout, prefix, process.stdout);
-  pipePrefixed(child.stderr, prefix, process.stderr);
+    const prefix = `[${svc.name}] `;
+    pipePrefixed(child.stdout, prefix, process.stdout);
+    pipePrefixed(child.stderr, prefix, process.stderr);
 
-  child.on('exit', (code) => {
-    if (!shuttingDown) shutdown(code ?? 0);
-  });
+    child.on('exit', (code) => {
+      if (!shuttingDown) shutdown(code ?? 0);
+    });
+  }
+
+  process.on('SIGINT', () => shutdown(0));
+  process.on('SIGTERM', () => shutdown(0));
 }
 
-process.on('SIGINT', () => shutdown(0));
-process.on('SIGTERM', () => shutdown(0));
+// exitCode instead of process.exit(): Node writes out what is still buffered on stdout and stderr.
+if (skipBootstrap || (await bootstrap())) {
+  startServices();
+} else {
+  process.exitCode = 1;
+}
