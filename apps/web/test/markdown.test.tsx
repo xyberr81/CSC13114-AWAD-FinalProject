@@ -86,6 +86,14 @@ describe('applyMarkdownFormat', () => {
       'x\n```\nint a;\n```\ny',
     );
   });
+
+  it('formats the first line when the cursor is at 0 and the text starts with a line break', () => {
+    expect(applyMarkdownFormat('\nabc', 0, 0, 'heading')).toEqual({
+      value: '## \nabc',
+      selectionStart: 0,
+      selectionEnd: 3,
+    });
+  });
 });
 
 function ControlledEditor({ onChange }: { onChange: (value: string) => void }) {

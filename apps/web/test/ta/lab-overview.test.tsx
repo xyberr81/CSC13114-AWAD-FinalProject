@@ -76,9 +76,27 @@ const queueItems: ReviewQueueItem[] = [
   },
 ];
 
-function mockLab(labId: number, items: ReviewQueueItem[], publishedAt: string | null = null) {
+function mockLab(
+  labId: number,
+  items: ReviewQueueItem[],
+  publishedAt: string | null = null,
+  extraStudents: Array<{ id: number; email: string }> = [],
+) {
   const pending = items.filter((item) => !item.decision).length;
+  const students = new Map<number, string>();
+  for (const item of items) {
+    if (item.student?.id != null) students.set(item.student.id, item.student.email ?? '');
+  }
+  for (const student of extraStudents) students.set(student.id, student.email);
   server.use(
+    http.get('*/v1/classes/10/members', () =>
+      HttpResponse.json({
+        items: [
+          { id: 7, email: 'ta@leetkob.local', role: 'ta' },
+          ...[...students].map(([id, email]) => ({ id, email, role: 'student' })),
+        ],
+      }),
+    ),
     http.get(`*/v1/labs/${labId}`, () =>
       HttpResponse.json({
         id: labId,
@@ -222,6 +240,32 @@ describe('TaLabPage overview', () => {
     expect(await screen.findByText('Showing 1 of 4')).toBeInTheDocument();
     expect(screen.getByRole('link', { name: '#2004' })).toBeInTheDocument();
     expect(router.state.location.pathname).toBe('/ta/labs/76');
+  });
+
+  it('does not open a submission for digits that match a student of the class outside the queue', async () => {
+    const user = userEvent.setup();
+    // 23120009 has no queued verdict (say, a compile error), so only the class list knows them.
+    mockLab(77, queueItems, null, [{ id: 9, email: '23120009@student.hcmus.edu.vn' }]);
+    const { router } = renderLab('/ta/labs/77');
+
+    expect(await screen.findByRole('link', { name: '#2001' })).toBeInTheDocument();
+    const search = screen.getByLabelText('Open submission by ID');
+    await user.type(search, '23120009{Enter}');
+
+    expect(await screen.findByText('Showing 0 of 3')).toBeInTheDocument();
+    expect(router.state.location.pathname).toBe('/ta/labs/77');
+  });
+
+  it('opens a submission for bare digits that match no student email', async () => {
+    const user = userEvent.setup();
+    mockLab(78, queueItems);
+    const { router } = renderLab('/ta/labs/78');
+
+    expect(await screen.findByRole('link', { name: '#2001' })).toBeInTheDocument();
+    await user.type(screen.getByLabelText('Open submission by ID'), '2002{Enter}');
+
+    expect(await screen.findByText('Submission page')).toBeInTheDocument();
+    expect(router.state.location.pathname).toBe('/ta/submissions/2002');
   });
 
   it('navigates when a row is clicked outside its link', async () => {

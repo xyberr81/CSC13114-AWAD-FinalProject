@@ -36,7 +36,8 @@ export function applyMarkdownFormat(
     };
   }
 
-  const lineStart = value.lastIndexOf('\n', start - 1) + 1;
+  // lastIndexOf clamps a negative fromIndex to 0, so at start 0 it would find a leading '\n'.
+  const lineStart = start === 0 ? 0 : value.lastIndexOf('\n', start - 1) + 1;
   const nextBreak = value.indexOf('\n', Math.max(end, start));
   const lineEnd = nextBreak === -1 ? value.length : nextBreak;
   const block = value.slice(lineStart, lineEnd);

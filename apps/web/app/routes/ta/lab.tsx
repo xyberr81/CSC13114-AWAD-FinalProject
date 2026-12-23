@@ -131,6 +131,15 @@ export default function TaLabPage() {
   );
 
   const lab = labQuery.data;
+  const classId = lab?.classId != null ? String(lab.classId) : '';
+  // Students whose counted submission has no verdicts are not in the queue; the class list still
+  // knows their email, which a bare-digit search must not be mistaken for a submission ID against.
+  const membersQuery = $api.useQuery(
+    'get',
+    '/v1/classes/{classId}/members',
+    { params: { path: { classId } } },
+    { enabled: Boolean(classId) },
+  );
   const allQueue = allQueueQuery.data;
   const queueSummary = allQueue ?? pageQuery.data;
   const publishGate = derivePublishGate(lab, queueSummary);
@@ -186,11 +195,15 @@ export default function TaLabPage() {
     }
     const bareId = /^(\d+)$/.exec(trimmed);
     if (bareId && Number(bareId[1]) >= 1) {
-      const needle = bareId[1]!.toLowerCase();
-      const matchesEmail = allItems.some((item) =>
-        (item.student?.email ?? '').toLowerCase().includes(needle),
-      );
-      if (!matchesEmail) {
+      // Student emails start with digits, so bare digits open a submission only when every email
+      // is known and none of them contains the digits. Otherwise they filter; `#id` always opens.
+      const needle = bareId[1]!;
+      const emailsKnown = allQueueQuery.isSuccess && !allQueue?.truncated && membersQuery.isSuccess;
+      const emails = [
+        ...allItems.map((item) => item.student?.email ?? ''),
+        ...(membersQuery.data?.items ?? []).map((member) => member.email ?? ''),
+      ];
+      if (emailsKnown && !emails.some((email) => email.toLowerCase().includes(needle))) {
         setLookupError(null);
         await navigate(`/ta/submissions/${bareId[1]}`);
         return;

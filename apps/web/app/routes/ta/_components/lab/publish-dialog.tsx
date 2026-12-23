@@ -160,6 +160,11 @@ export function PublishDialog({
             <ul className="mt-3 list-disc space-y-1 pl-5 text-sm text-muted">
               <li>Students will see their final score and applied deductions.</li>
               <li>All TA decisions will be locked.</li>
+              {/* pa4-human-gate.md §3.1 rule 2: no endpoint shows judging, so only the server knows. */}
+              <li>
+                If a student&apos;s last submission is still being judged, Publish is refused; try
+                again once judging ends.
+              </li>
               <li className="font-medium text-foreground">
                 Publishing cannot be undone (there is no unpublish).
               </li>

@@ -554,4 +554,48 @@ describe('TaSubmissionReviewPage enhancements', () => {
     await user.keyboard('p');
     await waitFor(() => expect(decidedCodes).toEqual(['RULE_B']));
   });
+  it('n opens the next undecided submission with its undecided verdict selected, so p decides that one', async () => {
+    const user = userEvent.setup();
+    const decided: string[] = [];
+    mockLab([
+      { submissionId: 41, code: 'RULE_A', decided: false },
+      { submissionId: 42, code: 'RULE_A', decided: true },
+      { submissionId: 42, code: 'RULE_B', decided: false },
+    ]);
+    server.use(
+      http.get('*/v1/submissions/41/review', () =>
+        HttpResponse.json(reviewBody(41, [{ code: 'RULE_A', verdict: 'unsure' }])),
+      ),
+      http.get('*/v1/submissions/42/review', () =>
+        HttpResponse.json(
+          reviewBody(42, [
+            { code: 'RULE_A', verdict: 'violation', lines: [5], decision: { verdict: 'pass' } },
+            { code: 'RULE_B', verdict: 'unsure' },
+          ]),
+        ),
+      ),
+      http.put('*/v1/submissions/:id/verdicts/:code/decision', ({ params }) => {
+        decided.push(`${String(params.id)}/${String(params.code)}`);
+        return HttpResponse.json({
+          submissionId: Number(params.id),
+          constraintCode: String(params.code),
+          verdict: 'pass',
+          evidence: [],
+          decidedBy: { id: 7, email: 'ta@leetkob.local' },
+          decidedAt: '2020-01-02T00:00:00Z',
+        });
+      }),
+    );
+
+    const { router } = renderReview('/ta/submissions/41');
+    await screen.findByRole('region', { name: 'Source code' });
+    await waitFor(() => expect(verdictHeader('RULE_A')).toHaveAttribute('aria-current', 'true'));
+
+    await user.keyboard('n');
+    await waitFor(() => expect(router.state.location.pathname).toBe('/ta/submissions/42'));
+    await waitFor(() => expect(verdictHeader('RULE_B')).toHaveAttribute('aria-current', 'true'));
+
+    await user.keyboard('p');
+    await waitFor(() => expect(decided).toEqual(['42/RULE_B']));
+  });
 });

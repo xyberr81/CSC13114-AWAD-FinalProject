@@ -939,3 +939,17 @@ Checked by running: the new test fails on the old code with `time_limit`, and a 
 over the limit.
 
 By hand: Ngọc decided to fix it before the `pa5` tag.
+
+## 2026-12-23: web — TA screens, after angquoc's review of #53
+
+Tool: Claude Code (Claude Opus 5.5).
+Asked for: fix what angquoc's review of #53 found, and the Heading bug that the review of #70 found in code from #53.
+Kept: tests first, each seen failing on the reviewed code, then the fixes. "Next undecided" and the first load select the first undecided queued verdict, so `n` then `p` decides that one; the Restore offer goes away on the first keystroke and the new typing is autosaved over the old draft; bare digits open a submission only when the whole queue and the class list are loaded and no student email contains them, and `#id` always opens; a deadline in the past is refused; the "no final newline" warning is gone, because the judge compares tokens (`sameTokens` in `apps/api/src/sandbox/judge.ts`); Heading at the start of a text that begins with a line break formats the first line.
+Changed:
+
+- The class list could only drop "Ready to publish": no endpoint of the contract says whether a counted submission is still being judged (pa4-human-gate.md §3.1 rule 2), so the web app cannot know it before Publish. The Publish dialog says so and shows the server's `409 review-pending` reason.
+- The lab page now reads `GET /v1/classes/{classId}/members`, so the two tests that render it got a handler for it. Their assertions did not change.
+
+Rejected: keeping the Restore offer open while typing: Restore would then replace what was just typed.
+
+By hand: none.
