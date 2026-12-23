@@ -159,8 +159,8 @@ Dashboard: <https://leetkob-awad.centralindia.cloudapp.azure.com/grafana/d/leetk
 - **One submission:** the panel _One submission_ takes a submission id and opens its trace
   (`deploy/grafana/dashboards/trace.json`). The trace runs from `POST /v1/labs/:labId/submissions`
   through the queue into the judge worker (`wait in queue`, `judge`, `compile`, `run test` per test,
-  `store result`) and the review worker (`review`, one `model call` per call with the model, its tokens
-  and cost, `store verdicts`).
+  `store result`) and the review worker (`review`, `hard rules` per constraint, one `model call` per call
+  with the model, its tokens and cost, `store verdicts`).
 - **Logs:** one JSON line per step, with `level`, `time`, `service`, `submissionId` and `traceId`
   (`apps/api/src/log.ts`). No email, code, prompt, model answer, token or key. Every line of submission
   42, on the server:
