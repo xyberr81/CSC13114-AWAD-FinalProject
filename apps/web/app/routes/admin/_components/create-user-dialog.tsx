@@ -1,6 +1,11 @@
+import {
+  PasswordInput,
+  PasswordInputControl,
+  PasswordInputToggle,
+} from '@ui-sdk/react/password-input';
 import { Radio, RadioGroup, RadioIndicator } from '@ui-sdk/react/radio';
 import { useQueryClient } from '@tanstack/react-query';
-import { Plus } from 'lucide-react';
+import { Eye, EyeOff, Plus } from 'lucide-react';
 import { useState, type FormEvent } from 'react';
 import { $api } from '~/api/client';
 import { toApiProblemError, type ApiProblemError } from '~/api/problem';
@@ -89,13 +94,36 @@ export function CreateUserDialog() {
 
           <Field name="password" invalid={Boolean(fieldErrors.password)}>
             <FieldLabel>Password</FieldLabel>
-            <Input
-              type="password"
+            <PasswordInput
               value={password}
               onValueChange={(value) => setPassword(value)}
               autoComplete="new-password"
-              maxLength={200}
-            />
+              className={[
+                'flex h-9 w-full items-center rounded-[5px] border border-border-strong bg-background',
+                'pr-1 pl-3 text-sm text-foreground transition',
+                'focus-within:border-warning has-data-invalid:border-danger',
+              ].join(' ')}
+            >
+              <PasswordInputControl
+                maxLength={200}
+                className="h-full min-w-0 flex-1 bg-transparent outline-none"
+              />
+              <PasswordInputToggle
+                aria-label="Show password"
+                className={[
+                  'inline-flex size-7 items-center justify-center rounded-[4px] text-muted transition',
+                  'hover:text-foreground focus-visible:outline-2 focus-visible:outline-warning',
+                ].join(' ')}
+              >
+                {(state) =>
+                  state.visible ? (
+                    <EyeOff className="size-4" aria-hidden="true" />
+                  ) : (
+                    <Eye className="size-4" aria-hidden="true" />
+                  )
+                }
+              </PasswordInputToggle>
+            </PasswordInput>
             <FieldDescription>At least {MIN_PASSWORD} characters.</FieldDescription>
             {fieldErrors.password ? <FieldError match>{fieldErrors.password}</FieldError> : null}
           </Field>

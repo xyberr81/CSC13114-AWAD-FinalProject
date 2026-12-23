@@ -157,6 +157,25 @@ describe('AdminUsersPage', () => {
     expect(screen.getAllByRole('row')[1]).toHaveTextContent('ta@example.eduTA');
   });
 
+  it('shows the typed password and hides it again', async () => {
+    const user = userEvent.setup();
+    serveUsers([]);
+    renderPage();
+    const dialog = await openDialog(user);
+    const password = dialog.getByLabelText('Password');
+    const toggle = dialog.getByRole('button', { name: 'Show password' });
+    await user.type(password, 'secret-12');
+    expect(password).toHaveAttribute('type', 'password');
+
+    await user.click(toggle);
+    expect(password).toHaveAttribute('type', 'text');
+    expect(toggle).toHaveAttribute('aria-pressed', 'true');
+    expect(password).toHaveValue('secret-12');
+
+    await user.click(toggle);
+    expect(password).toHaveAttribute('type', 'password');
+  });
+
   it('makes a student account when no role is chosen', async () => {
     const user = userEvent.setup();
     const { sent } = serveUsers([]);
