@@ -46,6 +46,12 @@ sudo /opt/leetkob/deploy/deploy.sh <branch-tag-or-commit>
 next push deploys it again. Migrations are not undone, so the older code must work with the newer
 tables. Details: [`README.md`, Deployment](README.md#deployment).
 
+Tried on 2026-12-23: going back to `845925f` took 72 s, and deploying `main` again 70 s. Each time
+`/v1/version` answered the new commit at the end, and `/v1/health`, asked every 2 s, answered `502` once,
+while the API container restarted.
+
+After the tag `pa5` nothing is merged into `main` until 2026-12-30, so the server keeps running `pa5`.
+
 ## 2. Publishing, appeals and real-time results
 
 The accounts are in `ACCESS.md`. The rules come from the product owners' FAQ. The API contract for
@@ -176,6 +182,17 @@ the wait in the queue included.
 The second alert covers a worker that is down or fails every job: such a submission has no result, so
 the SLO does not count it. Alerts and their history are on the dashboard
 (`deploy/grafana/provisioning/alerting/leetkob.yaml`).
+
+Both alerts fired on the server during the load test of 2026-12-23 (times in +07):
+
+| Time     | What happened                                             | Seen in                  |
+| -------- | --------------------------------------------------------- | ------------------------ |
+| 11:28:15 | the load test starts sending 80 submissions               | output of the load test  |
+| 11:28:24 | first `judged` line, submission 148                       | log of the judge worker  |
+| 11:29:40 | SLO missed: Normal to Alerting                            | alert history of Grafana |
+| 11:30:40 | A job is not finished after 2 minutes: Normal to Alerting | alert history of Grafana |
+| 11:32:21 | last `judged` line, submission 226, the 80th              | log of the judge worker  |
+| 11:32:40 | A job is not finished after 2 minutes: Alerting to Normal | alert history of Grafana |
 
 ## 4. Load test
 
