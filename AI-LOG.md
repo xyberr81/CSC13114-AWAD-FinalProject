@@ -1078,4 +1078,6 @@ the server.
 By hand: the team updates the scores when `load/RESULT.md`, a measured lab cost and the walkthrough on the
 deployment are done.
 Rescored at 13:00 the same day, after the load test and the rollback on the server and #74: 78 to 97.
+The two gaps named above are closed since: the `hard rules` span is in the trace (#74), and
+`load/RESULT.md` exists (#78), with the lab cost measured on the deployment.
 Criterion 2 waits for the walkthrough on the deployment.
