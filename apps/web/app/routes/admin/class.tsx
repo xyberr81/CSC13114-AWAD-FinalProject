@@ -18,6 +18,7 @@ import {
   TableHeaderCell,
   TableRow,
 } from '~/components/ui/table';
+import { RemoveTaDialog } from './_components/remove-ta-dialog';
 import { ROLE_LABEL, ROLE_TONE } from './_components/roles';
 
 function fieldErrorsOf(error: ApiProblemError | null): Record<string, string> {
@@ -134,6 +135,9 @@ export default function AdminClassPage() {
                 <tr>
                   <TableHeaderCell>Email</TableHeaderCell>
                   <TableHeaderCell className="w-px whitespace-nowrap">Role</TableHeaderCell>
+                  <TableHeaderCell className="w-px">
+                    <span className="sr-only">Actions</span>
+                  </TableHeaderCell>
                 </tr>
               </TableHead>
               <TableBody>
@@ -143,6 +147,11 @@ export default function AdminClassPage() {
                     <TableCell>
                       {member.role ? (
                         <Badge tone={ROLE_TONE[member.role]}>{ROLE_LABEL[member.role]}</Badge>
+                      ) : null}
+                    </TableCell>
+                    <TableCell className="text-right">
+                      {member.role === 'ta' && member.id !== undefined && member.email ? (
+                        <RemoveTaDialog classId={classId} userId={member.id} email={member.email} />
                       ) : null}
                     </TableCell>
                   </TableRow>

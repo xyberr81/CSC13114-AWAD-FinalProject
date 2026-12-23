@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { render, screen, waitFor } from '@testing-library/react';
+import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
 import { createMemoryRouter, RouterProvider } from 'react-router';
@@ -30,6 +30,7 @@ function problem(slug: string, status: number, extra: object = {}) {
 function serveClass(initial: Member[]) {
   const members = [...initial];
   const sent: unknown[] = [];
+  const removed: number[] = [];
   server.use(
     http.get('*/v1/classes', () =>
       HttpResponse.json({ items: [{ id: 7, code: 'CSC1', name: 'Web' }] }),
@@ -42,8 +43,15 @@ function serveClass(initial: Member[]) {
       members.unshift(user);
       return HttpResponse.json({ classId: 7, user });
     }),
+    http.delete('*/v1/classes/7/members/:userId', ({ params }) => {
+      const at = members.findIndex((m) => String(m.id) === params.userId);
+      if (at < 0) return problem('not-found', 404);
+      removed.push(Number(params.userId));
+      members.splice(at, 1);
+      return new HttpResponse(null, { status: 204 });
+    }),
   );
-  return { sent };
+  return { sent, removed };
 }
 
 function renderPage() {
@@ -73,7 +81,7 @@ describe('AdminClassPage', () => {
     await screen.findByText('ta@example.edu');
     const rows = screen.getAllByRole('row').slice(1);
     expect(rows.map((row) => row.textContent)).toEqual([
-      'ta@example.eduTA',
+      'ta@example.eduTARemove',
       'student@example.eduStudent',
     ]);
   });
@@ -96,7 +104,7 @@ describe('AdminClassPage', () => {
     expect(await screen.findByRole('status')).toHaveTextContent('ta@example.edu is a TA');
     expect(sent).toEqual([{ email: 'ta@example.edu', role: 'ta' }]);
     await waitFor(() =>
-      expect(screen.getAllByRole('row')[1]).toHaveTextContent('ta@example.eduTA'),
+      expect(screen.getAllByRole('row')[1]).toHaveTextContent('ta@example.eduTARemove'),
     );
     expect(screen.getByLabelText('TA email')).toHaveValue('');
   });
@@ -119,5 +127,53 @@ describe('AdminClassPage', () => {
     renderPage();
     expect(await screen.findByRole('alert')).toHaveTextContent('Detail of not-found.');
     expect(screen.queryByLabelText('TA email')).not.toBeInTheDocument();
+  });
+
+  it('removes a TA after a confirmation, and offers no removal for a student', async () => {
+    const user = userEvent.setup();
+    const { removed } = serveClass([
+      { id: 3, email: 'ta@example.edu', role: 'ta' },
+      { id: 12, email: 'student@example.edu', role: 'student' },
+    ]);
+    renderPage();
+    await screen.findByText('ta@example.edu');
+    expect(
+      screen.queryByRole('button', { name: 'Remove student@example.edu from the class' }),
+    ).not.toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: 'Remove ta@example.edu from the class' }));
+    const dialog = within(await screen.findByRole('dialog', { name: 'Remove this TA?' }));
+    expect(removed).toEqual([]);
+    await user.click(dialog.getByRole('button', { name: 'Remove TA' }));
+
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+    expect(removed).toEqual([3]);
+    await waitFor(() => expect(screen.queryByText('ta@example.edu')).not.toBeInTheDocument());
+  });
+
+  it('closes without an error when the TA was already removed', async () => {
+    const user = userEvent.setup();
+    serveClass([{ id: 3, email: 'ta@example.edu', role: 'ta' }]);
+    server.use(http.delete('*/v1/classes/7/members/3', () => problem('not-found', 404)));
+    renderPage();
+    await user.click(
+      await screen.findByRole('button', { name: 'Remove ta@example.edu from the class' }),
+    );
+    const dialog = within(await screen.findByRole('dialog', { name: 'Remove this TA?' }));
+    await user.click(dialog.getByRole('button', { name: 'Remove TA' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+  });
+
+  it('keeps the dialog open and shows any other failure', async () => {
+    const user = userEvent.setup();
+    serveClass([{ id: 3, email: 'ta@example.edu', role: 'ta' }]);
+    server.use(http.delete('*/v1/classes/7/members/3', () => problem('internal', 500)));
+    renderPage();
+    await user.click(
+      await screen.findByRole('button', { name: 'Remove ta@example.edu from the class' }),
+    );
+    const dialog = within(await screen.findByRole('dialog', { name: 'Remove this TA?' }));
+    await user.click(dialog.getByRole('button', { name: 'Remove TA' }));
+    expect(await dialog.findByRole('alert')).toHaveTextContent('Detail of internal.');
   });
 });
