@@ -12,6 +12,7 @@ import { ProblemAlert } from '~/components/ui/problem-alert';
 // Where a class card leads, per role. A role without an entry shows the card without a link.
 const CLASS_HREF: Partial<Record<UserRole, (classId: number) => string>> = {
   student: (classId) => `/student/classes/${classId}`,
+  ta: (classId) => `/ta/classes/${classId}`,
 };
 
 export default function DashboardPage() {

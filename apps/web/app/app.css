@@ -90,6 +90,11 @@
 }
 
 @layer base {
+  * {
+    scrollbar-width: thin;
+    scrollbar-color: var(--lk-border-strong) transparent;
+  }
+
   html,
   body {
     background-color: var(--color-background);
