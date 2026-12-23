@@ -63,6 +63,7 @@ ever sent to the model.
 | ---------------------------------------------- | -------------------------------------------------------------------------------- |
 | `POST /v1/labs/{labId}/submissions`            | [`docs/contract/post-lab-submissions.md`](docs/contract/post-lab-submissions.md) |
 | accounts, classes, labs, results, review queue | [`docs/contract/pa3-api.md`](docs/contract/pa3-api.md)                           |
+| account and class administration               | [`docs/contract/admin.md`](docs/contract/admin.md)                               |
 | `GET /v1/health`                               | liveness only, no contract                                                       |
 | `GET /v1/version`                              | [`docs/contract/pa3-api.md`](docs/contract/pa3-api.md) §7.1                      |
 
@@ -117,6 +118,7 @@ contract. A contract is changed only by its own pull request, never together wit
 │   │   └── vitest.config.ts # test projects: unit, contract, queue, sandbox
 │   └── web/                 # the frontend (PA#4 onwards; not started)
 ├── deploy/                  # the public deployment: Compose, systemd units, scripts, Grafana
+├── load/                    # the load test: 80 students submit within 10 seconds
 ├── eval/                    # the published dev set (never edited) and our own cases
 ├── Dockerfile.checker       # the checker image
 ├── .env.example             # every variable the app reads, without values
@@ -163,6 +165,33 @@ In `.env`, choose any `POSTGRES_USER`, `POSTGRES_PASSWORD` and `POSTGRES_DB`, se
 Every account but the first is made by an admin through `POST /v1/users` (FAQ-01). The first admin
 comes from `npm run create-admin`, which reads `ADMIN_EMAIL` and `ADMIN_PASSWORD` from the
 environment and leaves an existing admin as it is.
+
+### Everything at once: `npm run dev:all`
+
+`npm run dev:all` reads `.env`, then bootstraps the local database before it starts the API and
+the web app:
+
+1. `docker compose up -d --wait`: starts PostgreSQL and waits until it is healthy.
+2. `npm run db:migrate`.
+3. `npm run create-admin`, only when `ADMIN_EMAIL` and `ADMIN_PASSWORD` are both set in `.env`.
+   Without them the step is skipped with a note; set them to get an admin account.
+4. `npm run seed:dev`: the dev accounts and class below.
+
+Every step is safe to run again: existing rows are left as they are. To skip all four steps and
+only start the API and the web app, run `npm run dev:all -- --skip-bootstrap`.
+
+The dev seed refuses to run with `NODE_ENV=production`, and refuses a `DATABASE_URL` whose host
+is not `localhost`, `127.0.0.1` or `::1`: the password below is public. To seed another database
+anyway, set `ALLOW_DEV_SEED=1`. It makes these accounts, both with the password `dev-pass-1234`,
+and the class `CSC13114` with both of them as members:
+
+| Email                   | Role    |
+| ----------------------- | ------- |
+| `ta@leetkob.local`      | TA      |
+| `student@leetkob.local` | student |
+
+If one of those emails already belongs to an account with another role, the seed stops with an
+error and changes nothing.
 
 ## Checks
 

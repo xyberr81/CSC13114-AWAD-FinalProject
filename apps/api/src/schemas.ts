@@ -49,6 +49,9 @@ const problem = {
   },
 } as const;
 
+/** A 204. */
+export const noContent = { type: 'null', description: 'No body' } as const;
+
 /** The 2xx responses of a route, plus the problem body of every 4xx and 5xx. */
 export function responses(ok: Record<number, object>) {
   return { ...ok, '4xx': problem, '5xx': problem };

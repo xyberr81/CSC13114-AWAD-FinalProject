@@ -67,6 +67,30 @@ describe('student submission page', () => {
     expect(calls).toBe(1);
   });
 
+  it('keeps the page and says to reload when asking again fails', async () => {
+    let calls = 0;
+    server.use(
+      http.get('*/v1/labs/:labId', () => HttpResponse.json(labBody())),
+      http.get('*/v1/submissions/:submissionId', () => {
+        calls += 1;
+        return calls === 1
+          ? HttpResponse.json(submissionBody({ status: 'judging', tests: [] }))
+          : problem(503, 'unavailable', 'Service unavailable', 'Try again in a moment.');
+      }),
+    );
+    renderAt(
+      '/student/submissions/41',
+      '/student/submissions/:submissionId',
+      <StudentSubmissionPage />,
+    );
+
+    expect(await screen.findByText(/this page updates by itself/)).toBeVisible();
+    expect(await screen.findByRole('alert', {}, { timeout: 4000 })).toHaveTextContent(
+      'Try again in a moment.',
+    );
+    expect(screen.getByText('Judging. Reload the page to ask again.')).toBeVisible();
+  });
+
   it('stops asking once the submission is judged', async () => {
     let calls = 0;
     server.use(
