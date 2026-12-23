@@ -1,4 +1,5 @@
 import { BookOpen } from 'lucide-react';
+import { Link } from 'react-router';
 import { $api } from '~/api/client';
 import { toApiProblemError } from '~/api/problem';
 import { EmptyState } from '~/components/ui/empty-state';
@@ -52,7 +53,11 @@ export default function AdminClassesPage() {
                     {cls.code}
                   </span>
                 </TableCell>
-                <TableCell className="wrap-anywhere">{cls.name}</TableCell>
+                <TableCell className="wrap-anywhere">
+                  <Link to={`/admin/classes/${cls.id}`} className="font-medium hover:underline">
+                    {cls.name}
+                  </Link>
+                </TableCell>
               </TableRow>
             ))}
           </TableBody>
