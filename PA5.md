@@ -5,7 +5,7 @@ Team: 23120024 — Nguyễn Thanh Bình · 23120046 — Hồ Thùy Hương · 23
 Self-assessment: [`SELF_ASSESSMENT_REPORT.md`](SELF_ASSESSMENT_REPORT.md). Accounts for every role,
 the second student and the read-only dashboard account: `ACCESS.md`, in the zip only.
 
-**Walkthrough recording:** RECORDING_LINK
+**Walkthrough recording:** <https://drive.google.com/drive/folders/1qI6s-7d9skzsgt6_I7fx8-yGYdZp75nX> (one video, the six steps of §2 on the public URL, recorded after the `pa5` tag)
 
 ## 1. The deployment
 
