@@ -62,9 +62,9 @@ function AddTaForm({ classId }: { classId: string }) {
       noValidate
     >
       {Object.keys(fieldErrors).length === 0 ? <ProblemAlert error={error} /> : null}
-      <div className="flex flex-wrap items-end gap-3">
-        <Field name="email" invalid={Boolean(fieldErrors.email)} className="min-w-64 flex-1">
-          <FieldLabel>TA email</FieldLabel>
+      <Field name="email" invalid={Boolean(fieldErrors.email)}>
+        <FieldLabel>TA email</FieldLabel>
+        <div className="flex flex-wrap gap-3">
           <Input
             type="email"
             value={email}
@@ -72,17 +72,18 @@ function AddTaForm({ classId }: { classId: string }) {
             placeholder="ta@example.edu"
             autoComplete="off"
             maxLength={254}
+            className="min-w-64 flex-1"
           />
-          {fieldErrors.email ? <FieldError match>{fieldErrors.email}</FieldError> : null}
-        </Field>
-        <Button type="submit" disabled={add.isPending || !email.trim()}>
-          <UserPlus className="size-4" aria-hidden="true" />
-          {add.isPending ? 'Adding…' : 'Add TA'}
-        </Button>
-      </div>
-      <FieldDescription>
-        The account must exist and be a TA (Accounts). The TA of the class adds its students.
-      </FieldDescription>
+          <Button type="submit" disabled={add.isPending || !email.trim()}>
+            <UserPlus className="size-4" aria-hidden="true" />
+            {add.isPending ? 'Adding…' : 'Add TA'}
+          </Button>
+        </div>
+        {fieldErrors.email ? <FieldError match>{fieldErrors.email}</FieldError> : null}
+        <FieldDescription>
+          The account must exist and be a TA (Accounts). The TA of the class adds its students.
+        </FieldDescription>
+      </Field>
       {added ? (
         <p role="status" className="text-sm text-success">
           {added} is a TA of this class.
@@ -149,9 +150,15 @@ export default function AdminClassPage() {
                         <Badge tone={ROLE_TONE[member.role]}>{ROLE_LABEL[member.role]}</Badge>
                       ) : null}
                     </TableCell>
-                    <TableCell className="text-right">
+                    <TableCell>
                       {member.role === 'ta' && member.id !== undefined && member.email ? (
-                        <RemoveTaDialog classId={classId} userId={member.id} email={member.email} />
+                        <div className="flex justify-end">
+                          <RemoveTaDialog
+                            classId={classId}
+                            userId={member.id}
+                            email={member.email}
+                          />
+                        </div>
                       ) : null}
                     </TableCell>
                   </TableRow>
