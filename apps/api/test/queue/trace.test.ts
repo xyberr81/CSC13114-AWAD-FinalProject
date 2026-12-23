@@ -103,6 +103,7 @@ describe('the trace of one submission', () => {
       'send review': 'store result',
       'process review': 'send review',
       review: 'process review',
+      'hard rules': 'review',
       'model call': 'review',
       'store verdicts': 'process review',
     };
