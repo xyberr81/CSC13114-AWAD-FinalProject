@@ -4,6 +4,7 @@ import { useState, type FormEvent } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router';
 import { $api } from '~/api/client';
 import { toApiProblemError } from '~/api/problem';
+import { Badge } from '~/components/ui/badge';
 import { ProblemAlert } from '~/components/ui/problem-alert';
 import { Tabs, TabsList, TabsPanel, TabsTab } from '~/components/ui/tabs';
 import { useDebouncedCallback } from '~/hooks/use-debounce';
@@ -14,6 +15,8 @@ import {
   formatDeadlineRelative,
   normalizeVerdict,
 } from './_components/shared/domain';
+import { type AppealStatusFilter } from './_components/lab/appeals';
+import { LabAppealsPanel } from './_components/lab/lab-appeals-panel';
 import { LabDetailsPanel } from './_components/lab/lab-details-panel';
 import {
   LabQueueFilters,
@@ -27,7 +30,7 @@ import { QueueTruncatedNotice } from './_components/shared/queue-truncated-notic
 
 const PAGE_SIZE = 20;
 
-type TabKey = 'queue' | 'details';
+type TabKey = 'queue' | 'appeals' | 'details';
 
 function pickEnum<T extends string>(raw: string | null, allowed: readonly T[], fallback: T): T {
   return allowed.find((value) => value === raw) ?? fallback;
@@ -55,7 +58,13 @@ export default function TaLabPage() {
   const [searchParams, setSearchParams] = useSearchParams();
   const [lookupError, setLookupError] = useState<string | null>(null);
 
-  const tab = pickEnum<TabKey>(searchParams.get('tab'), ['queue', 'details'], 'queue');
+  const tab = pickEnum<TabKey>(searchParams.get('tab'), ['queue', 'appeals', 'details'], 'queue');
+  const appealStatus = pickEnum<AppealStatusFilter>(
+    searchParams.get('appealStatus'),
+    ['all', 'pending', 'accepted', 'rejected'],
+    'all',
+  );
+  const appealPage = parsePage(searchParams.get('appealPage'));
   const status = pickEnum<StatusFilter>(
     searchParams.get('status'),
     ['all', 'pending', 'decided'],
@@ -131,6 +140,29 @@ export default function TaLabPage() {
   );
 
   const lab = labQuery.data;
+  const isPublished = Boolean(lab?.publishedAt);
+
+  const appealsQuery = $api.useQuery(
+    'get',
+    '/v1/labs/{labId}/appeals',
+    {
+      params: {
+        path: { labId },
+        query: {
+          ...(appealStatus !== 'all' ? { status: appealStatus } : {}),
+          page: String(appealPage),
+          pageSize: String(PAGE_SIZE),
+        },
+      },
+    },
+    { enabled: Boolean(labId) && (tab === 'appeals' || isPublished) },
+  );
+
+  const appealsPending = appealsQuery.data?.pending ?? 0;
+  const appealsTotal = appealsQuery.data?.total ?? 0;
+  const appealsPageSize = appealsQuery.data?.pageSize ?? PAGE_SIZE;
+  const appealsItems = appealsQuery.data?.items ?? [];
+
   const classId = lab?.classId != null ? String(lab.classId) : '';
   // Students whose counted submission has no verdicts are not in the queue; the class list still
   // knows their email, which a bare-digit search must not be mistaken for a submission ID against.
@@ -301,13 +333,25 @@ export default function TaLabPage() {
       <Tabs
         value={tab}
         onValueChange={(value: unknown) =>
-          updateParams({ tab: value === 'details' ? 'details' : null }, false)
+          updateParams({ tab: value === 'appeals' || value === 'details' ? value : null }, false)
         }
       >
         <TabsList aria-label="Lab sections">
           <TabsTab value="queue">
             Review queue{' '}
             <span className="ml-1 font-mono text-xs text-muted tabular-nums">{total}</span>
+          </TabsTab>
+          <TabsTab value="appeals">
+            Appeals
+            {appealsPending > 0 ? (
+              <Badge tone="warning" className="ml-1.5 font-mono tabular-nums">
+                {appealsPending}
+              </Badge>
+            ) : isPublished || appealsTotal > 0 ? (
+              <span className="ml-1.5 font-mono text-xs text-muted tabular-nums">
+                {appealsPending}
+              </span>
+            ) : null}
           </TabsTab>
           <TabsTab value="details">Lab details</TabsTab>
         </TabsList>
@@ -343,6 +387,27 @@ export default function TaLabPage() {
             totalPages={totalPages}
             listTotal={listTotal}
             onPageChange={setPage}
+          />
+        </TabsPanel>
+
+        <TabsPanel value="appeals" className="space-y-4">
+          <LabAppealsPanel
+            isPublished={isPublished}
+            statusFilter={appealStatus}
+            page={appealPage}
+            pageSize={appealsPageSize}
+            items={appealsItems}
+            queueItems={allItems}
+            total={appealsTotal}
+            pending={appealsPending}
+            isPending={appealsQuery.isPending}
+            error={appealsQuery.error}
+            onStatusFilterChange={(next) =>
+              updateParams({ appealStatus: next, appealPage: null }, false)
+            }
+            onPageChange={(nextPage) =>
+              updateParams({ appealPage: nextPage > 1 ? String(nextPage) : null }, false)
+            }
           />
         </TabsPanel>
 

@@ -1,7 +1,7 @@
 import { useQueryClient } from '@tanstack/react-query';
 import { ArrowLeft, ChevronLeft, ChevronRight, Lock } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Link, useNavigate, useParams } from 'react-router';
+import { Link, useNavigate, useParams, useSearchParams } from 'react-router';
 import { $api } from '~/api/client';
 import { toApiProblemError, type ApiProblemError } from '~/api/problem';
 import { Badge } from '~/components/ui/badge';
@@ -31,8 +31,10 @@ function isInsideDialog(target: EventTarget | null): boolean {
 
 export default function TaSubmissionReviewPage() {
   const { submissionId = '' } = useParams();
+  const [searchParams] = useSearchParams();
   const navigate = useNavigate();
   const queryClient = useQueryClient();
+  const requestedConstraint = searchParams.get('constraint');
 
   const [selectedConstraint, setSelectedConstraint] = useState<string | null>(null);
   const [draftLines, setDraftLines] = useState<number[]>([]);
@@ -98,11 +100,14 @@ export default function TaSubmissionReviewPage() {
     if (selectedConstraint && verdicts.some((v) => v.constraint?.code === selectedConstraint)) {
       return selectedConstraint;
     }
+    if (requestedConstraint && verdicts.some((v) => v.constraint?.code === requestedConstraint)) {
+      return requestedConstraint;
+    }
     const firstUndecided = verdicts.find(
       (v) => v.decision == null && (!queueLoaded || inQueueCodes.has(v.constraint?.code ?? '')),
     );
     return firstUndecided?.constraint?.code ?? verdicts[0]?.constraint?.code ?? null;
-  }, [selectedConstraint, verdicts, queueLoaded, inQueueCodes]);
+  }, [selectedConstraint, requestedConstraint, verdicts, queueLoaded, inQueueCodes]);
 
   const activeVerdict = verdicts.find((v) => v.constraint?.code === activeCode) ?? null;
   const activeEffective = activeVerdict ? effectiveVerdict(activeVerdict) : null;
