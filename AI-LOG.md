@@ -971,3 +971,16 @@ Checked by running: `npm run check`, with contract and queue tests on a throwawa
 Rejected: showing the pager on an empty page instead: the TA would still land on an empty list first.
 
 By hand: none.
+
+## 2026-12-23: CI — a failed path filter runs every check
+
+Tool: Claude Code (Opus 5.5).
+Asked for: fix angquoc's review of #48: if the `changes` job fails, `checks`, `sandbox` and `eval`
+are skipped, and GitHub counts a skipped required check as passed.
+Kept: when `changes` did not succeed, the three jobs run in full, as on a push to `main`. A skip
+now needs `changes` to succeed and to find no change in the app. The first fix on the branch made
+the three jobs fail instead: also closed, but one flaky filter run blocked every pull request.
+Not changed: a pull request that touches only `apps/web/` still skips `sandbox` and `eval`, on
+purpose: the filter ran and found nothing for them.
+Checked by running: actionlint on `ci.yml` (only the old SC2016 note on the cost step) and
+`npm run check`.
