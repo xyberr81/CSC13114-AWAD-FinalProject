@@ -14,6 +14,19 @@ export function text(min: number, max: number, { blank = false } = {}) {
   } as const;
 }
 
+/**
+ * A string of `min`–`max` characters after trimming, counted in code points (appeals.md §1),
+ * without U+0000 or an unpaired surrogate. The handler trims it: Ajv only checks.
+ */
+export function trimmedText(min: number, max: number) {
+  return {
+    type: 'string',
+    description: `${min} to ${max} characters, not counting whitespace at both ends.`,
+    'x-text': 'any',
+    'x-trimmed-length': [min, max],
+  } as const;
+}
+
 const problem = {
   description: 'Problem details (RFC 9457)',
   type: 'object',
@@ -35,6 +48,9 @@ const problem = {
     },
   },
 } as const;
+
+/** A 204. */
+export const noContent = { type: 'null', description: 'No body' } as const;
 
 /** The 2xx responses of a route, plus the problem body of every 4xx and 5xx. */
 export function responses(ok: Record<number, object>) {

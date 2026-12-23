@@ -38,6 +38,8 @@ Match the existing product in its components, icons, state, dependencies, contro
 
 Build every state a user might reach. Use stable grids, aspect ratios, min and max constraints, reserved asset space, and mobile-safe viewport units. Design mobile deliberately.
 
+For debounced inputs, use `~/hooks/use-debounce` (`useDebouncedCallback` / `useDebounce`) instead of ad-hoc `useEffect` timers; for URL-synced search fields, pass `preventScrollReset: true` and omit redundant submit buttons. Reserve `scrollIntoView` for explicit user actions (or restore window scroll on mount) so `sticky` headers aren't pulled down before first paint. Extract section components before a route file becomes a monolith, and group route-local `_components/` and `test/` folders by feature/route (with `shared/` for cross-route helpers).
+
 ## Design
 
 Use simple black and white when I ask for it or when the product already has that look. Otherwise, come up with a palette for this project and make it unique.

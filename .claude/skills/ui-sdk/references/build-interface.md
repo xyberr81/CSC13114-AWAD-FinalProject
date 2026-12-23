@@ -94,6 +94,7 @@ Use the default prop to start (`defaultValue`, `defaultOpen`, `defaultChecked`, 
 - Popups get `data-starting-style` before they enter and `data-ending-style` while they exit, and stay mounted until the exit finishes. Put exit styles on `data-ending-style`.
 - Popups expose `--anchor-width`, `--available-height` and `--transform-origin`.
 - `@import "@ui-sdk/core/layer.css";` goes at the top of the global stylesheet, so your styles win and server-rendered markup is right before it hydrates.
+- `CalendarDay` renders as `<td>` (`table-cell`): do not apply `flex` or `inline-flex` directly to it (it collapses the month grid into column 1), and target outside-month days with `data-outside` (not `data-outside-month`).
 
 ## 6. Framework rules
 
