@@ -9,7 +9,9 @@ Team: 23120024 — Nguyễn Thanh Bình · 23120046 — Hồ Thùy Hương · 23
 Model inside the product: `claude-haiku-5-5`, called at Anthropic with `@anthropic-ai/sdk` (spending
 cap: README §Model and cost). Data that leaves our system: the lab statement, one constraint, and the
 submission code without comments, with string words masked and student IDs zeroed (brief §3).
-Cost of one lab of 80: $0.019, measured on the dev set on 2026-11-28 (README §Model and cost).
+Cost of one lab of 80 with `claude-haiku-5-5`: $0.0121, read from the dashboard during the load test on
+the deployment on 2026-12-23 (lab 89, [`load/RESULT.md`](load/RESULT.md)). Earlier: $0.019 on the dev set on
+2026-11-28 (README §Model and cost).
 Before that date the model was `deepseek/deepseek-v4-flash-0731` through OpenRouter.
 
 ---
@@ -1064,3 +1066,14 @@ calls with the provider's request ids in the review worker's log, $0.0121 by the
 By hand: Ngọc wrote the passwords into an env file the assistant passed to Node without opening, logged
 in to Grafana as `viewer` in Chrome for the screenshots, and approved each change on the server: the
 drop-in, the rollback, and removing the line from `worker.env`.
+
+## 2026-12-23: PA#5 — review fixes to `PA5.md`, the AI-LOG header and `load/RESULT.md`
+
+Tool: Claude Code (Claude Opus 5.5).
+Asked for: fix the points the reviews of #71 and #78 left open before the tag.
+Kept: `PA5.md` names `api.env` for the API and `worker.env` for the workers, as `deploy/setup.sh`,
+`deploy/compose.yml` and the two `.service` files have it; the header gives the lab cost measured on the
+deployment; `load/RESULT.md` says why the judge-time panel reads higher than the script.
+Checked: the files each process reads, in `deploy/`; the panel query in
+`deploy/grafana/dashboards/leetkob.json` and the bucket bounds in `apps/api/src/metrics.ts`.
+Not checked: the panel's numbers again on the server; the explanation follows from the query and the bounds.

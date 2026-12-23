@@ -33,13 +33,14 @@ sudo /opt/leetkob/deploy/deploy.sh <branch-tag-or-commit>
 
 **Where the configuration lives.**
 
-| Configuration                                   | Where                                                                                                                                                                                                        |
-| ----------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| Model provider, model, API key                  | the `production` environment of the GitHub repository (`LLM_PROVIDER`, `LLM_MODEL` variables, `LLM_API_KEY` secret); each deployment writes them to `/etc/leetkob/model.env`, read by the review worker only |
-| Database and secrets of the API and the workers | `/etc/leetkob/worker.env` on the server, written by `deploy/setup.sh`                                                                                                                                        |
-| Dashboard passwords (`viewer`, `admin`)         | `/etc/leetkob/grafana.env`, readable by root only, made by `deploy.sh`                                                                                                                                       |
-| Dashboards, alerts, data sources                | `deploy/grafana/`, live after the next deployment                                                                                                                                                            |
-| Local development                               | `.env` from `.env.example`                                                                                                                                                                                   |
+| Configuration                           | Where                                                                                                                                                                                                        |
+| --------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Model provider, model, API key          | the `production` environment of the GitHub repository (`LLM_PROVIDER`, `LLM_MODEL` variables, `LLM_API_KEY` secret); each deployment writes them to `/etc/leetkob/model.env`, read by the review worker only |
+| Database and secrets of the API         | `/etc/leetkob/api.env` on the server, written by `deploy/setup.sh`, read by the API container (`deploy/compose.yml`)                                                                                         |
+| Database and settings of the workers    | `/etc/leetkob/worker.env` on the server, written by `deploy/setup.sh`, read by `leetkob-judge` and `leetkob-review`                                                                                          |
+| Dashboard passwords (`viewer`, `admin`) | `/etc/leetkob/grafana.env`, readable by root only, made by `deploy.sh`                                                                                                                                       |
+| Dashboards, alerts, data sources        | `deploy/grafana/`, live after the next deployment                                                                                                                                                            |
+| Local development                       | `.env` from `.env.example`                                                                                                                                                                                   |
 
 **Going back to the previous release.** Deploy the older tag or commit:
 `sudo /opt/leetkob/deploy/deploy.sh <tag-or-commit>`, then revert the bad change on `main`, or the
