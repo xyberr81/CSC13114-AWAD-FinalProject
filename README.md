@@ -452,8 +452,7 @@ These lines say that something came twice, and that nothing was done twice:
 To follow submission 42 on the server:
 
 ```bash
-cd /opt/leetkob
-(sudo docker compose -f deploy/compose.yml logs --no-log-prefix api
+(sudo journalctl -o cat -t leetkob-api
  sudo journalctl -o cat -u leetkob-judge -u leetkob-review) | grep '"submissionId":42[,}]'
 ```
 
