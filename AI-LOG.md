@@ -948,6 +948,43 @@ Kept: the healthcheck asks `pg_isready -h 127.0.0.1`, because on a fresh volume 
 Checked by running: `dev:all` on a fresh volume (port changed with a compose override, another database held 5432) migrated, made the admin, seeded and started the API; the dev student logged in and `GET /v1/classes` listed `CSC13114`; a second seed changed nothing; a seed against another host was refused; a failing migrate step ended `dev:all` with exit code 1 and its last lines.
 Not checked: that the old healthcheck fails on this machine; the race was not reproduced.
 
+## 2026-12-23: web — TA screens, after angquoc's review of #53
+
+Tool: Claude Code (Claude Opus 5.5).
+Asked for: fix what angquoc's review of #53 found, and the Heading bug that the review of #70 found in code from #53.
+Kept: tests first, each seen failing on the reviewed code, then the fixes. "Next undecided" and the first load select the first undecided queued verdict, so `n` then `p` decides that one; the Restore offer goes away on the first keystroke and the new typing is autosaved over the old draft; bare digits open a submission only when the whole queue and the class list are loaded and no student email contains them, and `#id` always opens; a deadline in the past is refused; the "no final newline" warning is gone, because the judge compares tokens (`sameTokens` in `apps/api/src/sandbox/judge.ts`); Heading at the start of a text that begins with a line break formats the first line.
+Changed:
+
+- The class list could only drop "Ready to publish": no endpoint of the contract says whether a counted submission is still being judged (pa4-human-gate.md §3.1 rule 2), so the web app cannot know it before Publish. The Publish dialog says so and shows the server's `409 review-pending` reason.
+- The lab page now reads `GET /v1/classes/{classId}/members`, so the two tests that render it got a handler for it. Their assertions did not change.
+
+Rejected: keeping the Restore offer open while typing: Restore would then replace what was just typed.
+
+By hand: none.
+
+## 2026-12-23: web — TA appeals, after thhuon's review of #70
+
+Tool: Claude Code (Claude Opus 5.5).
+Asked for: merge #53's review fixes into #70, and fix thhuon's note on the appeals pager.
+Kept: the only conflict was in `apps/web/app/routes/ta/lab.tsx`, where #53 added the class members query and #70 the appeals query at the same place; both are kept. The Heading fix of `markdown-format.ts` from #53 came through the merge unchanged. A test first, seen failing: with the Pending filter on page 2, deciding the only appeal there left "No matching appeals" with no pager. The panel now moves to the last page that still has appeals when the page is past the last one.
+Checked by running: `npm run check`, with contract and queue tests on a throwaway `postgres:17` container.
+Rejected: showing the pager on an empty page instead: the TA would still land on an empty list first.
+
+By hand: none.
+
+## 2026-12-23: CI — a failed path filter runs every check
+
+Tool: Claude Code (Opus 5.5).
+Asked for: fix angquoc's review of #48: if the `changes` job fails, `checks`, `sandbox` and `eval`
+are skipped, and GitHub counts a skipped required check as passed.
+Kept: when `changes` did not succeed, the three jobs run in full, as on a push to `main`. A skip
+now needs `changes` to succeed and to find no change in the app. The first fix on the branch made
+the three jobs fail instead: also closed, but one flaky filter run blocked every pull request.
+Not changed: a pull request that touches only `apps/web/` still skips `sandbox` and `eval`, on
+purpose: the filter ran and found nothing for them.
+Checked by running: actionlint on `ci.yml` (only the old SC2016 note on the cost step) and
+`npm run check`.
+
 ## 2026-12-23: PA#5 — the hard rules in the trace
 
 Tool: Claude Code (Claude Opus 5.5).
