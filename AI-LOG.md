@@ -843,3 +843,17 @@ hand edit, which we did not build.
 By hand: Bình reviewed the section against the merged API and the open TA screens: a deduction has no
 reason field, and the TA's button is **Publish marks**; both fixed. Hương checks the section against the
 deployment once #51, #53 and #70 are merged.
+
+## 2026-12-23: PA#5 — the rest of PA5.md
+
+Tool: Claude Code (Claude Opus 5.5).
+Asked for: the sections of `PA5.md` other than criterion 2: the deployment, the observability tools, the
+SLO and its alerts, the load test command and the post-mortem.
+Kept: each command and path copied from `README.md`, `load/README.md` and `deploy/` on `main`, and
+checked there: who writes `worker.env` (`deploy/setup.sh`), the dashboard's submission variable, the
+alert rules.
+Changed: nothing in the sections was written from memory. The recording link and `load/RESULT.md` do
+not exist yet, so the file names them where they will be.
+Rejected: describing the logs as searchable in Grafana: they are in the API container and journald,
+and reading them needs the server.
+By hand: the team puts in the recording link and writes `load/RESULT.md` before the tag.
