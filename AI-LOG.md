@@ -1041,3 +1041,26 @@ not exist yet, so the file names them where they will be.
 Rejected: describing the logs as searchable in Grafana: they are in the API container and journald,
 and reading them needs the server.
 By hand: the team puts in the recording link and writes `load/RESULT.md` before the tag.
+
+## 2026-12-23: PA#5 — the load test on the server, and the judge's first limit
+
+Tool: Claude Code (Claude Opus 5.5).
+Asked for: run `load/` against the deployment, find what is slow first, change it in one commit, run
+again, and write `load/RESULT.md`.
+Kept: two runs, both `PASSED` with 80 of 80 and no duplicate; the judge queue as the first limit, from
+the dashboard and the traces of the 80 judge jobs; 4 judge jobs at a time (#75).
+Changed: the assistant first proposed 4 judge jobs as the fix. A trial with a temporary systemd drop-in,
+with `vmstat` on the server, showed 36% iowait and only 18 s gained, so `RESULT.md` names the disk as
+the limit that remains. A first `RESULT.md` said Docker's container churn writes the disk; that is not
+measured per process and now says so.
+Checked by running: that an `EnvironmentFile` overrides `Environment=` for the same variable, with
+`systemd-run` on the server (systemd 255), before #75 relied on it; the concurrency each worker started
+with, from its log and `/proc`, after #75 was deployed.
+Rejected: one container for all the tests of a submission before the tag: it changes how the sandbox
+measures each test, too large for the hours left. Started on a hard-rules span that #74 already had; the
+local branch was dropped.
+Measured: the cost of one lab with the production model, `claude-haiku-5-5`: lab 89, 80 reviews, 80
+calls with the provider's request ids in the review worker's log, $0.0121 by the dashboard.
+By hand: Ngọc wrote the passwords into an env file the assistant passed to Node without opening, logged
+in to Grafana as `viewer` in Chrome for the screenshots, and approved each change on the server: the
+drop-in, the rollback, and removing the line from `worker.env`.
