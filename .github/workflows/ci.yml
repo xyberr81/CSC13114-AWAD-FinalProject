@@ -60,7 +60,8 @@ jobs:
   checks:
     name: checks
     needs: changes
-    # Required checks must fail — never skip — when `changes` does not succeed.
+    # Fail closed: if `changes` did not succeed (failed, timed out, cancelled), RUN_* below are all
+    # true and every step runs. A broken filter must never turn into skipped, hence green, checks.
     if: ${{ !cancelled() }}
     runs-on: ubuntu-latest
     timeout-minutes: 15
@@ -80,14 +81,10 @@ jobs:
           --health-retries 20
     env:
       DATABASE_URL: postgres://postgres@localhost:5432/leetkob_test
+      RUN_API: ${{ needs.changes.result != 'success' || needs.changes.outputs.api == 'true' }}
+      RUN_WEB: ${{ needs.changes.result != 'success' || needs.changes.outputs.web == 'true' }}
+      RUN_LOAD: ${{ needs.changes.result != 'success' || needs.changes.outputs.load == 'true' }}
     steps:
-      - name: path filter succeeded
-        if: needs.changes.result != 'success'
-        env:
-          CHANGES_RESULT: ${{ needs.changes.result }}
-        run: |
-          echo "::error::The changes job did not succeed (result: $CHANGES_RESULT); refusing to skip required checks."
-          exit 1
       - uses: actions/checkout@v5
       - uses: actions/setup-node@v5
         with:
@@ -99,38 +96,38 @@ jobs:
       # Same commands as `npm run check` locally, split by app. No `|| true`, no continue-on-error.
       # Lint and format cover the whole repository and always run.
       - name: openapi types up to date
-        if: needs.changes.outputs.api == 'true' || needs.changes.outputs.web == 'true'
+        if: env.RUN_API == 'true' || env.RUN_WEB == 'true'
         run: npm run openapi:check
       - name: lint
         run: npm run lint
       - name: format check
         run: npm run format:check
       - name: type check (api)
-        if: needs.changes.outputs.api == 'true'
+        if: env.RUN_API == 'true'
         run: npm run typecheck -w @leetkob/api
       - name: type check (web)
-        if: needs.changes.outputs.web == 'true'
+        if: env.RUN_WEB == 'true'
         run: npm run typecheck -w @leetkob/web
       - name: type check (load)
-        if: needs.changes.outputs.load == 'true'
+        if: env.RUN_LOAD == 'true'
         run: npx --no-install tsc -p load
       - name: unit tests (api)
-        if: needs.changes.outputs.api == 'true'
+        if: env.RUN_API == 'true'
         run: npm test -w @leetkob/api
       - name: unit tests (web)
-        if: needs.changes.outputs.web == 'true'
+        if: env.RUN_WEB == 'true'
         run: npm test -w @leetkob/web
       - name: contract tests
-        if: needs.changes.outputs.api == 'true'
+        if: env.RUN_API == 'true'
         run: npm run test:contract
       - name: queue tests
-        if: needs.changes.outputs.api == 'true'
+        if: env.RUN_API == 'true'
         run: npm run test:queue
       - name: build (api)
-        if: needs.changes.outputs.api == 'true'
+        if: env.RUN_API == 'true'
         run: npm run build -w @leetkob/api
       - name: build (web)
-        if: needs.changes.outputs.web == 'true'
+        if: env.RUN_WEB == 'true'
         run: npm run build -w @leetkob/web
 
   # The attack submissions, against real containers. A job of its own: it needs Docker, the checks
@@ -138,18 +135,11 @@ jobs:
   sandbox:
     name: sandbox
     needs: changes
-    # Required checks must fail — never skip — when `changes` does not succeed.
+    # Fail closed, as in `checks`: skipped only when `changes` succeeded and found no api change.
     if: ${{ !cancelled() && (needs.changes.result != 'success' || needs.changes.outputs.api == 'true') }}
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
-      - name: path filter succeeded
-        if: needs.changes.result != 'success'
-        env:
-          CHANGES_RESULT: ${{ needs.changes.result }}
-        run: |
-          echo "::error::The changes job did not succeed (result: $CHANGES_RESULT); refusing to skip required checks."
-          exit 1
       - uses: actions/checkout@v5
       - uses: actions/setup-node@v5
         with:
@@ -176,7 +166,7 @@ jobs:
   eval:
     name: eval
     needs: changes
-    # Required checks must fail — never skip — when `changes` does not succeed.
+    # Fail closed, as in `checks`: skipped only when `changes` succeeded and found no api change.
     if: ${{ !cancelled() && (needs.changes.result != 'success' || needs.changes.outputs.api == 'true') }}
     runs-on: ubuntu-latest
     timeout-minutes: 15
@@ -185,13 +175,6 @@ jobs:
       LLM_MODEL: ${{ vars.LLM_MODEL }}
       LLM_API_KEY: ${{ secrets.LLM_API_KEY }}
     steps:
-      - name: path filter succeeded
-        if: needs.changes.result != 'success'
-        env:
-          CHANGES_RESULT: ${{ needs.changes.result }}
-        run: |
-          echo "::error::The changes job did not succeed (result: $CHANGES_RESULT); refusing to skip required checks."
-          exit 1
       - uses: actions/checkout@v5
       - uses: actions/setup-node@v5
         with:
@@ -222,7 +205,7 @@ jobs:
       - name: eval.mjs on our own cases
         run: node eval/leetkob-eval/eval.mjs --data eval/own-cases --predictions out/own/predictions.jsonl
       - name: cost of this run
-        if: ${{ !cancelled() && needs.changes.result == 'success' }}
+        if: ${{ !cancelled() }}
         run: |
           cat out/*/calls.jsonl | node -e '
             const calls = require("fs").readFileSync(0, "utf8").trim().split("\n").filter(Boolean).map(JSON.parse);
@@ -232,7 +215,7 @@ jobs:
             console.log(line);
             require("fs").appendFileSync(process.env.GITHUB_STEP_SUMMARY, `Model calls of this run: ${line}\n`);'
       - name: keep the predictions and the call logs
-        if: ${{ !cancelled() && needs.changes.result == 'success' }}
+        if: ${{ !cancelled() }}
         uses: actions/upload-artifact@v4
         with:
           name: eval-${{ github.sha }}
