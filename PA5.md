@@ -3,7 +3,8 @@
 Team: 23120024 — Nguyễn Thanh Bình · 23120046 — Hồ Thùy Hương · 23120061 — Nguyễn Thị Ánh Ngọc
 
 Self-assessment: [`SELF_ASSESSMENT_REPORT.md`](SELF_ASSESSMENT_REPORT.md). Accounts for every role,
-the second student and the read-only dashboard account: `ACCESS.md`, in the zip only.
+the second student, the read-only dashboard account and the read-only log account `marker`:
+`ACCESS.md`, in the zip only.
 
 **Walkthrough recording:** <https://drive.google.com/drive/folders/1qI6s-7d9skzsgt6_I7fx8-yGYdZp75nX>
 
@@ -100,7 +101,7 @@ constraints. Then appeal both deductions: reject one and accept the other.
 
 - The TA's **Appeals** tab shows, for each decided appeal, the decision, the response, who decided
   (`decidedBy`) and when (`decidedAt`) (appeals.md §3.1).
-- The student sees the decision, the response and the time, but not who decided (appeals.md §6.2).
+- The student sees the decision, the response and the time, but not who decided (appeals.md §6, item 2).
 - Every change of a score is stored with the score before and after, who made it and when
   (FAQ-12). It is kept in the `appeals` table (`score_before`, `score_after`, `decided_by`,
   `decided_at`). No endpoint returns it (appeals.md §2.3).
