@@ -8,7 +8,7 @@ import {
   MessageSquareText,
   Search,
 } from 'lucide-react';
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router';
 import { toApiProblemError, type ApiProblemError } from '~/api/problem';
 import { Badge } from '~/components/ui/badge';
@@ -118,6 +118,12 @@ export function LabAppealsPanel({
     : null;
 
   const totalPages = Math.max(1, Math.ceil(total / pageSize));
+
+  // Deciding the last appeal of the last page of a filter leaves that page empty, and the pager
+  // only shows with items: move to the last page that still has appeals.
+  useEffect(() => {
+    if (!isPending && !error && page > totalPages) onPageChange(totalPages);
+  }, [isPending, error, page, totalPages, onPageChange]);
 
   function openReviewDialog(appeal: TaAppealItem) {
     setConflictError(null);

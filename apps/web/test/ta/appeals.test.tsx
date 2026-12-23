@@ -287,6 +287,68 @@ describe('TaLabPage appeals tab', () => {
     expect(router.state.location.search).not.toContain('appealPage=');
   });
 
+  it('goes back to the last page that has appeals after deciding the only one on the last page', async () => {
+    const user = userEvent.setup();
+    const appealsRef = {
+      current: [
+        ...makeInitialAppeals(),
+        {
+          id: 15,
+          submissionId: 405,
+          student: { id: 105, email: 'erin@leetkob.local' },
+          constraint: constraints[1],
+          reason: 'The recursion is in the helper on line 30.',
+          status: 'pending',
+          createdAt: '2026-12-03T08:30:00.000Z',
+          response: null,
+          decidedAt: null,
+          decidedBy: null,
+        } satisfies TaAppealItem,
+      ],
+    };
+    mockLabWithAppeals(89, appealsRef, { pageSize: 2 });
+    server.use(
+      http.put('*/v1/appeals/15/decision', async ({ request }) => {
+        const body = (await request.json()) as { status: 'rejected'; response: string };
+        const updated: TaAppealItem = {
+          ...appealsRef.current[4]!,
+          status: body.status,
+          response: body.response,
+          decidedAt: '2026-12-03T10:30:00.000Z',
+          decidedBy: { id: 7, email: 'ta@leetkob.local' },
+        };
+        appealsRef.current = appealsRef.current.map((a) => (a.id === 15 ? updated : a));
+        return HttpResponse.json(updated);
+      }),
+    );
+
+    const { router } = renderLab('/ta/labs/89?tab=appeals&appealStatus=pending&appealPage=2');
+
+    expect(await screen.findByText('Page 2 of 2 (3 total)')).toBeInTheDocument();
+    const erinCard = await screen.findByRole('article', {
+      name: /Appeal #15 by erin@leetkob.local/i,
+    });
+    await user.click(within(erinCard).getByRole('button', { name: 'Review & decide' }));
+    const dialog = await screen.findByRole('dialog');
+    await user.click(within(dialog).getByRole('radio', { name: 'Reject' }));
+    await user.type(
+      within(dialog).getByRole('textbox', { name: 'Reason for rejecting' }),
+      'Line 30 is a loop.',
+    );
+    await user.click(within(dialog).getByRole('button', { name: 'Reject appeal' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+
+    expect(
+      await screen.findByRole('article', { name: /Appeal #11 by alice@leetkob.local/i }),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole('article', { name: /Appeal #12 by bob@leetkob.local/i }),
+    ).toBeInTheDocument();
+    expect(screen.queryByText('No matching appeals')).not.toBeInTheDocument();
+    expect(router.state.location.search).not.toContain('appealPage=');
+    expect(router.state.location.search).toContain('appealStatus=pending');
+  });
+
   it('validates response in Unicode code points and accepts an appeal with the exact contract payload', async () => {
     const user = userEvent.setup();
     const appealsRef = { current: makeInitialAppeals() };

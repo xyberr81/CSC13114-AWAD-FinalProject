@@ -961,3 +961,13 @@ Changed:
 Rejected: keeping the Restore offer open while typing: Restore would then replace what was just typed.
 
 By hand: none.
+
+## 2026-12-23: web — TA appeals, after thhuon's review of #70
+
+Tool: Claude Code (Claude Opus 5.5).
+Asked for: merge #53's review fixes into #70, and fix thhuon's note on the appeals pager.
+Kept: the only conflict was in `apps/web/app/routes/ta/lab.tsx`, where #53 added the class members query and #70 the appeals query at the same place; both are kept. The Heading fix of `markdown-format.ts` from #53 came through the merge unchanged. A test first, seen failing: with the Pending filter on page 2, deciding the only appeal there left "No matching appeals" with no pager. The panel now moves to the last page that still has appeals when the page is past the last one.
+Checked by running: `npm run check`, with contract and queue tests on a throwaway `postgres:17` container.
+Rejected: showing the pager on an empty page instead: the TA would still land on an empty list first.
+
+By hand: none.
