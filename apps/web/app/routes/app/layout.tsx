@@ -27,7 +27,10 @@ const ROLE_LABEL: Record<UserRole, string> = {
 };
 
 const NAV_BY_ROLE: Record<UserRole, readonly { to: string; label: string }[]> = {
-  admin: [{ to: '/admin/classes', label: 'Classes' }],
+  admin: [
+    { to: '/admin/classes', label: 'Classes' },
+    { to: '/admin/users', label: 'Accounts' },
+  ],
   ta: [{ to: '/', label: 'Classes' }],
   student: [{ to: '/', label: 'Classes' }],
 };
