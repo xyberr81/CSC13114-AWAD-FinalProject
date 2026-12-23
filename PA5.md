@@ -158,18 +158,22 @@ Dashboard: <https://leetkob-awad.centralindia.cloudapp.azure.com/grafana/d/leetk
   model call, errors and timeouts; the share of `unsure` and why; the cost of a lab as a share of its
   cap, and the cost of the model (`deploy/grafana/dashboards/leetkob.json`).
 - **One submission:** the panel _One submission_ takes a submission id and opens its trace
-  (`deploy/grafana/dashboards/trace.json`). The trace runs from `POST /v1/labs/:labId/submissions`
+  (in `deploy/grafana/dashboards/leetkob.json`; the trace view is `deploy/grafana/dashboards/trace.json`). The trace runs from `POST /v1/labs/:labId/submissions`
   through the queue into the judge worker (`wait in queue`, `judge`, `compile`, `run test` per test,
   `store result`) and the review worker (`review`, `hard rules` per constraint, one `model call` per call
   with the model, its tokens and cost, `store verdicts`).
 - **Logs:** one JSON line per step, with `level`, `time`, `service`, `submissionId` and `traceId`
   (`apps/api/src/log.ts`). No email, code, prompt, model answer, token or key. Every line of submission
-  42, on the server:
+  42, with the read-only account `marker` from `ACCESS.md`:
 
   ```bash
-  (sudo journalctl -o cat -t leetkob-api
-   sudo journalctl -o cat -u leetkob-judge -u leetkob-review) | grep '"submissionId":42[,}]'
+  ssh marker@leetkob-awad.centralindia.cloudapp.azure.com 42
   ```
+
+  That account can run nothing else: its only command is
+  [`deploy/marker-logs.sh`](deploy/marker-logs.sh) ([`deploy/sshd-marker.conf`](deploy/sshd-marker.conf)),
+  which reads the journal of the API, the judge and the review worker and keeps the lines of that id.
+  The API has logged to the journal since #79; its lines from before that went with the old containers.
 
 **SLO:** 95% of submissions get their judge result within 60 seconds, counted from the submission,
 the wait in the queue included.

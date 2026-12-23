@@ -1077,3 +1077,9 @@ deployment; `load/RESULT.md` says why the judge-time panel reads higher than the
 Checked: the files each process reads, in `deploy/`; the panel query in
 `deploy/grafana/dashboards/leetkob.json` and the bucket bounds in `apps/api/src/metrics.ts`.
 Not checked: the panel's numbers again on the server; the explanation follows from the query and the bounds.
+Also: markers had no way to read the logs of a submission: `PA5.md` told them to run `sudo journalctl`
+on the server, and Grafana has no log source. Added a `marker` SSH account whose only command is
+`deploy/marker-logs.sh`, which prints the journal lines of one submission id.
+Checked by running: `deploy/marker-logs.sh` with a stand-in `journalctl`: `42` printed only the lines of
+42 (not 421), `42; rm -rf /` was read as `42`, an empty command printed the usage and exited 2.
+By hand: Bình makes the account on the server and puts its password in `ACCESS.md`.
