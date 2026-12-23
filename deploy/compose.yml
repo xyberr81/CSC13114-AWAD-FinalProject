@@ -24,6 +24,12 @@ services:
       args:
         COMMIT_SHA: ${COMMIT_SHA:-unknown}
     restart: unless-stopped
+    # Each deployment makes a new container, and a json-file log goes away with the old one. The journal
+    # keeps it, as it keeps the workers'.
+    logging:
+      driver: journald
+      options:
+        tag: leetkob-api
     env_file: /etc/leetkob/api.env
     environment:
       HOST: 0.0.0.0

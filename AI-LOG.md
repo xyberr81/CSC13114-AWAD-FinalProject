@@ -940,6 +940,31 @@ over the limit.
 
 By hand: Ngọc decided to fix it before the `pa5` tag.
 
+## 2026-12-22: PA#5 — criterion 2 in PA5.md
+
+Tool: Claude Code (Claude Opus 5.5).
+Asked for: the criterion 2 section of `PA5.md` — the six steps of the walkthrough on our pages, the
+FAQ entries we rely on, and what we decided where the FAQ is silent.
+Kept: a table of the six steps with the page and what the marker sees, the refusals with the
+problem types of `docs/contract/appeals.md`, and the FAQ entries (FAQ-02, 08, 11–14) checked against
+the FAQ text.
+Changed:
+
+- Step 5 asks to reopen a rejected appeal "if the FAQ allows it". FAQ-14 does not, so the section says
+  we do not reopen, and that the TA's own correction (a hand edit of the mark, FAQ-12) is not in this
+  version, instead of leaving the step unexplained.
+- The student page has no Appeal button before Publish, so the early appeal of step 2 is shown with a
+  `curl` command against the API.
+- A first draft said a TA chooses whether a hard rule or the model decides a constraint; the TA
+  screens have no such choice, so the line was removed.
+
+Rejected: describing the reopen as supported because FAQ-14 lets a TA fix a mistake: that path is the
+hand edit, which we did not build.
+
+By hand: Bình reviewed the section against the merged API and the open TA screens: a deduction has no
+reason field, and the TA's button is **Publish marks**; both fixed. Hương checks the section against the
+deployment once #51, #53 and #70 are merged.
+
 ## 2026-12-23: dev — review fixes for `dev:all`
 
 Tool: Claude Code (Claude Opus 5.5).
@@ -1002,6 +1027,20 @@ spans.
 Checked by running: the new unit test and the queue trace test failed before the change (`"hard rules":
 undefined`) and pass after; `npm run check` locally (unit 387, contract 302, queue 51, web 44).
 By hand: Hương approved `npm ci` on the development machine.
+
+## 2026-12-23: PA#5 — the rest of PA5.md
+
+Tool: Claude Code (Claude Opus 5.5).
+Asked for: the sections of `PA5.md` other than criterion 2: the deployment, the observability tools, the
+SLO and its alerts, the load test command and the post-mortem.
+Kept: each command and path copied from `README.md`, `load/README.md` and `deploy/` on `main`, and
+checked there: who writes `worker.env` (`deploy/setup.sh`), the dashboard's submission variable, the
+alert rules.
+Changed: nothing in the sections was written from memory. The recording link and `load/RESULT.md` do
+not exist yet, so the file names them where they will be.
+Rejected: describing the logs as searchable in Grafana: they are in the API container and journald,
+and reading them needs the server.
+By hand: the team puts in the recording link and writes `load/RESULT.md` before the tag.
 
 ## 2026-12-23: PA#5 — the self-assessment
 
