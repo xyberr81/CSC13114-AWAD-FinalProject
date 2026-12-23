@@ -947,3 +947,16 @@ Asked for: fix what Hương's and Ngọc's review of #52 found.
 Kept: the healthcheck asks `pg_isready -h 127.0.0.1`, because on a fresh volume the init server listens only on the socket and a check without `-h` passed before port 5432 was open; the dev seed refuses a `DATABASE_URL` whose host is not `localhost`, `127.0.0.1` or `::1` unless `ALLOW_DEV_SEED=1`, since its password is in the README; the guard reads pg's `host` query parameter too, which wins over the host of the URL; the dev student is a member of the dev class; `dev:all` waits for `close` and sets `process.exitCode`, so the last error lines of a failed step are printed.
 Checked by running: `dev:all` on a fresh volume (port changed with a compose override, another database held 5432) migrated, made the admin, seeded and started the API; the dev student logged in and `GET /v1/classes` listed `CSC13114`; a second seed changed nothing; a seed against another host was refused; a failing migrate step ended `dev:all` with exit code 1 and its last lines.
 Not checked: that the old healthcheck fails on this machine; the race was not reproduced.
+
+## 2026-12-23: PA#5 — the self-assessment
+
+Tool: Claude Code (Claude Opus 5.5).
+Asked for: `SELF_ASSESSMENT_REPORT.md` for PA#5, one row per criterion of the rubric, with evidence.
+Kept: the scores and evidence checked against `main` at `d06b6a9` and the deployment: the version
+endpoint answered that commit; the trace spans, dashboard panels and alert rules were read from the code.
+Changed: the first draft counted the hard rules in the trace; `apps/api/src/` has no span for them, so
+criterion 3 lost the point. Criterion 4 is scored without `load/RESULT.md`, which does not exist yet.
+Rejected: scoring the load test and the alerts from the development-machine runs as if they were runs on
+the server.
+By hand: the team updates the scores when `load/RESULT.md`, a measured lab cost and the walkthrough on the
+deployment are done.
