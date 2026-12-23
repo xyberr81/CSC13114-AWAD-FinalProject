@@ -166,8 +166,7 @@ Dashboard: <https://leetkob-awad.centralindia.cloudapp.azure.com/grafana/d/leetk
   42, on the server:
 
   ```bash
-  cd /opt/leetkob
-  (sudo docker compose -f deploy/compose.yml logs --no-log-prefix api
+  (sudo journalctl -o cat -t leetkob-api
    sudo journalctl -o cat -u leetkob-judge -u leetkob-review) | grep '"submissionId":42[,}]'
   ```
 
