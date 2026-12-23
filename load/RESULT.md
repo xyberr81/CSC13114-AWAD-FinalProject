@@ -2,26 +2,27 @@
 
 80 students of the class `LOADTEST` submit a correct solution to one new lab within 10 seconds, against
 <https://leetkob-awad.centralindia.cloudapp.azure.com>, with the sandbox on and the real model
-(`claude-haiku-5-5`). The test ran from a development machine with Node 24 on the files of `load/`, not
-from the Docker image: `node --env-file=<file> load/load.js`, with the settings that `README.md` passes
-to `docker run`.
+(`claude-haiku-5-5`), from a development machine. Runs 1 and 2 used Node 24 on the files of `load/`
+(`node --env-file=<file> load/load.js`); run 3 used the Docker image, built and run as `README.md` says.
 
-|                                       | Run 1              | Run 2               |
-| ------------------------------------- | ------------------ | ------------------- |
-| Started (+07)                         | 11:28:15           | 12:15:42            |
-| Commit on the server                  | `9563d40`          | `7b06ba1`, with #75 |
-| Judge jobs at a time                  | 2                  | 4                   |
-| Lab                                   | 89                 | 91                  |
-| Accepted by the API, final result     | 80 of 80, 80 of 80 | 80 of 80, 80 of 80  |
-| Duplicate submissions                 | 0                  | 0                   |
-| 5xx                                   | 0                  | 0                   |
-| Submission to judge result, p50 / p95 | 125.4 s / 226.2 s  | 94.4 s / 174.7 s    |
-| Judged within 60 s                    | 18 of 80           | 23 of 80            |
-| Queue empty after                     | 248.7 s            | 191.4 s             |
-| Model calls, cost                     | 80, $0.0121        | 80, $0.0121         |
-| Result                                | `PASSED`           | `PASSED`            |
+|                                       | Run 1              | Run 2               | Run 3               |
+| ------------------------------------- | ------------------ | ------------------- | ------------------- |
+| Started (+07)                         | 11:28:15           | 12:15:42            | 13:03:17            |
+| Commit on the server                  | `9563d40`          | `7b06ba1`, with #75 | `d434cb2`, with #75 |
+| Judge jobs at a time                  | 2                  | 4                   | 4                   |
+| Run with                              | Node               | Node                | the Docker image    |
+| Lab                                   | 89                 | 91                  | 92                  |
+| Accepted by the API, final result     | 80 of 80, 80 of 80 | 80 of 80, 80 of 80  | 80 of 80, 80 of 80  |
+| Duplicate submissions                 | 0                  | 0                   | 0                   |
+| 5xx                                   | 0                  | 0                   | 0                   |
+| Submission to judge result, p50 / p95 | 125.4 s / 226.2 s  | 94.4 s / 174.7 s    | 101.7 s / 186.3 s   |
+| Judged within 60 s                    | 18 of 80           | 23 of 80            | 20 of 80            |
+| Queue empty after                     | 248.7 s            | 191.4 s             | 203.0 s             |
+| Model calls, cost                     | 80, $0.0121        | 80, $0.0121         | 80, $0.0121         |
+| Result                                | `PASSED`           | `PASSED`            | `PASSED`            |
 
-The whole output: [run 1](runs/2026-12-23/run1.txt), [run 2](runs/2026-12-23/run2.txt).
+The whole output: [run 1](runs/2026-12-23/run1.txt), [run 2](runs/2026-12-23/run2.txt),
+[run 3](runs/2026-12-23/run3-image.txt).
 
 ## What was slow first: the judge
 
@@ -62,11 +63,12 @@ against 0.33 in run 1.
 `vmstat` on the server during run 2, over the samples where the CPU was busy: 38% user, 22% system,
 34% waiting for the disk, 2.7 processes blocked on it, about 5 MB/s written. The server is a 2 vCPU
 Azure machine with one 32 GB virtual disk (`ROTA=1`). We think most of the writes are Docker creating and
-removing containers, 4 for each submission, but we did not measure the writes per process.
+removing containers, 4 for each submission, but we did not measure the writes per process. Run 3
+showed the same: 34% user, 21% system, 39% waiting for the disk.
 
 A trial with 4 judge jobs set by hand at 11:39, before #75, emptied the queue after 231.2 s
-([output](runs/2026-12-23/trial-4-jobs.txt)). Run 2 took 191.4 s with the same setting, so two runs of
-one setting differ by about 40 s on this server. Its line `submissions judged by the server` is 0
+([output](runs/2026-12-23/trial-4-jobs.txt)). Run 2 took 191.4 s and run 3 203.0 s with the same
+setting, so runs of one setting differ by up to 40 s on this server. The trial's line `submissions judged by the server` is 0
 because the judge worker restarted just before it, and the test subtracts two counters of different
 processes.
 
@@ -75,7 +77,7 @@ of 4. Not done for `pa5`: it changes how the sandbox measures each test.
 
 ## The alerts
 
-Both alerts fired in both runs, and went back to Normal on their own. Times from the alert history of
+Both alerts fired in runs 1 and 2, and went back to Normal on their own. Times from the alert history of
 Grafana, in +07:
 
 | Alert                                 | Run 1: Alerting | Run 1: Normal | Run 2: Alerting | Run 2: Normal |
