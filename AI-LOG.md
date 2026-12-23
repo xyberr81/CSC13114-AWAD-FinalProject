@@ -995,7 +995,8 @@ rules decided it and, if so, the verdict. The check itself is unchanged; no code
 span.
 Changed: the first test file had a second test, that the hard rules come before the model call. A unit
 test of `review()` has no model-call span (the worker adds it), so it could only compare two names; it
-was removed, and the order is checked in the queue test, where the worker runs. The test that the span
+was removed. The queue test checks that `hard rules` is inside `review`; no test checks that the hard
+rules come before the model call (Ngọc's review of #74). The test that the span
 holds no code first passed before the code existed, because there was no span; it now requires the two
 spans.
 Checked by running: the new unit test and the queue trace test failed before the change (`"hard rules":
