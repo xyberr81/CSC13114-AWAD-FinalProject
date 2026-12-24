@@ -97,7 +97,7 @@ describe('AdminUsersPage', () => {
     await screen.findByText('ta@example.edu');
     const rows = screen.getAllByRole('row').slice(1);
     expect(rows.map((row) => row.textContent)).toEqual([
-      'ta@example.eduTA',
+      'ta@example.eduTASet password',
       'admin@example.eduAdmin',
     ]);
   });
@@ -222,5 +222,74 @@ describe('AdminUsersPage', () => {
     await user.click(dialog.getByRole('button', { name: 'Create account' }));
     expect(await dialog.findByText('is not an email')).toBeInTheDocument();
     expect(dialog.getByLabelText('Email')).toBeInvalid();
+  });
+
+  it('sets a new password for a TA after the admin confirms with their own', async () => {
+    const user = userEvent.setup();
+    serveUsers([
+      { id: 1, email: 'admin@example.edu', role: 'admin' },
+      { id: 2, email: 'ta@example.edu', role: 'ta' },
+    ]);
+    const sent: { userId: string; body: unknown }[] = [];
+    server.use(
+      http.put('*/v1/users/:userId/password', async ({ params, request }) => {
+        sent.push({ userId: String(params.userId), body: await request.json() });
+        return new HttpResponse(null, { status: 204 });
+      }),
+    );
+    renderPage();
+
+    await user.click(
+      await screen.findByRole('button', { name: 'Set a new password for ta@example.edu' }),
+    );
+    const dialog = within(await screen.findByRole('dialog', { name: 'Set a new password' }));
+    const submit = dialog.getByRole('button', { name: 'Set password' });
+    await user.type(dialog.getByLabelText('New password'), '1234567');
+    await user.type(dialog.getByLabelText('Your password'), 'admin-pass');
+    expect(submit).toBeDisabled();
+    await user.type(dialog.getByLabelText('New password'), '8');
+    await user.click(submit);
+
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+    expect(sent).toEqual([
+      { userId: '2', body: { adminPassword: 'admin-pass', newPassword: '12345678' } },
+    ]);
+    expect(screen.getByText('ta@example.edu has a new password.')).toHaveAttribute(
+      'role',
+      'status',
+    );
+  });
+
+  it('offers no new password for an admin account', async () => {
+    serveUsers([
+      { id: 1, email: 'admin@example.edu', role: 'admin' },
+      { id: 2, email: 's@example.edu', role: 'student' },
+    ]);
+    renderPage();
+    expect(
+      await screen.findByRole('button', { name: 'Set a new password for s@example.edu' }),
+    ).toBeInTheDocument();
+    expect(
+      screen.queryByRole('button', { name: 'Set a new password for admin@example.edu' }),
+    ).not.toBeInTheDocument();
+  });
+
+  it('shows a wrong admin password at its field and keeps the dialog open', async () => {
+    const user = userEvent.setup();
+    serveUsers([{ id: 2, email: 'ta@example.edu', role: 'ta' }]);
+    server.use(http.put('*/v1/users/:userId/password', () => problem('wrong-password', 422)));
+    renderPage();
+
+    await user.click(
+      await screen.findByRole('button', { name: 'Set a new password for ta@example.edu' }),
+    );
+    const dialog = within(await screen.findByRole('dialog', { name: 'Set a new password' }));
+    await user.type(dialog.getByLabelText('New password'), '12345678');
+    await user.type(dialog.getByLabelText('Your password'), 'wrong');
+    await user.click(dialog.getByRole('button', { name: 'Set password' }));
+
+    expect(await dialog.findByText('Detail of wrong-password.')).toBeInTheDocument();
+    expect(dialog.getByLabelText('Your password')).toBeInvalid();
+    expect(screen.queryByText(/has a new password/)).not.toBeInTheDocument();
   });
 });
