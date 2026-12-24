@@ -1,4 +1,4 @@
-import { LogOut } from 'lucide-react';
+import { KeyRound, LogOut } from 'lucide-react';
 import { Link, Outlet, useNavigate } from 'react-router';
 import { adminHomeMiddleware, requireAuthMiddleware, sessionContext } from '~/auth/middleware';
 import { clearSession, type UserRole } from '~/auth/session';
@@ -70,6 +70,13 @@ export default function AppShell({ loaderData }: Route.ComponentProps) {
             <ThemeButton />
             <Badge tone={ROLE_TONE[user.role]}>{ROLE_LABEL[user.role]}</Badge>
             <span className="hidden font-mono text-xs text-muted sm:inline">{user.email}</span>
+            <Link
+              to="/password"
+              className="inline-flex items-center gap-1.5 text-xs font-medium text-muted transition-colors hover:text-foreground"
+            >
+              <KeyRound className="size-3.5" aria-hidden="true" />
+              Password
+            </Link>
             <Button variant="ghost" size="sm" onClick={() => void handleSignOut()}>
               <LogOut className="size-3.5" aria-hidden="true" />
               Sign out
