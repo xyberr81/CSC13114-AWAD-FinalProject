@@ -5,7 +5,13 @@ import {
   FieldLabel as UiFieldLabel,
 } from '@ui-sdk/react/field';
 import { Input as UiInput } from '@ui-sdk/react/input';
+import {
+  PasswordInput as UiPasswordInput,
+  PasswordInputControl as UiPasswordInputControl,
+  PasswordInputToggle as UiPasswordInputToggle,
+} from '@ui-sdk/react/password-input';
 import { Textarea as UiTextarea } from '@ui-sdk/react/textarea';
+import { Eye, EyeOff } from 'lucide-react';
 import type { ComponentProps } from 'react';
 
 export function Field({ className = '', ...props }: ComponentProps<typeof UiField>) {
@@ -44,6 +50,47 @@ const CONTROL_BASE = [
 export function Input({ className = '', ...props }: ComponentProps<typeof UiInput>) {
   return (
     <UiInput {...props} className={[CONTROL_BASE, 'h-9', className].filter(Boolean).join(' ')} />
+  );
+}
+
+export function PasswordInput({
+  className = '',
+  maxLength,
+  ...props
+}: Omit<ComponentProps<typeof UiPasswordInput>, 'children'> & { maxLength?: number }) {
+  return (
+    <UiPasswordInput
+      {...props}
+      className={[
+        'flex h-9 w-full items-center rounded-[5px] border border-border-strong bg-background',
+        'pr-1 pl-3 text-sm text-foreground transition',
+        'focus-within:border-warning has-data-invalid:border-danger',
+        'data-disabled:cursor-not-allowed data-disabled:opacity-45',
+        className,
+      ]
+        .filter(Boolean)
+        .join(' ')}
+    >
+      <UiPasswordInputControl
+        maxLength={maxLength}
+        className="h-full min-w-0 flex-1 bg-transparent outline-none"
+      />
+      <UiPasswordInputToggle
+        aria-label="Show password"
+        className={[
+          'inline-flex size-7 items-center justify-center rounded-[4px] text-muted transition',
+          'hover:text-foreground focus-visible:outline-2 focus-visible:outline-warning',
+        ].join(' ')}
+      >
+        {(state) =>
+          state.visible ? (
+            <EyeOff className="size-4" aria-hidden="true" />
+          ) : (
+            <Eye className="size-4" aria-hidden="true" />
+          )
+        }
+      </UiPasswordInputToggle>
+    </UiPasswordInput>
   );
 }
 

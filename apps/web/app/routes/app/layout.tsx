@@ -1,6 +1,6 @@
 import { LogOut } from 'lucide-react';
 import { Link, Outlet, useNavigate } from 'react-router';
-import { requireAuthMiddleware, sessionContext } from '~/auth/middleware';
+import { adminHomeMiddleware, requireAuthMiddleware, sessionContext } from '~/auth/middleware';
 import { clearSession, type UserRole } from '~/auth/session';
 import { AppFooter } from '~/components/app-footer';
 import { Badge, type BadgeTone } from '~/components/ui/badge';
@@ -8,7 +8,7 @@ import { Button } from '~/components/ui/button';
 import { ThemeButton } from '~/components/ui/theme-button';
 import type { Route } from './+types/layout';
 
-export const clientMiddleware = [requireAuthMiddleware];
+export const clientMiddleware = [requireAuthMiddleware, adminHomeMiddleware];
 
 export function clientLoader({ context }: Route.ClientLoaderArgs) {
   return { user: context.get(sessionContext) };
@@ -27,7 +27,10 @@ const ROLE_LABEL: Record<UserRole, string> = {
 };
 
 const NAV_BY_ROLE: Record<UserRole, readonly { to: string; label: string }[]> = {
-  admin: [{ to: '/', label: 'Classes' }],
+  admin: [
+    { to: '/admin/classes', label: 'Classes' },
+    { to: '/admin/users', label: 'Accounts' },
+  ],
   ta: [{ to: '/', label: 'Classes' }],
   student: [{ to: '/', label: 'Classes' }],
 };
