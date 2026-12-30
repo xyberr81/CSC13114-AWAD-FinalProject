@@ -1,7 +1,7 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { http, HttpResponse } from 'msw';
+import { delay, http, HttpResponse } from 'msw';
 import { createMemoryRouter, RouterProvider } from 'react-router';
 import { describe, expect, it } from 'vitest';
 import AdminUsersPage from '~/routes/admin/users';
@@ -113,6 +113,33 @@ describe('AdminUsersPage', () => {
     await user.type(screen.getByLabelText('Search by email'), ' ann ');
     await waitFor(() => expect(screen.queryByText('bob@example.edu')).not.toBeInTheDocument());
     expect(screen.getByText('ann@example.edu')).toBeInTheDocument();
+    expect(queries.at(-1)?.get('q')).toBe('ann');
+  });
+
+  it('sends one search after the typing stops and keeps the table until it is answered', async () => {
+    const user = userEvent.setup();
+    const { queries } = serveUsers([
+      { id: 1, email: 'ann@example.edu', role: 'student' },
+      { id: 2, email: 'bob@example.edu', role: 'student' },
+    ]);
+    renderPage();
+    await screen.findByText('bob@example.edu');
+    const searches: (string | null)[] = [];
+    server.use(
+      http.get('*/v1/users', async ({ request }) => {
+        searches.push(new URL(request.url).searchParams.get('q'));
+        await delay(100);
+      }),
+    );
+
+    await user.type(screen.getByLabelText('Search by email'), 'ann');
+    await waitFor(() => expect(searches).not.toHaveLength(0));
+    expect(screen.getByText('bob@example.edu')).toBeInTheDocument();
+    expect(screen.queryByRole('status', { name: 'Loading accounts' })).not.toBeInTheDocument();
+
+    await waitFor(() => expect(screen.queryByText('bob@example.edu')).not.toBeInTheDocument());
+    expect(screen.getByText('ann@example.edu')).toBeInTheDocument();
+    expect(searches).toEqual(['ann']);
     expect(queries.at(-1)?.get('q')).toBe('ann');
   });
 

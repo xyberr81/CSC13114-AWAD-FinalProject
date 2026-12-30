@@ -1,3 +1,4 @@
+import { keepPreviousData } from '@tanstack/react-query';
 import { ChevronLeft, ChevronRight, Users } from 'lucide-react';
 import { useState } from 'react';
 import { $api } from '~/api/client';
@@ -16,6 +17,7 @@ import {
   TableHeaderCell,
   TableRow,
 } from '~/components/ui/table';
+import { useDebouncedCallback } from '~/hooks/use-debounce';
 import { CreateUserDialog } from './_components/create-user-dialog';
 import { ResetPasswordDialog } from './_components/reset-password-dialog';
 import { ROLE_LABEL, ROLE_TONE } from './_components/roles';
@@ -24,14 +26,23 @@ const PAGE_SIZE = 20;
 
 export default function AdminUsersPage() {
   const [search, setSearch] = useState('');
+  const [q, setQ] = useState('');
   const [page, setPage] = useState(1);
   const [passwordSetFor, setPasswordSetFor] = useState<string | null>(null);
-  const q = search.trim();
-  const usersQuery = $api.useQuery('get', '/v1/users', {
-    params: {
-      query: { page: String(page), pageSize: String(PAGE_SIZE), ...(q ? { q } : {}) },
+  const runSearch = useDebouncedCallback((value: string) => {
+    setQ(value.trim());
+    setPage(1);
+  }, 300);
+  const usersQuery = $api.useQuery(
+    'get',
+    '/v1/users',
+    {
+      params: {
+        query: { page: String(page), pageSize: String(PAGE_SIZE), ...(q ? { q } : {}) },
+      },
     },
-  });
+    { placeholderData: keepPreviousData },
+  );
   const items = usersQuery.data?.items ?? [];
   const total = usersQuery.data?.total ?? 0;
   const totalPages = Math.max(1, Math.ceil(total / PAGE_SIZE));
@@ -46,7 +57,7 @@ export default function AdminUsersPage() {
           value={search}
           onValueChange={(value) => {
             setSearch(value);
-            setPage(1);
+            runSearch.call(value);
           }}
           autoComplete="off"
           maxLength={254}
@@ -70,7 +81,7 @@ export default function AdminUsersPage() {
       ) : items.length === 0 ? (
         <EmptyState
           icon={<Users className="size-7" aria-hidden="true" />}
-          title={q ? 'No account matches' : 'No accounts yet'}
+          title={q || usersQuery.isPlaceholderData ? 'No account matches' : 'No accounts yet'}
         />
       ) : (
         <>

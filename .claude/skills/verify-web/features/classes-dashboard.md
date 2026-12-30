@@ -20,7 +20,7 @@ Write `$R/classes-student.py`:
 ```python
 page.goto(f"{web_url}/login")
 page.get_by_label("Email").fill(web_seed["users"]["student"]["email"])
-page.get_by_label("Password").fill(web_seed["password"])
+page.get_by_label("Password", exact=True).fill(web_seed["password"])
 page.get_by_role("button", name="Sign in").click()
 
 page.get_by_role("heading", name="Classes").wait_for(state="visible")
