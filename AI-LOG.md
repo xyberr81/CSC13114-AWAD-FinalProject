@@ -9,7 +9,9 @@ Team: 23120024 — Nguyễn Thanh Bình · 23120046 — Hồ Thùy Hương · 23
 Model inside the product: `claude-haiku-5-5`, called at Anthropic with `@anthropic-ai/sdk` (spending
 cap: README §Model and cost). Data that leaves our system: the lab statement, one constraint, and the
 submission code without comments, with string words masked and student IDs zeroed (brief §3).
-Cost of one lab of 80: $0.019, measured on the dev set on 2026-11-28 (README §Model and cost).
+Cost of one lab of 80 with `claude-haiku-5-5`: $0.0121, read from the dashboard during the load test on
+the deployment on 2026-12-23 (lab 89, [`load/RESULT.md`](load/RESULT.md)). Earlier: $0.019 on the dev set on
+2026-11-28 (README §Model and cost).
 Before that date the model was `deepseek/deepseek-v4-flash-0731` through OpenRouter.
 
 ---
@@ -1041,3 +1043,70 @@ not exist yet, so the file names them where they will be.
 Rejected: describing the logs as searchable in Grafana: they are in the API container and journald,
 and reading them needs the server.
 By hand: the team puts in the recording link and writes `load/RESULT.md` before the tag.
+
+## 2026-12-23: PA#5 — the load test on the server, and the judge's first limit
+
+Tool: Claude Code (Claude Opus 5.5).
+Asked for: run `load/` against the deployment, find what is slow first, change it in one commit, run
+again, and write `load/RESULT.md`.
+Kept: two runs, both `PASSED` with 80 of 80 and no duplicate; the judge queue as the first limit, from
+the dashboard and the traces of the 80 judge jobs; 4 judge jobs at a time (#75).
+Changed: the assistant first proposed 4 judge jobs as the fix. A trial with a temporary systemd drop-in,
+with `vmstat` on the server, showed 36% iowait and only 18 s gained, so `RESULT.md` names the disk as
+the limit that remains. A first `RESULT.md` said Docker's container churn writes the disk; that is not
+measured per process and now says so.
+Checked by running: that an `EnvironmentFile` overrides `Environment=` for the same variable, with
+`systemd-run` on the server (systemd 255), before #75 relied on it; the concurrency each worker started
+with, from its log and `/proc`, after #75 was deployed.
+Rejected: one container for all the tests of a submission before the tag: it changes how the sandbox
+measures each test, too large for the hours left. Started on a hard-rules span that #74 already had; the
+local branch was dropped.
+Measured: the cost of one lab with the production model, `claude-haiku-5-5`: lab 89, 80 reviews, 80
+calls with the provider's request ids in the review worker's log, $0.0121 by the dashboard.
+By hand: Ngọc wrote the passwords into an env file the assistant passed to Node without opening, logged
+in to Grafana as `viewer` in Chrome for the screenshots, and approved each change on the server: the
+drop-in, the rollback, and removing the line from `worker.env`.
+
+## 2026-12-23: PA#5 — the self-assessment
+
+Tool: Claude Code (Claude Opus 5.5).
+Asked for: `SELF_ASSESSMENT_REPORT.md` for PA#5, one row per criterion of the rubric, with evidence.
+Kept: the scores and evidence checked against `main` at `d06b6a9` and the deployment: the version
+endpoint answered that commit; the trace spans, dashboard panels and alert rules were read from the code.
+Changed: nothing was scored before it was checked. The trace has no span for the hard rules
+(`apps/api/src/`), and `load/RESULT.md` does not exist, so criteria 3 and 4 are scored with those gaps.
+Rejected: scoring the load test and the alerts from the development-machine runs as if they were runs on
+the server.
+By hand: the team updates the scores when `load/RESULT.md`, a measured lab cost and the walkthrough on the
+deployment are done.
+Rescored at 13:00 the same day, after the load test and the rollback on the server and #74: 78 to 97.
+The two gaps named above are closed since: the `hard rules` span is in the trace (#74), and
+`load/RESULT.md` exists (#78), with the lab cost measured on the deployment.
+Criterion 2 waits for the walkthrough on the deployment.
+
+## 2026-12-23: PA#5 — review fixes to `PA5.md`, the AI-LOG header and `load/RESULT.md`
+
+Tool: Claude Code (Claude Opus 5.5).
+Asked for: fix the points the reviews of #71, #73 and #78 left open before the tag.
+Kept: `PA5.md` names `api.env` for the API and `worker.env` for the workers, as `deploy/setup.sh`,
+`deploy/compose.yml` and the two `.service` files have it; the header gives the lab cost measured on the
+deployment; `load/RESULT.md` says why the judge-time panel reads higher than the script.
+Checked: the files each process reads, in `deploy/`; the panel query in
+`deploy/grafana/dashboards/leetkob.json` and the bucket bounds in `apps/api/src/metrics.ts`.
+Not checked: the panel's numbers again on the server; the explanation follows from the query and the bounds.
+Also: markers had no way to read the logs of a submission: `PA5.md` told them to run `sudo journalctl`
+on the server, and Grafana has no log source. Added a `marker` SSH account whose only command is
+`deploy/marker-logs.sh`, which prints the journal lines of one submission id. `deploy/setup.sh` makes
+it, in the group `systemd-journal`, and installs `deploy/sshd-marker.conf`.
+Changed: the first version only added the script and the sshd file; angquoc's review found that
+nothing made the account or put it in `systemd-journal`, without which `journalctl` reads nothing. A
+second version did it in `deploy.sh`; rejected, because every push to `main` would then rewrite the
+SSH configuration of the server, and the repository makes accounts in `setup.sh`.
+Checked by running: `deploy/marker-logs.sh` with a stand-in `journalctl`: `42` printed only the lines of
+42 (not 421), `42; rm -rf /` was read as `42`, an empty command printed the usage and exited 2. In an
+Ubuntu 24.04 container with `PasswordAuthentication no` as on the server: `sshd -t` passes; `sshd -T`
+gives the forced command, no TTY and no forwarding to `marker` only, not to `root` or `deploy`; a
+password login as `marker` printed the lines of 42, and `bash -i`, a TTY, a port forward and sftp were
+refused.
+Not checked: on the server. By hand: Bình runs `setup.sh` and `passwd marker` there and puts the
+password in `ACCESS.md`.
