@@ -1,0 +1,46 @@
+Load test of https://leetkob-awad.centralindia.cloudapp.azure.com
+commit                                     d434cb275d28dc57086c093c5a9eabeda9c52ccd
+started                                    2026-12-23T06:03:17.882Z
+lab                                        92
+80 students are logged in. Sending ...
+    20.0 s  4/80 finished
+    30.0 s  7/80 finished
+    40.0 s  12/80 finished
+    50.0 s  16/80 finished
+    60.0 s  19/80 finished
+    70.0 s  24/80 finished
+    80.0 s  28/80 finished
+    90.0 s  32/80 finished
+   100.0 s  36/80 finished
+   110.0 s  40/80 finished
+   120.0 s  44/80 finished
+   130.0 s  48/80 finished
+   140.0 s  52/80 finished
+   150.0 s  56/80 finished
+   160.0 s  61/80 finished
+   170.0 s  65/80 finished
+   180.0 s  68/80 finished
+   190.0 s  72/80 finished
+   200.0 s  76/80 finished
+
+Result
+sent within                                8.9 s
+accepted by the API                        80 of 80
+with a final result                        80 of 80
+judge results                              accepted: 80
+errors while submitting                    none
+errors while reading results               none
+errors while looking for duplicates        none
+duplicate submissions                      0 (80 submissions of 80 students in the lab)
+sent again, the same submission back       80 of 80
+submission to judge result, p50 / p95      101.7 s / 186.3 s (n = 80)
+submission to last verdict, p50 / p95      101.8 s / 188.5 s (n = 80)
+judged within 60 s                         20 of 80
+queue empty after                          203.0 s
+submissions that reached the model         80
+submissions with an unsure verdict         0
+model calls                                80
+model cost                                 $0.0121
+submissions judged by the server           80
+
+PASSED

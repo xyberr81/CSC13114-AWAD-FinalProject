@@ -70,4 +70,24 @@ if [ -n "$DEPLOY_KEY" ]; then
   chown deploy:deploy /home/deploy/.ssh/authorized_keys
 fi
 
+# The markers' read-only log account (PA5.md §3): it can only run deploy/marker-logs.sh, from the
+# checkout that deploy.sh keeps up to date. Its password is set by hand with `passwd marker`; until
+# then it cannot log in.
+id marker >/dev/null 2>&1 || useradd --create-home --shell /bin/sh marker
+usermod -aG systemd-journal marker
+marker_conf=/etc/ssh/sshd_config.d/50-marker.conf
+if ! cmp -s /opt/leetkob/deploy/sshd-marker.conf "$marker_conf"; then
+  install -m 644 /opt/leetkob/deploy/sshd-marker.conf "$marker_conf"
+  # A file sshd rejects, or a Match block that reaches another user, is taken out again before sshd
+  # reads it, and SSH keeps the configuration it had.
+  if ! sshd -t ||
+    ! sshd -T -C user=marker,host=localhost,addr=127.0.0.1 | grep -q 'marker-logs.sh' ||
+    sshd -T -C user=root,host=localhost,addr=127.0.0.1 | grep -q 'marker-logs.sh'; then
+    rm -f "$marker_conf"
+    echo "$marker_conf: rejected by sshd, removed" >&2
+    exit 1
+  fi
+  systemctl try-reload-or-restart ssh
+fi
+
 echo "Ready. Fill in /etc/leetkob/model.env, then run /opt/leetkob/deploy/deploy.sh"
