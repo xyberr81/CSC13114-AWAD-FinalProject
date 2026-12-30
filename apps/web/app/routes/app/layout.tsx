@@ -48,12 +48,12 @@ export default function AppShell({ loaderData }: Route.ComponentProps) {
     <div className="min-h-screen bg-background">
       <header className="sticky top-0 z-10 border-b border-border bg-background/95 backdrop-blur-xs">
         <div className="mx-auto flex h-14 max-w-6xl items-center justify-between px-4 sm:px-6">
-          <div className="flex items-center gap-6">
+          <div className="flex items-center gap-3 sm:gap-6">
             <Link to="/" className="flex items-center gap-2 font-bold tracking-tight">
               <span className="h-4 w-1 rounded-[1px] bg-danger" aria-hidden="true" />
               <span>LeeTKOB</span>
             </Link>
-            <nav aria-label="Primary" className="flex items-center gap-4 text-sm">
+            <nav aria-label="Primary" className="flex items-center gap-3 text-sm sm:gap-4">
               {NAV_BY_ROLE[user.role].map((item) => (
                 <Link
                   key={item.to}
@@ -66,13 +66,20 @@ export default function AppShell({ loaderData }: Route.ComponentProps) {
             </nav>
           </div>
 
-          <div className="flex items-center gap-3">
+          <div className="flex items-center gap-1.5 sm:gap-3">
             <ThemeButton />
-            <Badge tone={ROLE_TONE[user.role]}>{ROLE_LABEL[user.role]}</Badge>
+            <span className="hidden sm:inline-flex">
+              <Badge tone={ROLE_TONE[user.role]}>{ROLE_LABEL[user.role]}</Badge>
+            </span>
             <span className="hidden font-mono text-xs text-muted sm:inline">{user.email}</span>
-            <Button variant="ghost" size="sm" onClick={() => void handleSignOut()}>
+            <Button
+              variant="ghost"
+              size="sm"
+              onClick={() => void handleSignOut()}
+              className="max-sm:w-8 max-sm:px-0"
+            >
               <LogOut className="size-3.5" aria-hidden="true" />
-              Sign out
+              <span className="sr-only sm:not-sr-only">Sign out</span>
             </Button>
           </div>
         </div>
