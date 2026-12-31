@@ -141,6 +141,7 @@ A TA or a student of the lab's class; another class → `404`; admin → `403`. 
 `reviewNotice` says that the code is reviewed by hard rules and a model; that the model gets only the
 statement, the constraints and the code without comments, names or student IDs; and that a TA decides
 every deduction before marks are published (FAQ-06). Constraints are in the order they were sent.
+Before Publish a TA can edit and remove them: [constraint-edits.md](constraint-edits.md).
 Tests are never part of this response (FAQ-02).
 
 ### 4.3 `GET /v1/classes/{classId}/labs`
@@ -172,7 +173,9 @@ output (FAQ-02), and no verdict, evidence, constraint or review state (FAQ-08).
 
 ## 6. Review for the TA
 
-Verdicts are visible in these two endpoints and nowhere else. Neither changes a mark.
+Verdicts are visible in these two endpoints and nowhere else. Neither changes a mark. A
+verdict voided by an edit of its constraint is not returned
+([constraint-edits.md §3](constraint-edits.md#3-what-an-edit-does-to-the-review)).
 
 ### 6.1 `GET /v1/labs/{labId}/review-queue`
 
