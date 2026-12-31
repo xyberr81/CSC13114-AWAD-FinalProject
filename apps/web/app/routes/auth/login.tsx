@@ -6,7 +6,7 @@ import { redirectIfAuthenticatedMiddleware } from '~/auth/middleware';
 import { writeSession } from '~/auth/session';
 import { Button } from '~/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '~/components/ui/card';
-import { Field, FieldError, FieldLabel, Input } from '~/components/ui/field';
+import { Field, FieldError, FieldLabel, Input, PasswordInput } from '~/components/ui/field';
 import { ProblemAlert } from '~/components/ui/problem-alert';
 import { ThemeButton } from '~/components/ui/theme-button';
 
@@ -87,8 +87,7 @@ export default function LoginPage() {
 
               <Field name="password" invalid={Boolean(fieldErrors.password)}>
                 <FieldLabel>Password</FieldLabel>
-                <Input
-                  type="password"
+                <PasswordInput
                   autoComplete="current-password"
                   value={password}
                   onValueChange={(value) => setPassword(value)}

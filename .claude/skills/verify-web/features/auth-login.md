@@ -24,7 +24,7 @@ allow_http_errors([401])
 # 1. Invalid credentials show ProblemAlert
 page.goto(f"{web_url}/login")
 page.get_by_label("Email").fill(web_seed["users"]["ta"]["email"])
-page.get_by_label("Password").fill("wrong-password")
+page.get_by_label("Password", exact=True).fill("wrong-password")
 page.get_by_role("button", name="Sign in").click()
 alert = page.get_by_role("alert")
 alert.wait_for(state="visible")
@@ -32,7 +32,7 @@ assert "Invalid credentials" in alert.inner_text()
 snap("invalid-creds")
 
 # 2. Valid credentials sign in and load Classes dashboard
-page.get_by_label("Password").fill(web_seed["password"])
+page.get_by_label("Password", exact=True).fill(web_seed["password"])
 page.get_by_role("button", name="Sign in").click()
 page.get_by_role("heading", name="Classes").wait_for(state="visible")
 assert page.url.rstrip("/") == web_url.rstrip("/")

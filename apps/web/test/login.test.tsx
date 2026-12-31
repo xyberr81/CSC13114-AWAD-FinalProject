@@ -91,4 +91,22 @@ describe('LoginPage', () => {
     expect(alert).toHaveTextContent('The email or the password is wrong.');
     expect(readSession()).toBeNull();
   });
+
+  it('shows the typed password and hides it again', async () => {
+    const user = userEvent.setup();
+    renderLogin();
+
+    const password = screen.getByLabelText('Password');
+    const toggle = screen.getByRole('button', { name: 'Show password' });
+    await user.type(password, 'secret');
+    expect(password).toHaveAttribute('type', 'password');
+
+    await user.click(toggle);
+    expect(password).toHaveAttribute('type', 'text');
+    expect(toggle).toHaveAttribute('aria-pressed', 'true');
+    expect(password).toHaveValue('secret');
+
+    await user.click(toggle);
+    expect(password).toHaveAttribute('type', 'password');
+  });
 });
