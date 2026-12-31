@@ -105,9 +105,12 @@ appeal is accepted by §2.1. It is present whenever `marks` is not `null`.
 - An `accepted` appeal removes its constraint from `marks.deductions`, and `score` is computed again
   by FAQ-11 (10 minus the remaining deductions, at least 0). It takes effect at once (FAQ-12). This
   is the exception in the first bullet of pa4-human-gate.md §4: the final verdict stays `violation`.
+- When a TA has changed the score by hand, an `accepted` appeal adds to that score instead:
+  [score-changes.md §3](score-changes.md#3-the-score-in-force).
 - A `rejected` appeal changes nothing in `marks`.
 - Every change of a score is logged with the score before and after, who made it and when (FAQ-12).
-  No endpoint of this version returns the log.
+  No endpoint returns the log of the changes made by appeals; the changes made by hand are in
+  score-changes.md §1.1.
 - The student still never sees a verdict, a TA decision or the sample (FAQ-08): only `marks` and
   `appeals`.
 
@@ -178,7 +181,7 @@ Of two different decisions at the same time, exactly one gets `200` and the othe
 `409 appeal-decided`; the marks follow the one that got `200`.
 
 A decision is final for the appeal. A TA who finds their own mistake later changes the mark by hand
-(FAQ-12, FAQ-14), which is not part of this version (§5).
+(FAQ-12, FAQ-14): [score-changes.md](score-changes.md).
 
 ## 4. Order of checks, by example
 
@@ -188,11 +191,10 @@ the answer is `400 validation` at `/reason`, not `409 appeal-window-closed`.
 
 ## 5. Non-goals
 
-- A mark changed by hand by a TA after Publish, with its reason (FAQ-12).
 - Appeals on test results, or on a mark entered by hand (FAQ-13): those go to the TA outside the
   system.
 - Reopening an appeal, or a second appeal on the same deduction (FAQ-14).
-- Notifications, and an endpoint that returns the log of score changes.
+- Notifications, and an endpoint that returns the log of the score changes made by appeals.
 
 ## 6. Proposed, for the reviewer to settle
 
@@ -203,7 +205,7 @@ The FAQ does not decide these. Each is the choice this file makes, and can chang
 2. The student sees the TA's `response` and `decidedAt`, but not who decided: `decidedBy` is in the
    TA's list only.
 3. A decision is final: a different one is `409 appeal-decided`, an identical repeat is `200` (§3.2). A
-   later change is a hand edit of the mark (§5).
+   later change is a change of the score by hand (score-changes.md).
 4. A `constraintCode` that is not a deduction is `409 not-deducted`, even when the lab has no such
    constraint: the code is in the body, not the path, so it is not a `404` (pa3-api.md §1, check 3),
    and the student already sees every constraint of the lab (FAQ-06), so nothing leaks.
