@@ -29,7 +29,8 @@ up (a lab with at least one `pass` has at least one in the sample, FAQ-10), chos
 - it does not change between requests while the verdicts are the same;
 - a test can fix the seed and know exactly which passes are chosen.
 
-A verdict stays in the queue once it has a TA decision; the decision is shown with it (§2).
+A verdict stays in the queue once it has a TA decision; the decision is shown with it (§2). An
+edit of the constraint voids both: [constraint-edits.md §3](constraint-edits.md#3-what-an-edit-does-to-the-review).
 
 ## 2. TA decisions
 
