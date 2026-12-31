@@ -19,6 +19,7 @@ import {
   TableRow,
 } from '~/components/ui/table';
 import { RemoveTaDialog } from './_components/remove-ta-dialog';
+import { RenameClassDialog } from './_components/rename-class-dialog';
 import { ROLE_LABEL, ROLE_TONE } from './_components/roles';
 
 function fieldErrorsOf(error: ApiProblemError | null): Record<string, string> {
@@ -111,7 +112,14 @@ export default function AdminClassPage() {
         <ArrowLeft className="size-4" aria-hidden="true" />
         Classes
       </Link>
-      <PageHeader title={current ? `${current.code}: ${current.name}` : `Class ${classId}`} />
+      <PageHeader
+        title={current ? `${current.code}: ${current.name}` : `Class ${classId}`}
+        actions={
+          current?.code && current.name ? (
+            <RenameClassDialog classId={classId} code={current.code} name={current.name} />
+          ) : null
+        }
+      />
 
       {membersQuery.isError ? (
         <ProblemAlert error={toApiProblemError(membersQuery.error)} />

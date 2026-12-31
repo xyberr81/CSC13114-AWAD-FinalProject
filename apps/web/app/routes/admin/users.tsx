@@ -19,6 +19,7 @@ import {
 } from '~/components/ui/table';
 import { useDebouncedCallback } from '~/hooks/use-debounce';
 import { CreateUserDialog } from './_components/create-user-dialog';
+import { ResetPasswordDialog } from './_components/reset-password-dialog';
 import { ROLE_LABEL, ROLE_TONE } from './_components/roles';
 
 const PAGE_SIZE = 20;
@@ -27,6 +28,7 @@ export default function AdminUsersPage() {
   const [search, setSearch] = useState('');
   const [q, setQ] = useState('');
   const [page, setPage] = useState(1);
+  const [passwordSetFor, setPasswordSetFor] = useState<string | null>(null);
   const runSearch = useDebouncedCallback((value: string) => {
     setQ(value.trim());
     setPage(1);
@@ -62,6 +64,12 @@ export default function AdminUsersPage() {
         />
       </Field>
 
+      {passwordSetFor ? (
+        <p role="status" className="text-sm text-success">
+          {passwordSetFor} has a new password.
+        </p>
+      ) : null}
+
       {usersQuery.isPending ? (
         <div
           role="status"
@@ -82,6 +90,9 @@ export default function AdminUsersPage() {
               <tr>
                 <TableHeaderCell>Email</TableHeaderCell>
                 <TableHeaderCell className="w-px whitespace-nowrap">Role</TableHeaderCell>
+                <TableHeaderCell className="w-px">
+                  <span className="sr-only">Actions</span>
+                </TableHeaderCell>
               </tr>
             </TableHead>
             <TableBody>
@@ -91,6 +102,18 @@ export default function AdminUsersPage() {
                   <TableCell>
                     {user.role ? (
                       <Badge tone={ROLE_TONE[user.role]}>{ROLE_LABEL[user.role]}</Badge>
+                    ) : null}
+                  </TableCell>
+                  <TableCell>
+                    {/* admin.md §1.2: an admin's password is changed only by its owner. */}
+                    {user.role && user.role !== 'admin' && user.id !== undefined && user.email ? (
+                      <div className="flex justify-end">
+                        <ResetPasswordDialog
+                          userId={user.id}
+                          email={user.email}
+                          onDone={setPasswordSetFor}
+                        />
+                      </div>
                     ) : null}
                   </TableCell>
                 </TableRow>

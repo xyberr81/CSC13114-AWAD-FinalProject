@@ -19,6 +19,7 @@ export default [
     : []),
   layout('routes/app/layout.tsx', [
     index('routes/app/classes.tsx'),
+    route('password', 'routes/app/password.tsx'),
     ...adminRoutes,
     ...taRoutes,
     ...studentRoutes,

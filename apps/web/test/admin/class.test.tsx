@@ -31,10 +31,16 @@ function serveClass(initial: Member[]) {
   const members = [...initial];
   const sent: unknown[] = [];
   const removed: number[] = [];
+  const renamed: unknown[] = [];
+  const cls = { id: 7, code: 'CSC1', name: 'Web' };
   server.use(
-    http.get('*/v1/classes', () =>
-      HttpResponse.json({ items: [{ id: 7, code: 'CSC1', name: 'Web' }] }),
-    ),
+    http.get('*/v1/classes', () => HttpResponse.json({ items: [{ ...cls }] })),
+    http.patch('*/v1/classes/7', async ({ request }) => {
+      const body = (await request.json()) as { name: string };
+      renamed.push(body);
+      cls.name = body.name;
+      return HttpResponse.json({ ...cls });
+    }),
     http.get('*/v1/classes/7/members', () => HttpResponse.json({ items: members })),
     http.post('*/v1/classes/7/members', async ({ request }) => {
       const body = (await request.json()) as { email: string; role: 'ta' };
@@ -51,7 +57,7 @@ function serveClass(initial: Member[]) {
       return new HttpResponse(null, { status: 204 });
     }),
   );
-  return { sent, removed };
+  return { sent, removed, renamed };
 }
 
 function renderPage() {
@@ -175,5 +181,45 @@ describe('AdminClassPage', () => {
     const dialog = within(await screen.findByRole('dialog', { name: 'Remove this TA?' }));
     await user.click(dialog.getByRole('button', { name: 'Remove TA' }));
     expect(await dialog.findByRole('alert')).toHaveTextContent('Detail of internal.');
+  });
+
+  it('renames the class, trims the name, and keeps the code', async () => {
+    const user = userEvent.setup();
+    const { renamed } = serveClass([]);
+    renderPage();
+    await user.click(await screen.findByRole('button', { name: 'Rename' }));
+    const dialog = within(await screen.findByRole('dialog', { name: 'Rename class' }));
+    const name = dialog.getByLabelText('Name');
+    const save = dialog.getByRole('button', { name: 'Save name' });
+    expect(name).toHaveValue('Web');
+    expect(save).toBeDisabled();
+
+    await user.clear(name);
+    expect(save).toBeDisabled();
+    await user.type(name, '  Advanced Web  ');
+    await user.click(save);
+
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+    expect(renamed).toEqual([{ name: 'Advanced Web' }]);
+    expect(await screen.findByRole('heading', { name: 'CSC1: Advanced Web' })).toBeInTheDocument();
+  });
+
+  it('keeps the rename dialog open and shows the message at the field', async () => {
+    const user = userEvent.setup();
+    serveClass([]);
+    server.use(
+      http.patch('*/v1/classes/7', () =>
+        problem('validation', 400, { errors: [{ pointer: '/name', detail: 'is too long' }] }),
+      ),
+    );
+    renderPage();
+    await user.click(await screen.findByRole('button', { name: 'Rename' }));
+    const dialog = within(await screen.findByRole('dialog', { name: 'Rename class' }));
+    await user.type(dialog.getByLabelText('Name'), ' 2');
+    await user.click(dialog.getByRole('button', { name: 'Save name' }));
+
+    expect(await dialog.findByText('is too long')).toBeInTheDocument();
+    expect(dialog.getByLabelText('Name')).toBeInvalid();
+    expect(screen.getByRole('dialog', { name: 'Rename class' })).toBeInTheDocument();
   });
 });
