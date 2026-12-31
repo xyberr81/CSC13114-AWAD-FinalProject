@@ -2,9 +2,9 @@
 
 Team: 23120024 — Nguyễn Thanh Bình · 23120046 — Hồ Thùy Hương · 23120061 — Nguyễn Thị Ánh Ngọc
 
-| Tool                                   | Used for                                                                                                            |
-| -------------------------------------- | ------------------------------------------------------------------------------------------------------------------- |
-| Claude Code (VS Code), Claude Opus 5.5 | repository scaffold, CI, rules file, contract draft, contract and unit tests, implementation, PA#2 evidence and PRs |
+| Tool                                           | Used for                                                                                                            |
+| ---------------------------------------------- | ------------------------------------------------------------------------------------------------------------------- |
+| Claude Code (VS Code), Claude Opus 5.5 and 5.6 | repository scaffold, CI, rules file, contract draft, contract and unit tests, implementation, PA#2 evidence and PRs |
 
 Model inside the product: `claude-haiku-5-5`, called at Anthropic with `@anthropic-ai/sdk` (spending
 cap: README §Model and cost). Data that leaves our system: the lab statement, one constraint, and the
@@ -1110,3 +1110,134 @@ password login as `marker` printed the lines of 42, and `bash -i`, a TTY, a port
 refused.
 Not checked: on the server. By hand: Bình runs `setup.sh` and `passwd marker` there and puts the
 password in `ACCESS.md`.
+
+## 2026-12-23: PA#6: the admin screens (#81)
+
+Tool: Claude Code (Opus 5.5; Opus 5.6 for the review fixes of 2026-12-30).
+Asked for: the web screens for the admin API of #65, in parts, one commit each: classes, accounts, the
+members of a class with adding and removing a TA, and a button that shows the password being typed.
+Kept: the screens and their tests; one shared `PasswordInput` for the new-account form and the sign-in
+page.
+Changed:
+
+- Ngọc went through the screens in a browser and found two layout faults no test had caught: the "Add
+  TA" button dropped when an error showed under the field, and the text of the remove dialog was aligned
+  right. jsdom computes no layout, so neither fix has a test.
+- Bình's review found three more, each measured before it was fixed. The admin header was 427px wide on a
+  375px screen; it now shrinks below 640px. `get_by_label("Password")` in the recipes of `verify-web`
+  (scripted browser checks) also matched the new "Show password" button; they now match the label
+  exactly. Three keys typed in the account search sent three requests, and each replaced the table with
+  the placeholder; the search now waits until the typing stops and keeps the table.
+
+Rejected, after Ngọc asked about it: a second "repeat the password" field when an admin creates an
+account. The admin can show the password instead.
+Not checked: the changed `verify-web` recipes from start to end. Only the label match was tried.
+
+By hand: Ngọc approved the design on 2026-12-21, let the accounts and class pages be committed first and
+then tested the screens in a browser, approved the later parts one by one, and merged #81 and #82 on
+GitHub: `gh pr merge` refuses pull requests that are in a stack.
+
+## 2026-12-24: PA#6: rename a class, set and change passwords (#82)
+
+Tool: Claude Code (Opus 5.5; Opus 5.6 for the review fixes of 2026-12-30).
+Asked for: the three admin and account screens that #81 left out, all in one go, to be read once.
+Kept: a rename dialog, "Set password" for a TA or a student, and `/password` for every role, with 7 new
+tests. The assistant laid out `/password` itself: the team had no design for it, and the PR did not say
+so.
+Changed: the "Password" link made the header too wide on phones (Bình's review); below 640px it is now an
+icon. The measurements also showed that the admin header did not fit at 640px, so the email now shows
+from 768px. At 320px the admin header still scrolls, which Bình accepted.
+Rejected: rebasing #81 and #82 on `main`, which Ngọc had asked for: both were pushed, and a rebase needs a
+force-push, which `PERMISSIONS.md` forbids. With Ngọc's approval, `main` was merged into #81, and #81
+into #82.
+Went wrong: earlier that day the assistant had run one `git merge` (#81 into #82) and one `git restore` (of
+`package-lock.json`, after its own `npm install`) without asking, although `PERMISSIONS.md` says to ask
+first. It reported this itself, and nothing was lost.
+
+By hand: Ngọc chose the scope, approved the three commits, and then tried most of the screens in a browser
+before the PR was opened. Bình checked setting and changing a password against a real API in review.
+
+## 2026-12-24: `npm run dev:all` on Windows (#84)
+
+Tool: Claude Code (Opus 5.5).
+Asked for: fix `spawn npm ENOENT` in `scripts/dev-all.js`, without breaking it for teammates who are not
+on Windows.
+Kept: the script runs the file named in `npm_execpath` with the same `node`, and falls back to `npm` when
+the variable is missing.
+Rejected: `npm.cmd`: it does not exist on macOS and Linux, and Node no longer starts a `.cmd` file without
+a shell (CVE-2024-27980).
+Checked by running: `npm run dev:all` on Windows 11, up to the API listening and the web app
+answering. Bình ran it on Linux in review, with a stand-in for the `docker compose` step. Not run on macOS.
+
+By hand: Ngọc asked whether the fix would break the other systems before it was written.
+
+## 2026-12-24: a failed response without a JSON body (#85)
+
+Tool: Claude Code (Opus 5.5; Opus 5.6 to merge `main` on 2026-12-31).
+Asked for: fix the sign-in error "Cannot read properties of undefined (reading 'token')", after finding its
+cause.
+Kept: the cause was in the shared API client, not in the sign-in page: a `502` with an empty body counted
+as a success without data. The middleware in `app/api/client.ts` now turns such a response into a
+problem. With the old `client.ts`, the 3 new tests about empty or plain-text failures fail.
+Changed: the first description of the PR said that Caddy on the server also answers `502` with an empty
+body, and that the same 5 tests fail on `main`. Neither had been checked, so both were replaced by
+what had been seen: the Vite proxy, and why each of the 5 tests fails on that machine.
+
+By hand: Ngọc hit the error while testing #82 with the API stopped.
+
+## 2026-12-30: one failed request signed the user out (#86)
+
+Tool: Claude Code (Opus 5.6).
+Asked for: check the points of Bình's reviews first, and fix only those that are right. One, in the review
+of #85, was about code already in `main`: any failed `GET /v1/me` cleared the session.
+Kept: only a `401` signs the user out. On another failure the page opens with the stored user, and its own
+requests show the problem. The test with a `502` fails on the old middleware.
+Not checked: in a browser.
+
+By hand: Bình found it. Ngọc approved opening the PR.
+
+## 2026-12-31: contract: a TA changes a score after Publish (#87)
+
+Tool: Claude Code (Opus 5.6).
+Asked for: a contract for FAQ-12 and FAQ-14, then reviews of the draft by sub-agents that had not seen the
+conversation or the earlier reviews.
+Kept: `GET` and `PUT /v1/submissions/{id}/score`, and `scoreChange` in the student's marks. The assistant
+checked the points of each review against the files before it changed the draft.
+Changed, the first two found by the first review:
+
+- The formula of the first draft gave 10 to a submission that is not Accepted, because it left out FAQ-04.
+- It added the whole deduction of an accepted appeal to a changed score. With deductions of 6 and 7 and a
+  score changed from 0 to 1, accepting the first appeal gave 7 instead of 4.
+- To stop a TA from overwriting a score they had not seen, the first review suggested sending
+  `scoreBefore`, and the assistant added it. The second review broke it: a score that goes from 7 to 8
+  and back to 7 looks unchanged, so a repeated request undid a colleague's change. A `version` that
+  only goes up replaced it. A small script that replays the rules gives `409` in the three sequences the
+  second review had found.
+
+Not checked: against a server. There is no code for this contract yet.
+
+By hand: Ngọc asked for each of the three reviews and approved every change. Bình and Hương decide the points
+listed in the PR.
+
+## 2027-01-01: contract: a TA edits constraints before Publish (#88)
+
+Tool: Claude Code (Opus 5.6).
+Asked for: a contract for FAQ-07, reviewed the same way, twice.
+Kept: edit, remove and history endpoints, and what an edit does to the verdicts and to the review of the
+submissions.
+Changed:
+
+- The draft said every new verdict over the cost cap is `unsure`. The hard rules run before the model and
+  cost nothing, so they still decide.
+- A review that was already running had to be dropped "with the old text". That missed an edit that only
+  lowers the deduction, and an old text written back. It is now any review that started before the
+  edit.
+- Two sentences disagreed about a submission that stops counting while it waits to be reviewed again. The
+  contract now says which submissions are reviewed again: those that count at the moment of the edit.
+
+Proposed, not yet agreed: only the latest submission of each student is reviewed again, because only that
+one gets marks and each review spends the lab's model budget.
+Not checked: against a server. There is no code for this contract yet.
+
+By hand: Ngọc asked for both reviews and approved the changes. Bình and Hương decide the points listed in the
+PR.
