@@ -14,7 +14,7 @@ Problem types added by this file:
 | ---------------- | -----: | -------------- | ------------------------------------------------------------------------------------------------------------ |
 | `lab-open`       |    409 | Lab still open | Publish before the lab's deadline has passed (FAQ-12)                                                        |
 | `review-pending` |    409 | Review pending | Publish while a queued verdict has no TA decision, or a counted submission is still being judged or reviewed |
-| `lab-published`  |    409 | Lab published  | a TA decision on a verdict of a published lab (changes after Publish are PA#5, FAQ-12)                       |
+| `lab-published`  |    409 | Lab published  | a TA decision on a verdict of a published lab (after Publish: appeals.md and score-changes.md, FAQ-12)       |
 
 ## 1. The sample of passes is drawn by the server
 
@@ -126,7 +126,7 @@ counted submission:
 ```json
 {
   "marks": {
-    "score": 3,
+    "score": 7,
     "deductions": [
       {
         "constraint": { "code": "C1", "text": "Do not call std::sort.", "deduction": 3 },
@@ -142,11 +142,12 @@ counted submission:
   Its `evidence` is the TA's when the TA decided, the checker's otherwise. Deductions are by
   constraint id.
 - `score` is 10 minus the sum of the deductions, at least 0 (FAQ-11). A counted submission that is
-  not `accepted` scores 0 with no deductions (FAQ-04).
+  not `accepted` scores 0 with no deductions (FAQ-04). A TA can change either score by hand after
+  Publish: [score-changes.md §3](score-changes.md#3-the-score-in-force).
 - The student never sees a `pass`, an `unsure`, a decision that rejected a proposal, or whether the
   submission was in the sample (FAQ-08).
 
 ## 5. Non-goals
 
-Appeals, changing marks after Publish, marks entered by hand for submissions that are not Accepted,
-and returning the decision log are PA#5.
+Returning the decision log. Appeals are in [appeals.md](appeals.md); changing marks after Publish, also
+for submissions that are not Accepted, is in [score-changes.md](score-changes.md).
