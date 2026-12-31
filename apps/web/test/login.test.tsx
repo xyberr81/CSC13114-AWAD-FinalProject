@@ -92,6 +92,22 @@ describe('LoginPage', () => {
     expect(readSession()).toBeNull();
   });
 
+  it('says the server did not answer when the API is down behind the proxy', async () => {
+    const user = userEvent.setup();
+    server.use(http.post('*/v1/auth/login', () => new HttpResponse(null, { status: 502 })));
+
+    renderLogin();
+
+    await user.type(screen.getByLabelText('Email'), 'ta@example.edu');
+    await user.type(screen.getByLabelText('Password'), 'secret');
+    await user.click(screen.getByRole('button', { name: 'Sign in' }));
+
+    const alert = await screen.findByRole('alert');
+    expect(alert).toHaveTextContent('The server did not answer. Try again in a moment.');
+    expect(alert).not.toHaveTextContent('token');
+    expect(readSession()).toBeNull();
+  });
+
   it('shows the typed password and hides it again', async () => {
     const user = userEvent.setup();
     renderLogin();

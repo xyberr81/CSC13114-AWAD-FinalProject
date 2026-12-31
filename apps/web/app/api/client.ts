@@ -18,9 +18,35 @@ const authMiddleware: Middleware = {
         clearSession();
       }
     }
-    return response;
+    return withProblemBody(response);
   },
 };
+
+/**
+ * A failure without a JSON body, such as the 502 of a proxy whose API is down, reaches
+ * openapi-fetch as an `error` that is empty, and openapi-react-query then resolves with no data
+ * instead of throwing. Give it a problem body, so that it throws and pages show it as any problem.
+ */
+function withProblemBody(response: Response): Response {
+  if (response.ok || response.headers.get('content-type')?.includes('json')) return response;
+  const detail =
+    response.status >= 500
+      ? 'The server did not answer. Try again in a moment.'
+      : `The server answered ${response.status} without saying why.`;
+  return new Response(
+    JSON.stringify({
+      type: 'about:blank',
+      title: response.statusText || 'Request failed',
+      status: response.status,
+      detail,
+    }),
+    {
+      status: response.status,
+      statusText: response.statusText,
+      headers: { 'content-type': 'application/problem+json' },
+    },
+  );
+}
 
 function resolveBaseUrl(): string {
   if (
