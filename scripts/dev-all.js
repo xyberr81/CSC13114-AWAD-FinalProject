@@ -3,14 +3,24 @@ import { spawn } from 'node:child_process';
 import { createInterface } from 'node:readline';
 
 const skipBootstrap = process.argv.includes('--skip-bootstrap');
+
+// `npm run` sets npm_execpath to npm's own CLI script. Running it with this node works the same on
+// every OS: on Windows `npm` is `npm.cmd`, which spawn does not find, and Node refuses to start a
+// `.cmd` without a shell (CVE-2024-27980). Started by hand, without npm, it falls back to `npm`.
+const npmExecPath = process.env.npm_execpath;
+function npm(args) {
+  return npmExecPath
+    ? { cmd: process.execPath, args: [npmExecPath, ...args] }
+    : { cmd: 'npm', args };
+}
 // create-admin needs both values; without them, skip it instead of failing a fresh clone.
 const hasAdminCredentials = Boolean(process.env.ADMIN_EMAIL && process.env.ADMIN_PASSWORD);
 
 const bootstrapSteps = [
   { name: 'db', cmd: 'docker', args: ['compose', 'up', '-d', '--wait'] },
-  { name: 'migrate', cmd: 'npm', args: ['run', 'db:migrate'] },
-  hasAdminCredentials && { name: 'admin', cmd: 'npm', args: ['run', 'create-admin'] },
-  { name: 'seed', cmd: 'npm', args: ['run', 'seed:dev'] },
+  { name: 'migrate', ...npm(['run', 'db:migrate']) },
+  hasAdminCredentials && { name: 'admin', ...npm(['run', 'create-admin']) },
+  { name: 'seed', ...npm(['run', 'seed:dev']) },
 ].filter(Boolean);
 
 const services = [
@@ -76,7 +86,8 @@ function shutdown(code = 0) {
 
 function startServices() {
   for (const svc of services) {
-    const child = spawn('npm', svc.args, {
+    const { cmd, args } = npm(svc.args);
+    const child = spawn(cmd, args, {
       stdio: ['ignore', 'pipe', 'pipe'],
       env: process.env,
     });
